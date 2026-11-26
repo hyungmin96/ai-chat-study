@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -13,7 +13,7 @@ button{cursor:pointer}
 ::-webkit-scrollbar-thumb:hover{background-color:var(--sel)}
 button:disabled{cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-:is(.side,.chat,.bar,.page,.pop) svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:is(.side,.chat,.bar,.page,.pop,.spot) svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .app{height:100%;display:grid;grid-template-columns:var(--side-w) 5px minmax(0,1fr);min-height:0}
 .side{background:var(--side);display:flex;flex-direction:column;gap:2px;padding:4px 10px 12px;overflow:hidden}
 /* 제목 줄 대신 창을 끄는 띠 */
@@ -134,10 +134,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .cardrow .tok{margin-right:6px}
 .savedAt{min-width:0;min-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-s);text-decoration:underline}
 .savedAt:hover{background:var(--hover)}
-.cardrow .x:not(:disabled){width:28px;min-width:28px;padding:0}
+.cardrow .x{width:28px;min-width:28px;padding:0}
 .tok{color:#8a8a8a;font-size:11px;font-variant-numeric:tabular-nums}
-.x.cardBtn{width:auto;min-width:36px;display:flex;white-space:nowrap;align-items:center;justify-content:center;gap:4px;padding:0 8px}
-.x.cardBtn:disabled{opacity:1;color:var(--accent)}
+.x.cardBtn:disabled{opacity:1;color:var(--ok)}
 .cardrow+.card{margin-top:8px}
 /* 콤보 */
 .cb{position:relative;color:var(--ink)}
@@ -203,7 +202,11 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .chips button{border:1px solid var(--line);background:var(--box);border-radius:var(--ctl);min-height:40px;padding:0 14px;font-size:var(--fs)}
 .bar{position:absolute;top:4px;right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;z-index:4}
 .bar>*{-webkit-app-region:no-drag}
-#mapSearch{width:180px;height:32px;padding:0 10px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--ctl);font-size:var(--fs)}
+.spot{width:min(560px,calc(100% - 32px));margin:18vh auto auto;padding:0;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 60px #000a}
+.spot::backdrop{background:#0004}
+.spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
+.spot input{flex:1;height:56px;border:0;background:none;outline:0;font-size:20px}
+.spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
 .map .react-flow__node.hit .node{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
 .zoom{position:absolute;right:14px;bottom:14px;z-index:4;display:flex;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
@@ -258,6 +261,6 @@ dialog{-webkit-app-region:no-drag}
  .hello,.open .hello{font-size:19px}
  .empty{justify-content:flex-start;overflow:auto;padding:70px 14px;gap:8px}.empty h2{font-size:18px}
  .map:has(#empty) :is(.zoom,.bar){display:none}
- .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,#mapSearch,.savedAt{min-height:44px}
+ .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,.savedAt{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){.node,.item{transition:background .15s,border-color .15s}}

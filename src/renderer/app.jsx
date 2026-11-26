@@ -22,6 +22,7 @@ const icon = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children
 const CHECK = icon(<path d="M5 12l5 5 9-10" />);
 const DOWN = icon(<path d="M7 10l5 5 5-5" />);
 const XI = icon(<path d="M6 6l12 12M18 6 6 18" />);
+const FIND = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
 const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
 const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
@@ -383,6 +384,24 @@ function DeleteDialog({ node, onDelete, onClose }) {
   );
 }
 
+// 지식 검색 상자(Spotlight처럼 화면 위쪽에 뜬다). Enter로 검색하고, Esc나 바깥을 누르면 닫기만 한다.
+function SearchBox({ text, onSearch, onClose }) {
+  const [none, setNone] = useState(false);
+  return (
+    <dialog className="spot" id="searchDlg" aria-label="지식 검색" ref={(el) => { if (el && !el.open) el.showModal(); }} onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <label>{FIND}<input id="mapSearch" aria-label="지식 검색" placeholder="지식 제목 검색" autoComplete="off" defaultValue={text}
+        onFocus={(e) => e.target.select()} onChange={() => setNone(false)}
+        onKeyDown={async (e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (!await onSearch(e.currentTarget.value)) setNone(true);
+        }} /></label>
+      {none && <p role="status">제목에 맞는 지식이 없어요.</p>}
+    </dialog>
+  );
+}
+
 // 채팅의 문답 하나 또는 채팅 전체 삭제 확인
 function DropDialog({ title, note, onDrop, onClose }) {
   const [busy, setBusy] = useState(false);
@@ -485,6 +504,7 @@ function App() {
   const closeGroup = useCallback(() => setGroup(null), []);
   const closeMoving = useCallback(() => setMoving(null), []);
   const [find, setFind] = useState(''); // 지도 검색어
+  const [searching, setSearching] = useState(false); // 검색 상자가 열려 있는가
   const [hits, setHits] = useState(null); // 검색에 맞는 지식 id. null = 검색 안 함
   useEffect(() => {
     let stale = false; // 늦게 온 이전 검색 결과는 버린다
@@ -587,14 +607,18 @@ function App() {
   // 지식 창에서 나누기·덧대기를 하면 지도를 다시 읽고 고른 상태를 비운다
   useEffect(() => api.onMapChanged((keep) => { if (!keep) select(); load(); }), []);
 
-  async function searchKey(e) {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-    const [first] = await api.search(find);
-    if (first) focusNode(first);
+  // 결과가 없으면 false(상자를 열어 둔다). 빈 검색어는 강조를 지운다.
+  async function runSearch(text) {
+    const ids = await api.search(text);
+    if (text.trim() && !ids.length) return false;
+    setSearching(false);
+    setFind(text);
+    if (ids.length) focusNode(ids[0], ids);
+    return true;
   }
 
-  function focusNode(id) {
-    if (hits && !hits.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
+  function focusNode(id, shown = hits) {
+    if (shown && !shown.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
     focus.current = id;
     openNode(id);
     if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
@@ -706,7 +730,7 @@ function App() {
             {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
             {x.saved && x.place && placeText(x.place) && <button className="savedAt" title="지도에서 보기" onClick={() => focusNode(x.place.id)}>{placeText(x.place)}</button>}
             <button className="x cardBtn" aria-label={x.saved ? '저장됨' : '카드로 저장'} title={x.saved ? '저장됨' : '카드로 저장'} aria-expanded={!!x.open} disabled={x.saved}
-              onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}{x.saved && <span>저장됨</span>}</button>
+              onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}</button>
             <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
           </div>
           {x.open && <SaveCard item={x} nodes={map?.nodes || []}
@@ -753,6 +777,7 @@ function App() {
               onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
               onEdgeContextMenu={(e, edge) => { if (edge.className === 'link') menuAt(e, { link: edge }); else e.preventDefault(); }}
               selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
+              onPaneClick={() => setFind('')}
               minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: true }}>
               <Grid />
               {has && <Mini pos={pos} />}
@@ -765,7 +790,7 @@ function App() {
               </div>
             )}
             <div className="bar" id="mapbar">
-              {has && <input id="mapSearch" type="search" aria-label="지식 검색" placeholder="지식 검색" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={searchKey} />}
+              {has && <button className="x" id="searchOpen" aria-label="지식 검색" title="지식 검색" onClick={() => setSearching(true)}>{FIND}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
@@ -834,6 +859,7 @@ function App() {
           </Pop>
         );
       })()}
+      {searching && <SearchBox text={find} onSearch={runSearch} onClose={() => setSearching(false)} />}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
       {drop && (drop.chat
         ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}

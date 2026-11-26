@@ -73,12 +73,11 @@ function open(file) {
   // 분류를 돕도록 AI에 보내는 지식별 최근 질문
   const recentQuestions = (nodeId) => own(nodeId).slice(-5).map((e) => e.question);
 
-  // 제목·질문·답에 그 말이 든 지식 id(만든 순). instr라서 %·_도 글자 그대로, 영문 대소문자는 무시
+  // 제목에 그 말이 든 지식 id(만든 순). instr라서 %·_도 글자 그대로, 영문 대소문자는 무시
   const search = (text) => {
     const q = typeof text === 'string' ? text.trim().toLowerCase() : '';
     if (!q) return [];
-    return db.prepare(`select n.id from current_nodes n where instr(lower(n.title), @q) or exists(select 1 from current_entries e
-      where e.node_id = n.id and (instr(lower(e.question), @q) or instr(lower(e.answer), @q))) order by n.ord`).all({ q }).map((r) => r.id);
+    return db.prepare('select id from current_nodes where instr(lower(title), @q) order by ord').all({ q }).map((r) => r.id);
   };
 
   const addNode = (title, parentId, now) => {

@@ -6,3 +6,14 @@ dist/
 *.png
 *.jpg
 *.jpeg
+
+# 계정명이 든 경로·프롬프트 원문이 담기는 기록(로컬에만 둔다)
+docs/review/summary.*
+docs/reports/*.prompts.md
+docs/analyst/*-prompt.md
+docs/analyst/13-opus.md
+docs/analyst/14-opus.md
+docs/pm/prompt-*.md
+docs/pm/tools.md
+docs/tester/*-prompt.md
+*.log

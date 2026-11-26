@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 16,
+  "iter": 17,
   "approach": 1,
   "status": "done",
   "history": [
@@ -377,13 +377,33 @@
           "ts": "2026-11-26 21:29"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 16,
+      "items": "1 전체 글꼴 확대(2~3단계, 제외 3곳)",
+      "after_iter": 16
+    },
+    {
+      "event": "skip",
+      "round": 16,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략 · 스크린샷이나 테스트코드 등 테스트는 하지마"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 17
     }
   ],
-  "updated": 1795696196,
+  "updated": 1795697261,
   "gates": {
     "dev": {
-      "iter": 15,
-      "sid": "40344805-9ed1-416a-9c5c-3d0ce0b95af1"
+      "iter": 16,
+      "sid": "7792432b-9733-4f5b-9db8-93a80e8a0ebc"
     },
     "tester": {
       "iter": 1,
@@ -580,7 +600,11 @@
       "T72"
     ]
   },
-  "round": 15,
-  "round_start": 14,
-  "skip": []
+  "round": 16,
+  "round_start": 16,
+  "skip": [
+    "analyst",
+    "review",
+    "tdd"
+  ]
 }

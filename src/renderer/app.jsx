@@ -70,7 +70,7 @@ function KNode({ data }) {
   // 지도 좌표로 환산한 최소 글자 크기: 배율을 낮춰도 화면에서 11px 아래로 줄지 않는다
   const least = useViewportStore((s) => 11 / s.transform[2]);
   return (<>
-    <button className={'node' + (least > 13 ? ' far' : '')} style={{ '--least': `${least}px` }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
+    <button className={'node' + (least > 15 ? ' far' : '')} style={{ '--least': `${least}px` }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
       onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
       {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</button>
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}

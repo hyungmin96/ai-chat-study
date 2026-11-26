@@ -94,10 +94,11 @@ async function ask(question, nodes, history, model, onText) {
 ${g ? `\n[답변 지침]\n${g}\n` : ''}
 [출력 형식]
 먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.
-JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"], "knowledge": true|false}
+JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"], "knowledge": true|false, "children": ["새 지식 아래로 옮길 기존 최상위 지식 id"]}
 - mode: 기존 지식과 무관하면 new, 기존 지식의 하위 개념이거나 조건·시점이 다른 상황이면 branch(새 제목), 같은 질문의 보충·재질문만 append.
 - knowledge: 지식으로 남길 문답이면 true, 퀴즈 요청·채점·답 제출·잡담이면 false.
 - 같은 개념의 조건·시점만 다르면 그 지식의 상위를 targetId로 branch(형제), 상위가 없으면 그 지식 아래 branch.
+- children: mode가 new·branch이고 새 지식이 기존 최상위 지식들의 상위 개념이면 그 id를 children에 넣는다. 아니면 빈 배열.
 기존 지식(id<TAB>제목<TAB>상위:<상위 id 또는 없음>, 아래 '- ' 줄은 그 지식의 최근 질문):
 ${list}
 ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
@@ -111,8 +112,8 @@ ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` 
   if (!str(answer) || !str(r.situation) || !p || !['new', 'branch', 'append'].includes(p.mode)) throw new Error('bad shape');
   if (p.mode !== 'new' && !ids.has(String(p.targetId))) throw new Error('unknown targetId');
   if (p.mode !== 'append' && !str(p.title)) throw new Error('missing title');
-  const relatedIds = (Array.isArray(r.relatedIds) ? r.relatedIds : []).map(String).filter((id) => ids.has(id));
-  return { answer, tokens, situation: r.situation, placement: { mode: p.mode, targetId: p.mode === 'new' ? null : String(p.targetId), title: p.title || '' }, relatedIds, knowledge: r.knowledge !== false };
+  const known = (v) => (Array.isArray(v) ? v : []).map(String).filter((id) => ids.has(id));
+  return { answer, tokens, situation: r.situation, placement: { mode: p.mode, targetId: p.mode === 'new' ? null : String(p.targetId), title: p.title || '', children: known(r.children) }, relatedIds: known(r.relatedIds), knowledge: r.knowledge !== false };
 }
 
 module.exports = { ask };

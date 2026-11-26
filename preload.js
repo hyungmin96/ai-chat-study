@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   onAskText: (cb) => on('askText', cb),
   split: (item) => ipcRenderer.invoke('split', item),
   merge: (from, to) => ipcRenderer.invoke('merge', from, to),
+  reparent: (nodeId, parentId) => ipcRenderer.invoke('reparent', nodeId, parentId),
   transfer: (item) => ipcRenderer.invoke('transfer', item),
   onMapChanged: (cb) => on('mapChanged', cb),
   listChats: () => ipcRenderer.invoke('listChats'),

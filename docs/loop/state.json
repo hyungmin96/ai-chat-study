@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 14,
+  "iter": 16,
   "approach": 1,
   "status": "done",
   "history": [
@@ -340,13 +340,50 @@
           "ts": "2026-11-26 20:54"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 15,
+      "items": "1 지식 상위 바꾸기(상), 2 넓은 개념이 기존 최상위 지식을 아래로 모음(중), 3 점검 헷갈린 것만(중)",
+      "after_iter": 14,
+      "source": "analyst"
+    },
+    {
+      "iter": 15,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 39,
+      "total": 41,
+      "failed": [
+        "T39",
+        "T70"
+      ],
+      "independence": "declared"
+    },
+    {
+      "iter": 16,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 40,
+      "total": 41,
+      "failed": [
+        "T39"
+      ],
+      "independence": "declared",
+      "overridden": [
+        {
+          "cond": "T39",
+          "reason": "보류: 자동(테스트 불일치: 린트 '단언 없음', 회차 13·14와 동일)",
+          "ts": "2026-11-26 21:29"
+        }
+      ]
     }
   ],
-  "updated": 1795694043,
+  "updated": 1795696196,
   "gates": {
     "dev": {
-      "iter": 13,
-      "sid": "5b383919-7873-4ce4-b0e3-f4d8f02f0de3"
+      "iter": 15,
+      "sid": "40344805-9ed1-416a-9c5c-3d0ce0b95af1"
     },
     "tester": {
       "iter": 1,
@@ -358,7 +395,7 @@
     }
   },
   "tests_lock": {
-    "hash": "9852ae4e31d5c1d4557e508a0359a019a3156335f621ab85b2b53243d3fe6b23",
+    "hash": "e56694195385c6dbcbf57fddc7b2105b3015a6261a91ae3321c2a4111ae15a39",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -373,21 +410,34 @@
       "T42": "PASS",
       "T43": "PASS",
       "T44": "PASS",
-      "T45": "FAIL",
+      "T45": "PASS",
       "T46": "PASS",
-      "T47": "FAIL",
-      "T48": "FAIL",
-      "T49": "FAIL",
-      "T50": "FAIL",
-      "T51": "FAIL",
-      "T52": "FAIL",
-      "T53": "FAIL",
-      "T54": "FAIL",
-      "T55": "FAIL",
-      "T56": "FAIL",
-      "T57": "FAIL",
-      "T58": "FAIL",
-      "T59": "FAIL"
+      "T47": "PASS",
+      "T48": "PASS",
+      "T49": "PASS",
+      "T50": "PASS",
+      "T51": "PASS",
+      "T52": "PASS",
+      "T53": "PASS",
+      "T54": "PASS",
+      "T55": "PASS",
+      "T56": "PASS",
+      "T57": "PASS",
+      "T58": "PASS",
+      "T59": "PASS",
+      "T60": "FAIL",
+      "T61": "FAIL",
+      "T62": "FAIL",
+      "T63": "FAIL",
+      "T64": "FAIL",
+      "T65": "FAIL",
+      "T66": "FAIL",
+      "T67": "FAIL",
+      "T68": "FAIL",
+      "T69": "FAIL",
+      "T70": "FAIL",
+      "T71": "FAIL",
+      "T72": "FAIL"
     },
     "known": [
       "T1",
@@ -444,7 +494,20 @@
       "T57",
       "T58",
       "T59",
-      "T6"
+      "T6",
+      "T60",
+      "T61",
+      "T62",
+      "T63",
+      "T64",
+      "T65",
+      "T66",
+      "T67",
+      "T68",
+      "T69",
+      "T70",
+      "T71",
+      "T72"
     ],
     "prev_known": [
       "T1",
@@ -485,11 +548,39 @@
       "T42",
       "T43",
       "T44",
+      "T45",
+      "T46",
+      "T47",
+      "T48",
+      "T49",
       "T5",
-      "T6"
+      "T50",
+      "T51",
+      "T52",
+      "T53",
+      "T54",
+      "T55",
+      "T56",
+      "T57",
+      "T58",
+      "T59",
+      "T6",
+      "T60",
+      "T61",
+      "T62",
+      "T63",
+      "T64",
+      "T65",
+      "T66",
+      "T67",
+      "T68",
+      "T69",
+      "T70",
+      "T71",
+      "T72"
     ]
   },
-  "round": 14,
-  "round_start": 13,
+  "round": 15,
+  "round_start": 14,
   "skip": []
 }

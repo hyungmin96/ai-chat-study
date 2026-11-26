@@ -86,19 +86,39 @@ function open(file) {
     db.prepare('insert into nodes(id, title, parent_id, created_at) values (?, ?, ?, ?)').run(id, title, parentId, now);
     return id;
   };
+  // 자기부터 뿌리까지의 id
+  const lineage = (id) => { const ids = []; for (let p = id; p; p = getNode(p)?.parentId) ids.push(p); return ids; };
   const move = (entryId, from, to, now) =>
     db.prepare('insert into moves(entry_id, from_node, to_node, created_at) values (?, ?, ?, ?)').run(entryId, from, to, now);
   const reparent = (id, parentId, now) =>
     db.prepare('insert into reparents(node_id, parent_id, created_at) values (?, ?, ?)').run(id, parentId, now);
 
-  const save = db.transaction(({ mode, targetId, title, question, answer, situation }) => {
+  const save = db.transaction(({ mode, targetId, title, question, answer, situation, children }) => {
     if (!['new', 'branch', 'append'].includes(mode)) throw new Error(`unknown mode: ${mode}`);
     if (mode !== 'new') mustNode(targetId);
     const now = new Date().toISOString();
     const id = mode === 'append' ? String(targetId) : addNode(title, mode === 'branch' ? String(targetId) : null, now);
     db.prepare('insert into entries(node_id, question, answer, situation, created_at) values (?, ?, ?, ?, ?)')
       .run(id, question, answer, situation, now);
+    // 새 지식 아래로 모으기: 지금 최상위이고 순환이 안 되는 지식만 옮긴다
+    if (mode !== 'append' && Array.isArray(children)) {
+      const above = new Set(lineage(id));
+      new Set(children).forEach((c) => {
+        const n = typeof c === 'string' && getNode(c);
+        if (n && !n.parentId && !above.has(c)) reparent(c, id, now);
+      });
+    }
     return id;
+  });
+
+  // 사용자가 고른 상위로 바꾼다. null이면 최상위
+  const setParent = db.transaction((nodeId, parentId) => {
+    const { id } = mustNode(nodeId);
+    if (parentId !== null) {
+      if (typeof parentId !== 'string') throw new Error(`bad parent: ${parentId}`);
+      if (lineage(mustNode(parentId).id).includes(id)) throw new Error('cannot move under itself');
+    }
+    reparent(id, parentId, new Date().toISOString());
   });
 
   // 첫 문답은 지식에 남겨야 하므로 덧붙인 문답만 나누기·옮기기·복사 대상이다
@@ -248,7 +268,7 @@ function open(file) {
   };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
 }
 
 module.exports = { open };

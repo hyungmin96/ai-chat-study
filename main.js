@@ -38,6 +38,12 @@ const reshape = (fn) => (_e, ...args) => {
 ipcMain.handle('split', reshape((item) => db.split(item)));
 ipcMain.handle('merge', reshape((from, to) => db.merge(from, to)));
 ipcMain.handle('transfer', reshape((item) => db.transfer(item)));
+// 상위만 바뀌므로 지식 창은 새로 고치지 않고 다시 읽게 해 켜 둔 토글을 남긴다
+ipcMain.handle('reparent', (_e, nodeId, parentId) => {
+  db.setParent(nodeId, parentId);
+  main.webContents.send('mapChanged', true);
+  detail?.webContents.send('mapChanged');
+});
 ipcMain.handle('listChats', () => talks.list());
 ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })));
 // 지우는 채팅 문답이 지도에 저장돼 있으면 지식에서도 뺀다

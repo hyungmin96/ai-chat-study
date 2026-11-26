@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -89,6 +89,34 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - preload `window.api.grade(entryId, result)`: `entryId`는 `getTimeline` 항목의 `id`, `result`는 `'know'|'unsure'`. 없는 id·다른 값은 reject. 새 추가 전용 표는 1개이고 클릭(호출)마다 1행. 지식·문답 삭제는 그 문답의 결과 행도 지워야 한다.
 - 저장 위치 글 `.savedAt`(그 답의 `#log .turn` 안, 저장된 답에만). 글은 정확히 `「상위 제목」 아래 새 가지` / `「제목」에 덧붙임` / `새 주제`. 누르면 `focusNode(저장된 지식 id)`.
 
+## 개선 회차 15
+근거: docs/analyst/approved.md `## 개선 회차 15`. 테스트 `tests/e2e/round15.test.mjs`는 임시 `APP_DB`와 임시 `--user-data-dir`로만 앱을 연다. `실행:`은 회귀 확인을 위해 round13·round14·round15를 함께 돌린다.
+알려진 문제: T39 린트 FAIL(회차 14 절)은 그대로다. 이번 회차 때문에 기대 결과가 바뀌는 기존 케이스는 없다.
+
+| ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
+|---|---|---|---|---|---|---|---|
+| T60 | 상위 바꾸기 | 항목1 | `부모 지식` 아래 `자식 지식`, `다른 지식` | 자식 우클릭 → `상위 바꾸기` → `최상위로`, 다시 → `다른 지식` 고르고 `바꾸기` → 앱 재시작 | 메뉴 `#reparent` 글 `상위 바꾸기`. 최상위로 뒤 자식의 parentId 없음·가지 선 0개. 바꾸기 뒤 상위 `다른 지식`·선 1개. `reparents` 행 1→2, `nodes.parent_id`는 처음 값, 문답 3개. 재시작 뒤 같음. CLI 0회 (필수) | 자동 | tests/e2e/round15.test.mjs::T60 |
+| T61 | 후보 제외·취소 | 항목1 | 뿌리-가지-잎, 뿌리-형제, 남남 | 가지의 폼에서 목록 열기 → 취소, 남남 삭제 후 뿌리의 폼 | 후보 = `남남·뿌리·형제`(자기·자손 없음). 취소하면 행 0개. 후보가 없으면 `바꾸기` 비활성·`최상위로` 보임, 화면 오류 0건, 상위 그대로 (필수) (가정: 지금 상위는 후보에 남음, 다른 해석=제외. 후보 0개면 비활성, 다른 해석=폼에서 숨김) | 자동 | tests/e2e/round15.test.mjs::T61 |
+| T62 | 열린 지식 창 갱신 | 항목1 | 뿌리-자식-손자, 새 상위. 뿌리 창 `#kpTree` 켬 | 자식을 `새 상위` 아래로 → 다시 뿌리 아래로 | 창을 손대지 않아도 `h2.sub`가 자식·손자 → 0개(질문 1개) → 자식·손자, `#kpTree`는 계속 `aria-pressed=true` (가정: 토글 상태 유지, 다른 해석=창을 새로 읽어 토글이 꺼짐) | 자동 | tests/e2e/round15.test.mjs::T62 |
+| T63 | reparent IPC | 항목1 | 뿌리-가지-잎, 남남, 지운 지식 | `window.api.reparent`에 자기·자손·손자·없는 상위·없는 지식·빠진 인자·빈 값·SQL 조각·숫자·지운 지식 → 올바른 호출 2번 | 잘못된 12건 모두 reject·`reparents` 0행·상위 그대로. 올바른 호출(null, 남남) 뒤 상위 `남남`·2행 (필수) (가정: parentId는 `null`만 최상위, `undefined`·빈 값은 오류) | 자동 | tests/e2e/round15.test.mjs::T63 |
+| T64 | 새 주제로 모으기 | 항목2 | 뿌리 `TCP 연결`·`혼잡 제어`, `TCP 연결` 아래 `타임 대기` | 가짜 CLI new `TCP 개념`, children=[뿌리 둘] → 재시작 | 프롬프트에 `"children"`과 `새 지식이 기존 최상위 지식들의 상위 개념이면 그 id를 children에`. 두 뿌리의 상위 = 새 지식, `타임 대기`는 그대로, 선 3개, `reparents` 2행, `.savedAt` = `새 주제 · 「TCP 연결」 등 2개를 아래로 모음`, 재시작 뒤 같음 (필수) (가정: 기존 글 뒤에 ` · `로 잇고 제목은 children 중 첫 지식, 다른 해석=다른 구분·글 대체) | 자동 | tests/e2e/round15.test.mjs::T64 |
+| T65 | 새 가지로 모으기 | 항목2 | 뿌리 `네트워크`·`혼잡 제어` | branch(네트워크 아래 `TCP 개념`), children=[혼잡 제어] | `.savedAt` = `「네트워크」 아래 새 가지 · 「혼잡 제어」을 아래로 모음`, 혼잡 제어 → TCP 개념 → 네트워크, 1행 | 자동 | tests/e2e/round15.test.mjs::T65 |
+| T66 | 잘못된 id·순환 | 항목2 | 뿌리 갑·을, 갑 아래 병 | new children=[없는 id, 병, 7, null, 을, 을] → 병 아래 branch children=[갑] → 갑 아래 branch children=[갑] | 첫 번째는 을만 1번 이동(`새 주제 · 「을」을 아래로 모음`), 뒤 둘은 이동 없이 저장되고 글에 `모음` 없음, `reparents` 1행 (필수) | 자동 | tests/e2e/round15.test.mjs::T66 |
+| T67 | append·형식 오류 | 항목2 | 뿌리 갑·을 | append(갑) children=[을] → new에 children=문자열·객체·숫자·null·[] → children=[을] | 덧붙임과 형식 오류 6건은 저장만 되고(`「갑」에 덧붙임`, `새 주제`) 오류 0줄·0행. 마지막 정상 배열은 을을 옮김·1행 (가정: 배열이 아니면 없는 것으로 보고 답은 받음, 다른 해석=답 오류) | 자동 | tests/e2e/round15.test.mjs::T67 |
+| T68 | 저장 카드 | 항목2 | 뿌리 갑·을·정, `knowledge:false` | children=[갑,을] → 을 삭제 → 카드 `저장` / children=[정] → `정 아래 새 가지` / children=[정] → `정에 덧붙임` | 저장 전 0행. 첫 저장은 갑만 이동(`새 주제 · 「갑」을 아래로 모음`). 나머지 둘은 이동 없음(`「정」 아래 새 가지`, `「정」에 덧붙임`), `reparents` 1행 (필수) (가정: 판정은 저장 시점의 지도 기준, 다른 해석=답을 받은 시점) | 자동 | tests/e2e/round15.test.mjs::T68 |
+| T69 | 헷갈린 것만 | 항목3 | 문답 2개 지식, 둘째 `unsure` | `점검` → `헷갈린 것만` 켜기·끄기·켜기 → `점검` 끄기 → 켜기 | 점검 전 `#kpUnsure` 0개. 켜면 `aria-pressed=false`·질문 2개. 토글 켜면 둘째만·답 0개·`답 보기` 1개·`덧붙임 1` 유지. 점검 끄면 토글 0개·답 2개. 다시 켜면 토글 false. CLI 0회 (필수) (가정: 점검을 다시 켜면 토글은 꺼진 상태, 다른 해석=이전 상태) | 자동 | tests/e2e/round15.test.mjs::T69 |
+| T70 | 하위 가지와 함께 | 항목3 | T49와 같은 나무, 뿌리2·손자 `unsure`, 하나1은 `unsure` 뒤 `know`, 남남 `unsure` | 뿌리 창 `점검` → `헷갈린 것만` → `#kpTree` 켜기·끄기·켜기 → 토글 끄기 | 나무 끔: `뿌리 질문2`만. 켬: `뿌리 질문2, 손자 지식, 손자 질문`(`자식 하나`·`자식 둘` 머리 숨김). 토글 끄면 전체 9줄 (필수) (가정: 대상 없는 중간 머리는 자손에 대상이 있어도 숨김, 다른 해석=경로로 남김) | 자동 | tests/e2e/round15.test.mjs::T70 |
+| T71 | 대상 없음 | 항목3 | 손자만 `unsure` | 뿌리 창 `점검` → `헷갈린 것만` → `#kpTree` 켜기·끄기 → 토글 끄기 | 대상 0개면 `헷갈린 문답이 없어요` 보이고 질문·`답 보기` 0개. 나무를 켜 대상이 생기면 글 사라짐. 토글 끄면 글 없음·질문 2개 | 자동 | tests/e2e/round15.test.mjs::T71 |
+| T72 | 알았어 뒤 남기 | 항목3 | 둘째 `unsure` | 토글 켬 → 답 보기 → `알았어` → `#kpTree` → 토글 다시 켜기 / 창 다시 열기 | 누른 뒤 `헷갈림`·지도 `.weak`는 사라지지만 그 문답과 펼친 답은 남음(`#kpTree`를 눌러도). 토글을 다시 켜면 0개+안내 글, 창을 다시 열고 켜도 0개+안내 글. CLI 0회 (필수) | 자동 | tests/e2e/round15.test.mjs::T72 |
+
+선택자·계약(/implement는 같은 이름으로 구현):
+- 항목 1: `#nodeMenu` 안 `role="menuitem"` 버튼 `#reparent`(글 `상위 바꾸기`). 누르면 폼 `#reparentForm`: 지금의 `Combo`(버튼 이름 `붙일 지식`, 후보는 `role="option"`, 글=지식 제목, 목록도 폼 안), 버튼 이름 정확히 `바꾸기`·`최상위로`·`취소`. 성공·취소하면 폼이 DOM에서 사라진다.
+- preload `window.api.reparent(nodeId, parentId)`: `parentId`는 지식 id 또는 `null`(최상위). 자기·자손·없는(지운) id·`undefined`·그 밖의 값은 reject. 성공 호출마다 기존 `reparents` 표에 1행(새 표·`nodes` 수정 없음). 본 창 지도와 열린 지식 창이 다시 켜지 않아도 바뀌고, 지식 창의 토글 상태는 남는다.
+- 가지 선은 지금처럼 `.react-flow__edge[data-id="상위id>하위id"]`.
+- 항목 2: META JSON 형식에 `"children"`을 적고 지시문에 `새 지식이 기존 최상위 지식들의 상위 개념이면 그 id를 children에`를 글자 그대로 넣는다. 회차 13·14의 규칙 문장(T36·T47)은 그대로 둔다. new·branch 저장(자동·카드)에서만, 저장 시점에 최상위이고 순환이 안 되는 지식만 옮긴다.
+- `.savedAt`: 기존 글 + ` · 「제목」을 아래로 모음`(1개) 또는 ` · 「첫 제목」 등 n개를 아래로 모음`. 옮긴 것이 0개면 기존 글 그대로.
+- 항목 3: `#kpUnsure`(button, 글 `헷갈린 것만`, `aria-pressed`)는 점검이 켜졌을 때만 DOM에 있다. 이 버튼에 `know`·`unsure`·`reveal` 클래스를 쓰지 않는다(T52). 안내 글 `헷갈린 문답이 없어요`. 걸러진 문답·머리는 렌더하지 않거나 숨긴다.
+
 ## 제외
 - T17: 개선 회차 9 항목 6으로 대체
 - T23: 개선 회차 9 항목 6으로 대체
@@ -135,3 +163,9 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - 후보 46: 복사한 문답에 점검 결과가 따라가는지
 - 후보 47: 하위 가지 포함 상태에서 지식이 덧붙어 창이 새로고침될 때의 상태
 - 후보 48: 실제 AI가 형제 가지 규칙을 따르는지(실제 AI 호출 필요)
+- 후보 49: 지난 대화를 다시 연 카드의 `children` 이동(대화 파일에 `children`을 남겨야 함)
+- 후보 50: 모은 지식이 저장 뒤 삭제·이동됐을 때 `.savedAt`의 `아래로 모음` 글 갱신
+- 후보 51: 끌어 옮긴 위치가 있는 지식의 상위를 바꿨을 때 노드 위치
+- 후보 52: 선으로 비친 문답이 `헷갈린 것만`에 포함되는지
+- 후보 53: 걸러 보는 중 지식이 덧붙어 창이 새로고침될 때의 목록
+- 후보 54: 실제 AI가 `children` 지시를 따르는지(실제 AI 호출 필요)

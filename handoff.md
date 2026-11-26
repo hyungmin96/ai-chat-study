@@ -7,11 +7,11 @@
 - 회차 16: 글꼴 전부 +2px(`--fs`·`--fs-s` 14px). 자동 분류 토글·모델 콤보·"최근 대화" 제목만 `--fs-keep` 12px. 지도 축소 시 노드 최소 11px는 유지(`far` 문턱 15). 테스트·리뷰·분석 생략, 예시 데이터 앱의 실측만(`docs/loop/17-dev.md`)
 - 회차 15: 노드 우클릭 `상위 바꾸기`(`db.setParent`·`api.reparent`, 기존 `reparents` 표), ask `children`으로 새 지식 아래로 모으기, 점검 `헷갈린 것만`
 - review: 40/41, T39만 보류(린트 '단언 없음', 회차 13·14와 동일). T70은 한 번 앱 시작 시간 초과 → 재실행 통과
-- 회차 15·16은 백그라운드 세션의 격리 때문에 워크트리 `.claude/worktrees/round15-tdd`, 브랜치 `analyst-round15`에서 commit했다. main에는 아직 없다
+- 회차 15·16은 백그라운드 세션의 격리 때문에 워크트리 `.claude/worktrees/round15-tdd`, 브랜치 `analyst-round15`에서 commit했다. 2026-11-26 사용자 요청으로 main에 ff 병합 완료(push 안 함). 병합 전 옛 미commit 변경 3개 파일은 stash `pre-merge-round16-backup-40344805`에 백업
 
 ## 남은 작업 (우선순위 순)
-1. [ ] main 반영(사용자 결정). 본 체크아웃에서: `git restore docs/analyst/approved.md docs/loop/state.json handoff.md && git merge --ff-only analyst-round15`. restore가 버리는 것은 이 브랜치에 더 새로운 내용이 있는 3개 파일의 미commit 변경. 먼저 `git status`로 그 사이 새 변경이 없는지 확인
-2. [ ] 반영 뒤 워크트리 정리: `git worktree remove .claude/worktrees/round15-tdd`(node_modules 링크 포함, 삭제는 확인 후)
+1. [ ] push(사용자 요청 시)
+2. [ ] 워크트리 `.claude/worktrees/round15-tdd`(node_modules 링크 포함)와 위 stash 정리(삭제는 확인 후)
 3. [ ] 이미 추적 중인 이미지 154개(`docs/analyst/12-*`, `13-*`, `docs/tester/1-agy`) 처리 선택: `git rm --cached`(과거 기록·origin에는 남음) / 기록 재작성+force push(확인 필수)
 4. [ ] 회고 `/result-review <경로>`. 대기: 회고 #2 개선안(038~041) 선택, bin/result-review 재개 세션 중복 집계 수정 여부(docs/reports/2026-11-26-result-review.md)
 

@@ -4,12 +4,15 @@ import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+// 도식 안 글자도 macOS 기본 글꼴(<img> 안의 SVG는 화면 CSS를 받지 못한다)
+const SVG_FONT = '<style>*{font-family:-apple-system,"Apple SD Gothic Neo",sans-serif!important}</style>';
+
 // SVG 도식은 <img>로 그린다: 그 안의 스크립트와 외부 요청이 실행되지 않는다.
 function Svg({ code }) {
   let svg = code.trim();
   if (!svg.endsWith('</svg>')) return <span className="noimg">도식을 그리는 중…</span>;
   if (!svg.includes('xmlns=')) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  return <Img className="svg" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="도식" />;
+  return <Img className="svg" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/<\/svg>$/, `${SVG_FONT}</svg>`))}`} alt="도식" />;
 }
 
 function Img({ src, alt, className }) {

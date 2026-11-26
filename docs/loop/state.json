@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 10,
+  "iter": 12,
   "approach": 1,
   "status": "done",
   "history": [
@@ -250,17 +250,61 @@
     {
       "event": "review-skipped",
       "iter": 10
+    },
+    {
+      "event": "improve",
+      "round": 11,
+      "items": "1 mac 기본 글꼴, 2 답변 아래 줄 순서, 3 답변 격리·웹 검색, 4 최근 대화 삭제 메뉴",
+      "after_iter": 10
+    },
+    {
+      "event": "skip",
+      "round": 11,
+      "stages": [
+        "review",
+        "tdd",
+        "tester"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 11
+    },
+    {
+      "event": "improve",
+      "round": 12,
+      "items": "1 작은 글자 확대, 2 지도 축소 글자, 3 카드·삭제 간격, 4 경계선 회색, 5 자동 분류·제목 편집, 6 마이크 아이콘",
+      "after_iter": 11
+    },
+    {
+      "event": "skip",
+      "round": 12,
+      "stages": [
+        "review",
+        "tdd",
+        "tester"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 12
     }
   ],
-  "updated": 1795682695,
+  "updated": 1795689788,
   "gates": {
     "dev": {
-      "iter": 9,
-      "sid": "d9a90667-95a9-497b-a58b-11534c19c73e"
+      "iter": 11,
+      "sid": "b3b75b2e-dcfc-4985-b3ba-d145548a1a87"
     },
     "tester": {
       "iter": 1,
       "sid": "7e0cc5a9-071e-4d66-a09f-a5488607b6ce"
+    },
+    "analyst": {
+      "iter": 12,
+      "sid": "5b383919-7873-4ce4-b0e3-f4d8f02f0de3"
     }
   },
   "tests_lock": {
@@ -325,8 +369,8 @@
     ],
     "prev_known": []
   },
-  "round": 10,
-  "round_start": 9,
+  "round": 12,
+  "round_start": 11,
   "skip": [
     "review",
     "tdd",

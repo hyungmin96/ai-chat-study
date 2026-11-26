@@ -10,7 +10,7 @@ const speech = require('./src/speech');
 esbuild.buildSync({
   entryPoints: [path.join(__dirname, 'src/renderer/app.jsx')],
   bundle: true, outdir: path.join(__dirname, 'dist'), jsx: 'automatic', logLevel: 'error',
-  define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.woff': 'file', '.woff2': 'file' },
+  define: { 'process.env.NODE_ENV': '"production"' },
 });
 
 const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
@@ -35,14 +35,19 @@ ipcMain.handle('merge', reshape((from, to) => db.merge(from, to)));
 ipcMain.handle('transfer', reshape((item) => db.transfer(item)));
 ipcMain.handle('listChats', () => talks.list());
 ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })));
-// 채팅의 문답 하나 삭제. 지도에 저장한 문답이면 지식에서도 뺀다. 대화에 문답이 안 남으면 true
+// 지우는 채팅 문답이 지도에 저장돼 있으면 지식에서도 뺀다
+const forget = (turns) => {
+  const gone = turns.flatMap((t) => db.removeTurn(t.question, t.answer));
+  if (gone.includes(detailNode)) detail?.close(); else detail?.reload();
+};
+// 채팅의 문답 하나 삭제. 대화에 문답이 안 남으면 true
 ipcMain.handle('removeTurn', (_e, id, at) => {
-  const turn = talks.read(id).find((t) => t.at === at);
-  if (turn) {
-    const gone = db.removeTurn(turn.question, turn.answer);
-    if (gone.includes(detailNode)) detail?.close(); else detail?.reload();
-  }
+  forget(talks.read(id).filter((t) => t.at === at));
   return talks.drop(id, at);
+});
+ipcMain.handle('removeChat', (_e, id) => {
+  forget(talks.read(id));
+  talks.clear(id);
 });
 // 지식 삭제: DB에서 지우고, 고른 경우 대화 파일의 같은 문답도 지운다
 ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
@@ -50,6 +55,7 @@ ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
   if (nodeId === detailNode) detail?.close(); else detail?.reload();
   return { chats: chats ? talks.remove(turns) : [], turns: turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })) };
 });
+ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); detail?.reload(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
 ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 // 선이 바뀌면 열려 있는 지식 창의 비친 문답도 바뀐다

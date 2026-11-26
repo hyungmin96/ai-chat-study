@@ -3,8 +3,6 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import '@fontsource/noto-sans-kr/300.css';
-import '@fontsource/noto-sans-kr/500.css'; // 노드 제목
 import './app.css';
 import MODELS from '../models';
 import Md from './md';
@@ -26,6 +24,7 @@ const XI = icon(<path d="M6 6l12 12M18 6 6 18" />);
 const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
 const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
+const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
 // 연결선을 그을 수 있는 네 변의 중앙. 가지 선은 아래(b)에서 위(t)로 잇는다
 const SIDES = [['t', Position.Top], ['r', Position.Right], ['b', Position.Bottom], ['l', Position.Left]];
 // 덧붙인 문답의 아이콘 버튼: [종류, 이름, 마우스를 올리면 보이는 설명, 아이콘]
@@ -67,8 +66,10 @@ const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ??
 
 function KNode({ data }) {
   const [tip, setTip] = useState(false);
+  // 지도 좌표로 환산한 최소 글자 크기: 배율을 낮춰도 화면에서 11px 아래로 줄지 않는다
+  const least = useViewportStore((s) => 11 / s.transform[2]);
   return (<>
-    <button className="node" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
+    <button className={'node' + (least > 13 ? ' far' : '')} style={{ '--least': `${least}px` }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
       onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
       {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b></button>
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
@@ -341,8 +342,8 @@ function DeleteDialog({ node, onDelete, onClose }) {
   );
 }
 
-// 채팅의 문답 하나 삭제 확인
-function DropDialog({ onDrop, onClose }) {
+// 채팅의 문답 하나 또는 채팅 전체 삭제 확인
+function DropDialog({ title, note, onDrop, onClose }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const submit = async (e) => {
@@ -353,8 +354,8 @@ function DropDialog({ onDrop, onClose }) {
   return (
     <dialog className="dlg" id="dropDlg" aria-labelledby="dropTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector('[type=button]').focus(); } }} onClose={onClose}>
       <form onSubmit={submit}>
-        <h2 id="dropTitle">이 질문과 답을 지울까요?</h2>
-        <p className="note">화면과 대화 기록에서 지워요. 지도에 저장한 문답이면 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 되돌릴 수 없어요.</p>
+        <h2 id="dropTitle">{title}</h2>
+        <p className="note">{note}</p>
         {failed && <div className="err" role="alert">{ERR_DEL}</div>}
         <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn danger" disabled={busy}>삭제</button></div>
       </form>
@@ -416,6 +417,7 @@ function App() {
   const [chatW, setChatW] = useStored('chatW', 380);
   const [storedModel, setModel] = useStored('model', MODEL_NAMES[0]);
   const model = MODEL_NAMES.includes(storedModel) ? storedModel : MODEL_NAMES[0];
+  const [auto, setAuto] = useStored('autoSort', true); // 답을 받으면 AI가 제안한 곳에 바로 저장
   const [nodes, setNodes, onNodesChange] = useNodesState([]); // 끌기·선택은 React Flow가 바꾸고, 내용은 map에서 맞춘다
   const [menu, setMenu] = useState(null); // 우클릭 메뉴: {x, y, node} 또는 {x, y, link}
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
@@ -486,7 +488,10 @@ function App() {
     try {
       const r = await api.ask(text, used, chatIds.current[v] || null, wait.id);
       chatIds.current[v] = r.chatId;
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r }));
+      // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
+      const kept = auto && await api.save({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).then(() => true, () => false);
+      if (kept) await load();
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: auto && !kept }));
       loadRecent();
     } catch { swap(v, wait.id, add({ t: 'err' })); }
     off();
@@ -554,6 +559,17 @@ function App() {
     setDrop(null); load(); loadRecent();
   }
 
+  async function removeChat(id) {
+    await api.removeChat(id);
+    const dead = Object.keys(views).filter((v) => chatIds.current[v] === id);
+    dead.forEach((v) => delete chatIds.current[v]);
+    setViews((s) => Object.fromEntries(Object.entries(s).filter(([v]) => !dead.includes(v))));
+    setView((v) => (dead.includes(v) ? null : v));
+    setDrop(null); load(); loadRecent();
+  }
+  // 답을 받는 중인 채팅은 지우지 않는다(답이 오면 대화 파일이 다시 생긴다)
+  const waiting = (id) => Object.entries(views).some(([v, items]) => chatIds.current[v] === id && items.some((x) => x.t === 'wait'));
+
   const savePlaces = async (moved) => { await api.place(moved.map((n) => ({ id: n.id, ...n.position }))); await load(); };
   const connect = async (c) => { if (c.source !== c.target) { await api.link(c); await load(); } };
   const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
@@ -597,9 +613,9 @@ function App() {
         {x.t === 'ai' && (<>
           <div className="cardrow">
             {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
+            {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
             <button className="x cardBtn" aria-label={x.saved ? '저장됨' : '카드로 저장'} title={x.saved ? '저장됨' : '카드로 저장'} aria-expanded={!!x.open} disabled={x.saved}
               onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}{x.saved && <span>저장됨</span>}</button>
-            {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
             <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
           </div>
           {x.open && <SaveCard item={x} nodes={map?.nodes || []}
@@ -623,7 +639,12 @@ function App() {
         <button className="item" id="mapToggle" aria-label="지식 지도" title={min ? '지식 지도' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
           {icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>)}<span>지식 지도</span></button>
         <div className="cap">최근 대화</div>
-        <div id="recent">{recent.map((c) => <button key={c.id} className={'item' + (chatIds.current[view] === c.id ? ' on' : '')} title={c.title} onClick={() => openChat(c.id)}><span>{c.title}</span></button>)}</div>
+        <div id="recent">{recent.map((c) => (
+          <div className="rec" key={c.id}>
+            <button className={'item' + (chatIds.current[view] === c.id ? ' on' : '')} title={c.title} onClick={() => openChat(c.id)}><span>{c.title}</span></button>
+            <button className="x more" aria-label={`${c.title} 메뉴`} title="메뉴" aria-haspopup="menu" onMouseDown={noFocus}
+              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.left, y: r.bottom + 4, chat: c }); }}>{MORE}</button>
+          </div>))}</div>
       </nav>
       <Divider id="d1" label="메뉴 폭 조절" dir={1} width={() => width(sideRef)} onWidth={(w) => setSideW(clamp(w, 200, 360))} />
       <div className={'main' + (mapOpen ? ' open' : '')} id="main" ref={mainRef}>
@@ -677,27 +698,47 @@ function App() {
                 <button className="send" id="send" aria-label="보내기" title="보내기" disabled={busy}>{icon(<path d="M12 19V5M6 11l6-6 6 6" />)}</button></div>
             </div>
             <p className={'hint' + (!noQ && !voice.err ? ' info' : '')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : voice.text}</p>
-            <div className="outside"><Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" /></div>
+            <div className="outside">
+              <button type="button" className="switch" id="autoSort" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}
+                title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답 아래 카드 버튼으로 직접 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>
+              <Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" />
+            </div>
           </form>
         </section>
       </div>
       {menu && (
         <Pop x={menu.x} y={menu.y} onClose={closeMenu} id="nodeMenu" role="menu">
-          {menu.link
+          {menu.chat
+            ? <button role="menuitem" className="danger" disabled={waiting(menu.chat.id)} onClick={() => { setDrop({ chat: menu.chat }); setMenu(null); }}>삭제하기</button>
+            : menu.link
             ? <button role="menuitem" onClick={async () => { setMenu(null); await api.unlink(menu.link.source, menu.link.target); await load(); }}>연결 끊기</button>
-            : <button role="menuitem" onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>}
+            : (<>
+              <button role="menuitem" onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
+              <button role="menuitem" onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>
+            </>)}
         </Pop>
       )}
       {group && (
         <Pop x={group.x} y={group.y} onClose={closeGroup} id="groupBox">
-          <form onSubmit={async (e) => { e.preventDefault(); const text = e.currentTarget.elements.label.value; setGroup(null); await api.label(group.ids, text); await load(); }}>
-            <label className="f">상위 카테고리 ({group.ids.length}개)<input name="label" defaultValue={group.text} placeholder="예: CS (비우면 제거)" maxLength={30} autoComplete="off" /></label>
+          <form onSubmit={async (e) => {
+            e.preventDefault(); const text = e.currentTarget.elements.text.value; setGroup(null);
+            await (group.node ? api.rename(group.node, text) : api.label(group.ids, text)); await load();
+          }}>
+            {group.node
+              ? <label className="f">주제<input name="text" defaultValue={group.text} required pattern=".*\S.*" autoComplete="off" /></label>
+              : <label className="f">상위 카테고리 ({group.ids.length}개)<input name="text" defaultValue={group.text} placeholder="예: CS (비우면 제거)" maxLength={30} autoComplete="off" /></label>}
             <button className="btn pri">확인</button>
           </form>
         </Pop>
       )}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
-      {drop && <DropDialog key={drop.id} onDrop={() => removeTurn(drop)} onClose={() => setDrop(null)} />}
+      {drop && (drop.chat
+        ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}
+            note="대화 기록을 지워요. 지도에 저장한 문답은 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 되돌릴 수 없어요."
+            onDrop={() => removeChat(drop.chat.id)} onClose={() => setDrop(null)} />
+        : <DropDialog key={drop.id} title="이 질문과 답을 지울까요?"
+            note="화면과 대화 기록에서 지워요. 지도에 저장한 문답이면 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 되돌릴 수 없어요."
+            onDrop={() => removeTurn(drop)} onClose={() => setDrop(null)} />)}
     </div>
   );
 }

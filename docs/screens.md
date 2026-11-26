@@ -1,4 +1,4 @@
-# 화면 구성 (구현 기준, 회차 10)
+# 화면 구성 (구현 기준, 회차 12)
 ## 흐름
 ```mermaid
 flowchart LR
@@ -7,14 +7,15 @@ flowchart LR
   채팅 -->|답 아래 카드 아이콘| 카드["저장 카드"]
   지도 -->|노드 우클릭 삭제| 삭제["삭제 확인창"]
   채팅 -->|답 아래 삭제| 문답삭제["문답 삭제 확인창"]
+  채팅 -->|최근 대화 ⋯ → 삭제하기| 채팅삭제["채팅 삭제 확인창"]
   채팅 -->|예전에 물은 것 클릭| 지식창["지식 창(새 앱 창)"]
   지도 -->|노드 클릭| 지식창
   지식창 -->|다른 지식에 덧붙이기| 지식창
   지식창 -->|덧붙인 문답 복사·이동·분리| 지식창
 ```
-케이스 칸은 spec의 C번호(회차 3~8은 tdd 생략).
-글꼴 Noto Sans KR 300(`@fontsource/noto-sans-kr`), 일반 글자(입력란·내 질문·답·버튼, 지식 창 포함) 12px `--fs`(코드는 고정폭), 최근 대화 11px `--fs-s`, 노드 제목 13px·500. 토큰 수와 모델 선택란은 맥 기본 글꼴 11px(`--sys`). 제목류는 따로(인사말·대화상자·답 속 소제목·지식 창 제목), 글자색 `--ink`·`--mute`(`app.css` `:root`). 모서리 `--r` 12·`--input-r` 8(질문 입력란만 4px)·`--ctl` 6·`--node` 10px.
-색은 Claude 데스크톱 앱 실측값(`--bg` #191919, 메뉴·상자 #303030), 스크롤바는 모든 창에서 얇은 어두운 막대·투명 트랙(`::-webkit-scrollbar`).
+케이스 칸은 spec의 C번호(회차 3~8·11은 tdd 생략).
+글꼴 macOS 기본 400(`--font`: SF·Apple SD Gothic Neo, 도식 SVG 포함), 일반 글자(입력란·내 질문·답·버튼, 지식 창 포함) 12px `--fs`(코드는 Menlo 고정폭), 최근 대화·토큰 수·모델 선택란·자동 분류도 12px(`--fs-s`), 노드 제목 13px·500. 제목류는 따로(인사말·대화상자·답 속 소제목·지식 창 제목), 글자색 `--ink`·`--mute`(`app.css` `:root`). 모서리 `--r` 12·`--input-r` 8(질문 입력란만 4px)·`--ctl` 6·`--node` 10px.
+색은 Claude 데스크톱 앱 실측값(`--bg` #191919, 메뉴·상자 #303030), 영역 경계선 회색(`--divider` #3a3a3a), 스크롤바는 모든 창에서 얇은 어두운 막대·투명 트랙(`::-webkit-scrollbar`).
 창: macOS 제목 줄 없음(창 버튼만), 위 32px(`.drag`)을 끌어 창 이동. 본 창·지식 창 같음.
 
 ## 메뉴 (진입: 앱 실행 `npm start`, 항상 왼쪽)
@@ -23,7 +24,8 @@ flowchart LR
 | 메뉴 접기·펴기 / `#collapse` | 접으면 68px 띠(이 버튼·`#newChat`·`#mapToggle` 아이콘은 창 버튼 아래 48px부터, 최근 대화 숨김)가 남고 줄어든 폭만큼 채팅이 넓어짐(지도 폭 그대로) | `setMin` | localStorage `menuMin` | C31 | - |
 | `새 채팅` / `#newChat` | 빈 대화로 바뀌고 입력창 포커스(파일은 첫 답을 받을 때 생성) | `setView(null)` | - | C27 | 채팅 |
 | `지식 지도` / `#mapToggle` | 지도 열기·닫기(선택 표시 없음, hover 효과만) | `setMapOpen` | 열림 상태는 저장 안 함 | C1, C22 | 지도 |
-| 최근 대화 / `#recent button` | 첫 질문 제목, 마지막 문답이 최근인 순. 누르면 그 대화를 채팅에 연다(현재 대화는 `.on`). 11px, 항목 높이 32px·간격 4px. 이 목록만 스크롤하고 위 버튼은 고정 | `api.listChats`, `openChat` → `api.readChat` | `chats/<id>.jsonl` | C29 | 채팅 |
+| 최근 대화 / `#recent button` | 첫 질문 제목, 마지막 문답이 최근인 순. 누르면 그 대화를 채팅에 연다(현재 대화는 `.on`). 12px, 항목 높이 32px·간격 4px. 이 목록만 스크롤하고 위 버튼은 고정 | `api.listChats`, `openChat` → `api.readChat` | `chats/<id>.jsonl` | C29 | 채팅 |
+| 대화 메뉴 `⋯` / `#recent .more` → `#nodeMenu .danger` → `#dropDlg` | 항목 오른쪽 점 3개(28px). 빨간 `삭제하기` → 확인창 → 대화 파일 삭제, 지도에 저장한 문답은 지식에서도 뺌. 답을 받는 중인 대화는 비활성 | `removeChat` → `api.removeChat` → `db.removeTurn`, `talks.clear` | `chats/<id>.jsonl`, entries·moves·deletions | 개선 11-4 | 채팅 |
 | 메뉴 폭 구분선 / `#d1` | 끌기·←→(20px), 200~360px (접으면 숨김) | `Divider` | localStorage `sideW` | C23 | - |
 
 ## 채팅 (진입: 첫 화면)
@@ -32,9 +34,10 @@ flowchart LR
 | 인사말 "무엇이 궁금한가요?" / `.hello` | 빈 대화에서만, 입력창 위 남은 공간 가운데(아이콘 없음). 입력창은 처음부터 하단 | - | - | C14, C21 | - |
 | 입력창 / `textarea#q` | 내용에 따라 높이 늘어남(최대 160px). Enter 전송, Shift+Enter 줄바꿈. 선택해도 테두리 색 그대로 | `send` | - | C2 | - |
 | 빈 입력 안내 "질문을 입력해 주세요." / `#qHint` | 빈칸 전송 시, 다시 입력하면 사라짐 | `send` | - | 개선 2-4 | - |
-| 보내기 / `#send` (24px, 760px 이하 44px) | 답 대기 중 비활성 | `api.ask(question, model, chatId, reqId)` → 고른 모델의 CLI, `답변지침.md`를 함께 보냄(핵심만, 이미지·표는 요청할 때만, 개념 질문에는 개념만) | 답을 받은 문답만 대화 파일에 한 줄(이전 문답을 함께 보냄), API 키 환경변수 제거 | C12, C27, C28 | - |
-| 음성 입력 / `#mic` (보내기 왼쪽, 24px, 760px 이하 44px) | 눌러서 녹음, 다시 눌러 멈추면 받아쓴 글을 입력창 끝에 붙임(전송 안 함, 5분에서 자동 멈춤). 진행·실패 안내는 `#qHint`. 거의 무음이면 받아쓰지 않음 | `Mic`(mic.jsx) → `api.askMic`, `api.transcribe` → `whisper-cli`(src/speech.js, 한국어) | 녹음 임시 파일은 바로 삭제. 모델 파일 `<userData>/models/ggml-large-v3-turbo-q5_0.bin`, `brew install whisper.cpp` 필요 | 개선 10-10 | - |
-| 모델 선택 / `aria-label="모델"` | Claude Sonnet·Claude Haiku·Claude Opus·Codex·GPT·agy. 다음 질문·비교에 적용. 버튼·목록 11px 흐린 색 | `Combo`, `src/models.js` | localStorage `model` | C26 | - |
+| 보내기 / `#send` (24px, 760px 이하 44px) | 답 대기 중 비활성 | `api.ask(question, model, chatId, reqId)` → 고른 모델의 CLI, `답변지침.md`를 함께 보냄(핵심만, 이미지·표는 요청할 때만, 개념 질문에는 개념만). 모르거나 최신 정보가 필요하면 웹 검색. CLI의 사용자 설정은 끔(claude `--safe-mode`·codex `--ignore-user-config`, 전역 지침 파일은 프롬프트로 무시). 제한 180초 | 답을 받은 문답만 대화 파일에 한 줄(이전 문답을 함께 보냄), API 키 환경변수 제거 | C12, C27, C28 | - |
+| 음성 입력 / `#mic` (보내기 왼쪽, 24px, 760px 이하 44px, 아이콘 18px·선 2.2·밝은 글자색) | 눌러서 녹음, 다시 눌러 멈추면 받아쓴 글을 입력창 끝에 붙임(전송 안 함, 5분에서 자동 멈춤). 진행·실패 안내는 `#qHint`. 거의 무음이면 받아쓰지 않음 | `Mic`(mic.jsx) → `api.askMic`, `api.transcribe` → `whisper-cli`(src/speech.js, 한국어) | 녹음 임시 파일은 바로 삭제. 모델 파일 `<userData>/models/ggml-large-v3-turbo-q5_0.bin`, `brew install whisper.cpp` 필요 | 개선 10-10 | - |
+| 모델 선택 / `aria-label="모델"` | Claude Sonnet·Claude Haiku·Claude Opus·Codex·GPT·agy. 다음 질문·비교에 적용. 버튼·목록 12px 흐린 색 | `Combo`, `src/models.js` | localStorage `model` | C26 | - |
+| 자동 분류 / `#autoSort`(`role=switch`, 모델 선택 왼쪽) | 기본 켬. 켜면 답을 받는 즉시 AI가 제안한 곳(새 주제·새 가지·덧붙임)에 저장하고 카드 아이콘이 "저장됨". 실패하면 `.err` 문구, 카드로 다시 저장. 끄면 저장하지 않고 카드 아이콘으로 직접 정함. 보낼 때의 설정을 따름 | `send` → `api.save` | localStorage `autoSort`, entries | 개선 12-5 | - |
 | 내 질문 / `.me`, 모델 이름 / `.who`, 답 / `.ai.md` | 답은 CLI가 보내는 대로 그림(codex는 한 번에). 마크다운, ```svg 도식(`img.svg`), https 이미지(실패 시 `.noimg`), 링크는 기본 브라우저. 맨 아래를 볼 때만 따라 스크롤. 위 16px은 스크롤 밖 | - | 지난 대화를 다시 열면 문답만 | C26, C29 | - |
 | 이미지 크게 보기 / `.zimg` → `dialog.light` | 답 속 웹 이미지·도식을 누르면 크게. Esc·바깥·✕로 닫음(지식 창·비교 화면 같음) | `Img`·`Light`(md.jsx) | - | 개선 8-4 | - |
 | 답 대기 / `.wait`, 오류 문구 / `.err` | "답을 기다리는 중…" → 첫 글부터 답 / 실패 시 받던 답 대신 한 줄 | - | 실패는 파일에 안 남김 | C2, C27 | - |
@@ -45,7 +48,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | 카드 아이콘(이름 "카드로 저장") / `.cardBtn` | 카드를 열고 닫음. 지난 대화에서도 사용. 저장한 답은 "저장됨"(비활성) | `patch`, `api.readChat`의 `saved` | 대화 파일의 `placement`(없으면 새 주제·질문 40자 제목) | 개선 8-5 | - |
 | 문답 삭제 아이콘(이름 "문답 삭제") / `.dropBtn` → `#dropDlg` | 줄 맨 오른쪽. 확인하면 그 질문·답을 화면과 대화 파일에서 삭제(마지막 문답이면 대화도 삭제). 지도에 저장한 문답이면 지식(복사본 포함)에서도 빼고, 문답이 남지 않은 지식은 지도에서 삭제(하위 가지는 위로, 열린 지식 창은 닫힘). 처음 초점 `취소`, Esc 취소 | `removeTurn` → `api.removeTurn` → `db.removeTurn` | `chats/<id>.jsonl`의 `at` 줄, entries·moves·deletions | 개선 9-11, 10-7 | 채팅 |
-| 토큰 수 / `.tok` | 답 하단 오른쪽, 휴지통 바로 왼쪽([카드][토큰][휴지통])의 작은 회색 글씨 `12,345 토큰`(입력·캐시 포함 + 출력 합). 기록이 없는 예전 답은 안 보임 | CLI 사용량(`src/ai.js`) | 대화 파일의 `tokens` | 개선 9-11 | - |
+| 토큰 수 / `.tok` | 답 하단 오른쪽, [토큰][카드][휴지통] 순(버튼 28px·간격 2px, 좁은 창 44px)의 작은 회색 글씨 `12,345 토큰`(입력·캐시 포함 + 출력 합). 기록이 없는 예전 답은 안 보임 | CLI 사용량(`src/ai.js`) | 대화 파일의 `tokens` | 개선 9-11, 11-2 | - |
 | 붙일 곳 / `aria-label="붙일 곳"` | 새 주제 / ○○ 아래 새 가지 / ○○에 덧붙임(↑↓·Enter·Esc) | `Combo` | AI 제안값이 기본 | C3, C5 | - |
 | 제목 / `.ti` | 덧붙임이면 숨김 | - | nodes.title | C4 | - |
 | `저장` / `.sv` | 1회만 저장, 카드 아이콘이 "저장됨"으로 바뀜(따로 문구 없음), 실패 시 `.err` | `api.save` | entries | C4, C7, C8 | - |
@@ -56,8 +59,9 @@ flowchart LR
 |---|---|---|---|---|---|
 | 빈 지도 안내 "첫 질문을 해 보세요" / `#empty` | 노드 0개일 때만 | `api.listMap` | - | C1 | - |
 | 예시 질문 3개 / `#examples button` | 문구를 `#q`에 채우고 포커스 | - | - | C1 | 채팅 |
-| 지식 노드(라벨·제목) / `.react-flow__node`, `.node .cat` | 클릭: 지식 창 / 끌기: 위치 이동(재실행 유지). 선택된 노드는 강조색 2px 테두리. 제목 13px·500 | `openNode` → `api.openNode`, `savePlaces` → `api.place` | looks(x, y) | C4, C6, 개선 9-4 | 지식 창 |
-| 우클릭 메뉴 / `#nodeMenu` | 노드를 오른쪽 클릭하면 `삭제` 하나(그 노드만). ↑↓·Esc | `setDel` | - | 개선 9-5 | 삭제 확인창 |
+| 지식 노드(라벨·제목) / `.react-flow__node`, `.node .cat` | 클릭: 지식 창 / 끌기: 위치 이동(재실행 유지). 선택된 노드는 강조색 2px 테두리. 제목 13px·500. 배율을 낮춰도 화면의 글자는 11px 아래로 줄지 않음(약 85% 아래에서 여백을 줄이고 폭 210px·제목 2줄까지, 넘치면 …) | `openNode` → `api.openNode`, `savePlaces` → `api.place` | looks(x, y) | C4, C6, 개선 9-4 | 지식 창 |
+| 우클릭 메뉴 / `#nodeMenu` | 노드를 오른쪽 클릭하면 `주제 수정`·`삭제`(그 노드만). ↑↓·Esc | `setGroup`, `setDel` | - | 개선 9-5, 12-5 | 삭제 확인창 |
+| 주제 수정 / `#groupBox input[name=text]` | 지금 제목을 고치고 Enter·`확인`. 빈 값은 확인 안 됨, Esc·바깥 누르면 취소. 열린 지식 창에도 반영 | `api.rename` → `db.rename` | nodes.title | 개선 12-5 | - |
 | 연결점 4개 / `.react-flow__handle` | 변 중앙에서 다른 노드의 연결점까지 끌면 화살표 선 | `connect` → `api.link` | links | 개선 8-8 | - |
 | 연결선 / `.react-flow__edge.link` | 우클릭 `연결 끊기`. 도착 지식에 출발의 문답이 비침 | `api.unlink` | links | 개선 8-8 | - |
 | 여러 개 고르기 → 카테고리 / `.marquee`, `#groupBox` | 바탕을 오른쪽 버튼으로 끌면 영역 표시, 놓으면 걸린 노드 선택(감싸는 사각형 없음)과 입력창. Enter·`확인`으로 라벨, 비우면 제거. 고른 노드는 하나를 끌면 함께 이동 | `boxDown`·`boxUp` → `api.label` | looks(label) | 개선 9-3 | - |

@@ -1,4 +1,4 @@
-// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, placement}). 지식 삭제(remove) 말고는 덧붙이기만 한다.
+// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, placement}). 지식 삭제(remove)·채팅 삭제(drop·clear) 말고는 덧붙이기만 한다.
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -60,7 +60,9 @@ function open(dir) {
   // 대화 하나에서 그 시각의 문답 한 줄만 지운다
   const drop = (id, at) => rewrite(id, read(id).filter((t) => t.at !== at));
 
-  return { list, read, append, remove, drop };
+  const clear = (id) => rewrite(id, []);
+
+  return { list, read, append, remove, drop, clear };
 }
 
 module.exports = { open };

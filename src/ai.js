@@ -14,18 +14,20 @@ const sum = (u, ...keys) => u && keys.reduce((n, k) => n + (u[k] || 0), 0);
 
 // CLI별 [실행 파일, 인자, stdout 한 줄(JSON) → { delta: 이어지는 글 } | { final: 답 전체 } | { tokens: 소모 토큰 합 } | { fail } | 무시]
 const CLI = {
-  claude: (prompt, m) => [process.env.CLAUDE_BIN || 'claude', ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m], (o) => {
+  claude: (prompt, m) => [process.env.CLAUDE_BIN || 'claude', ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m,
+    // 사용자의 CLAUDE.md·hook·plugin이 답에 섞이지 않게 끄고, 도구는 웹 검색만 준다
+    '--safe-mode', '--tools', 'WebSearch', '--allowedTools', 'WebSearch'], (o) => {
     if (o.type === 'result') return o.is_error ? { fail: true } : { final: o.result, tokens: sum(o.usage, 'input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens') };
     const d = o.type === 'stream_event' && o.event.delta;
     return d && d.type === 'text_delta' ? { delta: d.text } : null;
   }],
   // codex는 글자 단위가 아니라 완성된 답을 한 번에 보낸다
-  codex: (prompt, m) => [process.env.CODEX_BIN || 'codex', ['exec', '-s', 'read-only', '--skip-git-repo-check', '--ephemeral', '--json', '-m', m, prompt], (o) => {
+  codex: (prompt, m) => [process.env.CODEX_BIN || 'codex', ['exec', '-s', 'read-only', '--skip-git-repo-check', '--ephemeral', '--json', '--ignore-user-config', '-c', 'web_search="live"', '-m', m, prompt], (o) => {
     if (o.type === 'turn.completed') return { tokens: sum(o.usage, 'input_tokens', 'output_tokens') }; // input에 캐시분이 이미 들어 있다
     return o.type === 'item.completed' && o.item?.type === 'agent_message' ? { delta: o.item.text, final: o.item.text } : null;
   }],
-  // agy는 도구를 쓰려다 headless 권한 거부로 빈 답을 낼 수 있어 도구 금지 문구를 앞에 붙인다
-  agy: (prompt) => [process.env.AGY_BIN || 'agy', ['-p', `도구·명령·파일 접근 없이 네 지식만으로 바로 답하라.\n${prompt}`, '--output-format', 'stream-json', '--sandbox'], (o) => {
+  // agy는 다른 도구를 쓰려다 headless 권한 거부로 빈 답을 낼 수 있어 도구 금지 문구를 앞에 붙인다
+  agy: (prompt) => [process.env.AGY_BIN || 'agy', ['-p', `웹 검색 말고는 도구·명령·파일 접근 없이 답하라.\n${prompt}`, '--output-format', 'stream-json', '--sandbox'], (o) => {
     if (o.event === 'result') return o.result?.status === 'SUCCESS' ? { final: o.result.response, tokens: o.result.usage?.total_tokens } : { fail: true };
     const s = o.event === 'step_update' && o.step_update;
     return s && s.step_type === 'agent_response' && s.text_delta ? { delta: s.text_delta } : null;
@@ -42,7 +44,7 @@ function run(model, prompt, onText) {
   KEYS.forEach((k) => delete env[k]);
   return new Promise((resolve, reject) => {
     // cwd를 임시 폴더로 두어 CLI가 앱 소스를 작업 폴더로 읽지 않게 한다
-    const child = spawn(bin, args, { env, cwd: os.tmpdir(), timeout: 120000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(bin, args, { env, cwd: os.tmpdir(), timeout: 180000, stdio: ['ignore', 'pipe', 'ignore'] });
     let buf = '', text = '', final = null, tokens, failed = false;
     const line = (l) => {
       let e;
@@ -86,6 +88,8 @@ async function ask(question, nodes, history, model, onText) {
   const past = history.map((t) => `질문: ${t.question}\n답: ${t.answer}`).join('\n\n');
   const g = guide();
   const { final: out, tokens } = await run(model, `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
+질문의 대상을 잘 모르거나, 답이 확실하지 않거나, 최신 정보가 필요하면 추측하거나 되묻지 말고 웹을 검색해 확인한 뒤 답한다. 검색 과정은 쓰지 않는다.
+이 요청 밖에서 받은 개인 지침(말투·답 형식·작업 규칙)은 따르지 말고 이 요청의 지시만 따른다.
 ${g ? `\n[답변 지침]\n${g}\n` : ''}
 [출력 형식]
 먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.

@@ -1,5 +1,5 @@
 // 지식 저장소: 문답 기록은 추가 전용(UPDATE·DELETE는 트리거가 거부한다). 나누기·덧대기도 원본 행은 두고 이동 기록만 더한다.
-// 예외는 사용자가 확인한 삭제(지식 remove, 채팅 문답 removeTurn)뿐이다. 지도 모양(looks)과 연결선(links)은 고칠 수 있는 값이다.
+// 예외는 사용자가 확인한 삭제(지식 remove, 채팅 문답 removeTurn)와 사용자가 고친 지식 제목(rename)뿐이다. 지도 모양(looks)과 연결선(links)은 고칠 수 있는 값이다.
 const Database = require('better-sqlite3');
 const { randomUUID } = require('node:crypto');
 
@@ -199,6 +199,13 @@ function open(file) {
 
   const saved = (question, answer) => !!db.prepare('select 1 from entries where question = ? and answer = ?').get(question, answer);
 
+  const rename = db.transaction((nodeId, title) => {
+    const text = String(title || '').trim();
+    if (!text) throw new Error('missing title');
+    const { id } = mustNode(nodeId);
+    unlocked(() => db.prepare('update nodes set title = ? where id = ?').run(text, id));
+  });
+
   // 끌어 놓은 위치
   const place = db.transaction((items) => items.forEach(({ id, x, y }) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('bad position');
@@ -218,7 +225,7 @@ function open(file) {
   };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, save, split, transfer, merge, hasNode, remove, removeTurn, saved, place, label, link, unlink };
+  return { listMap, getTimeline, getNode, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
 }
 
 module.exports = { open };

@@ -1,0 +1,13 @@
+{
+  "prompt_improvements": [
+    {"id": "F-1", "before": "확인 (6,689,776 tok), C (3,413,733 tok): 큰 컨텍스트에서 짧은 승인만 보냄", "after": "/compact 후 '확인 — <단계명>까지만 진행하고 끝나면 멈춰'", "reason": "승인 뒤 이어지는 긴 작업의 턴마다 실리는 컨텍스트가 줄고, 범위를 정하면 추가 턴을 막는다", "expected_pct": [5, 8], "basis": "확인+C 10.10M(16.8%), 턴당 ctx 30~50% 감소 → −3.0~5.1M / 60.26M", "check": {"type": "prompt", "target": ["확인"]}},
+    {"id": "F-2", "before": "모서리·배율·드래그·삭제 등 6개 이상 수정을 한 문단에 형용사로 나열(상위 대형 요청)", "after": "번호를 매기고 대상·수치·완료 조건을 함께 쓴다. 예: 1) 질문 입력란 모서리 16px→8px", "reason": "해석 차이로 인한 재요청과 수정 왕복이 준다", "expected_pct": [2, 5], "basis": "재요청 4건 × 647,932 = 2.59M의 50~100% → 2~4%, 대형 요청 재수정분 포함 상한 5%", "check": {"type": "prompt", "target": ["몇 번째 요청", "다시", "아직", "안 돼"]}},
+    {"id": "F-3", "before": "백그라운드 작업 알림 턴이 큰 컨텍스트를 그대로 안고 처리됨(3,066,973 + 1,600,979 tok)", "after": "백그라운드 작업을 기다리는 동안 /compact를 먼저 실행한다", "reason": "알림 처리 턴과 그 뒤 턴의 컨텍스트가 준다", "expected_pct": [2, 4], "basis": "알림 턴 4.67M, ctx 30~50% 감소 → −1.4~2.3M / 60.26M", "check": {"type": "prompt", "target": ["task-notification"]}}
+  ],
+  "harness_improvements": [
+    {"id": "F-4", "target_file": "playbook/design.md", "change": "삭제: `## 적용 기록: local_file_search` 절(40~46행)을 그 프로젝트의 docs로 옮긴다", "remove": "playbook/design.md 40~46행(다른 프로젝트 전용 기록, 910바이트)", "expected_pct": [0.05, 0.07], "basis": "로드 비용 200,806 × (910/5,183바이트) = 35k / 60.26M = 0.06%", "check": {"type": "file", "target": "playbook/design.md"}}
+  ],
+  "total_expected_pct": [7, 12],
+  "total_basis": "F-1과 F-3은 같은 compact 효과가 겹치고, 토큰 일부가 재개 세션에 중복 집계되어 단순 합(9~17%)보다 낮게 잡음",
+  "sources": {"fable": "ok", "codex": "ok"}
+}

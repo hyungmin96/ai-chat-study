@@ -1,56 +1,111 @@
-// AI: `claude -p --output-format json` 하위 프로세스(구독 사용량). ANTHROPIC_API_KEY는 환경에서 뺀다.
-const { execFile } = require('node:child_process');
+// AI: 고른 모델의 구독 CLI(claude·codex·agy) 하위 프로세스. API 키는 환경에서 뺀다.
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const MODELS = require('./models');
 
-function run(prompt) {
+const KEYS = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
+const GUIDE = path.join(__dirname, '..', '답변지침.md');
+const META = '<<<META>>>'; // 답 본문과 저장 정보(JSON)의 경계
+
+// 사용량 항목의 합. 사용량이 없으면 undefined(토큰 표시 안 함)
+const sum = (u, ...keys) => u && keys.reduce((n, k) => n + (u[k] || 0), 0);
+
+// CLI별 [실행 파일, 인자, stdout 한 줄(JSON) → { delta: 이어지는 글 } | { final: 답 전체 } | { tokens: 소모 토큰 합 } | { fail } | 무시]
+const CLI = {
+  claude: (prompt, m) => [process.env.CLAUDE_BIN || 'claude', ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m], (o) => {
+    if (o.type === 'result') return o.is_error ? { fail: true } : { final: o.result, tokens: sum(o.usage, 'input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens') };
+    const d = o.type === 'stream_event' && o.event.delta;
+    return d && d.type === 'text_delta' ? { delta: d.text } : null;
+  }],
+  // codex는 글자 단위가 아니라 완성된 답을 한 번에 보낸다
+  codex: (prompt, m) => [process.env.CODEX_BIN || 'codex', ['exec', '-s', 'read-only', '--skip-git-repo-check', '--ephemeral', '--json', '-m', m, prompt], (o) => {
+    if (o.type === 'turn.completed') return { tokens: sum(o.usage, 'input_tokens', 'output_tokens') }; // input에 캐시분이 이미 들어 있다
+    return o.type === 'item.completed' && o.item?.type === 'agent_message' ? { delta: o.item.text, final: o.item.text } : null;
+  }],
+  // agy는 도구를 쓰려다 headless 권한 거부로 빈 답을 낼 수 있어 도구 금지 문구를 앞에 붙인다
+  agy: (prompt) => [process.env.AGY_BIN || 'agy', ['-p', `도구·명령·파일 접근 없이 네 지식만으로 바로 답하라.\n${prompt}`, '--output-format', 'stream-json', '--sandbox'], (o) => {
+    if (o.event === 'result') return o.result?.status === 'SUCCESS' ? { final: o.result.response, tokens: o.result.usage?.total_tokens } : { fail: true };
+    const s = o.event === 'step_update' && o.step_update;
+    return s && s.step_type === 'agent_response' && s.text_delta ? { delta: s.text_delta } : null;
+  }],
+};
+
+// { final: 답 전체, tokens }를 돌려준다. onText에는 지금까지 온 글 전체를 넘긴다.
+function run(model, prompt, onText) {
+  if (!Object.hasOwn(MODELS, model)) return Promise.reject(new Error(`unknown model: ${model}`));
+  const [cli, m] = MODELS[model];
+  // shortcut: 프롬프트를 인자로 넘겨 macOS 인자 한도(약 1MB)에 걸린다. 대화가 그만큼 길어지면 stdin으로 바꾼다.
+  const [bin, args, read] = CLI[cli](prompt, m);
   const env = { ...process.env };
-  delete env.ANTHROPIC_API_KEY;
-  const bin = process.env.CLAUDE_BIN || 'claude';
+  KEYS.forEach((k) => delete env[k]);
   return new Promise((resolve, reject) => {
-    const child = execFile(bin, ['-p', prompt, '--output-format', 'json'], { env, timeout: 120000, maxBuffer: 16 * 1024 * 1024 },
-      (err, stdout) => {
-        if (err) return reject(err);
-        try {
-          const out = JSON.parse(stdout);
-          if (out.is_error || typeof out.result !== 'string') throw new Error('CLI error result');
-          const s = out.result;
-          resolve(JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1))); // 실제 CLI는 ```json 울타리를 붙이기도 한다
-        } catch (e) { reject(e); }
-      });
-    child.stdin?.end();
+    // cwd를 임시 폴더로 두어 CLI가 앱 소스를 작업 폴더로 읽지 않게 한다
+    const child = spawn(bin, args, { env, cwd: os.tmpdir(), timeout: 120000, stdio: ['ignore', 'pipe', 'ignore'] });
+    let buf = '', text = '', final = null, tokens, failed = false;
+    const line = (l) => {
+      let e;
+      try { e = read(JSON.parse(l)); } catch { return; } // JSON이 아닌 줄은 건너뛴다. 답이 없으면 아래에서 실패한다
+      if (!e) return;
+      if (e.fail) failed = true;
+      if (e.delta) { text += e.delta; onText?.(text); }
+      if (typeof e.final === 'string') final = e.final;
+      if (e.tokens) tokens = e.tokens;
+    };
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (d) => {
+      const lines = (buf + d).split('\n');
+      buf = lines.pop();
+      lines.forEach(line);
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (buf) line(buf);
+      if (code !== 0 || failed || final === null) return reject(new Error(`CLI error (exit ${code})`));
+      resolve({ final, tokens });
+    });
   });
 }
 
+const json = (s) => JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); // 실제 CLI는 ```json 울타리를 붙이기도 한다
 const str = (v) => typeof v === 'string' && v.trim() !== '';
 
-async function ask(question, nodes) {
+// 화면에 보일 부분: 경계 앞까지. 끝에 걸린 경계 조각은 숨긴다.
+function visible(text) {
+  const i = text.indexOf(META);
+  if (i >= 0) return text.slice(0, i).trimEnd();
+  for (let n = META.length - 1; n > 0; n--) if (text.endsWith(META.slice(0, n))) return text.slice(0, -n);
+  return text;
+}
+
+const guide = () => { try { return fs.readFileSync(GUIDE, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
+
+async function ask(question, nodes, history, model, onText) {
   const list = nodes.map((n) => `${n.id}\t${n.title}`).join('\n') || '(없음)';
-  const r = await run(`너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하고, JSON 객체 하나만 출력하라.
-형식: {"answer": "답", "situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"]}
+  const past = history.map((t) => `질문: ${t.question}\n답: ${t.answer}`).join('\n\n');
+  const g = guide();
+  const { final: out, tokens } = await run(model, `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
+${g ? `\n[답변 지침]\n${g}\n` : ''}
+[출력 형식]
+먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.
+JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"]}
 - mode: 기존 지식과 무관하면 new, 기존 지식의 하위 주제면 branch, 같은 주제의 추가 문답이면 append.
 기존 지식(id<TAB>제목):
 ${list}
-
-질문: ${question}`);
+${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
+질문: ${question}`, onText && ((t) => onText(visible(t))));
+  const i = out.lastIndexOf(META);
+  if (i < 0) throw new Error('bad shape');
+  const answer = out.slice(0, i).trim();
+  const r = json(out.slice(i + META.length));
   const ids = new Set(nodes.map((n) => String(n.id)));
   const p = r.placement;
-  if (!str(r.answer) || !str(r.situation) || !p || !['new', 'branch', 'append'].includes(p.mode)) throw new Error('bad shape');
+  if (!str(answer) || !str(r.situation) || !p || !['new', 'branch', 'append'].includes(p.mode)) throw new Error('bad shape');
   if (p.mode !== 'new' && !ids.has(String(p.targetId))) throw new Error('unknown targetId');
   if (p.mode !== 'append' && !str(p.title)) throw new Error('missing title');
   const relatedIds = (Array.isArray(r.relatedIds) ? r.relatedIds : []).map(String).filter((id) => ids.has(id));
-  return { answer: r.answer, situation: r.situation, placement: { mode: p.mode, targetId: p.mode === 'new' ? null : String(p.targetId), title: p.title || '' }, relatedIds };
+  return { answer, tokens, situation: r.situation, placement: { mode: p.mode, targetId: p.mode === 'new' ? null : String(p.targetId), title: p.title || '' }, relatedIds };
 }
 
-async function compare(a, b) {
-  const fmt = (n) => `제목: ${n.title}\n` + n.entries.map((e) => `- 상황: ${e.situation}\n  질문: ${e.question}\n  답: ${e.answer}`).join('\n');
-  const r = await run(`두 지식을 비교해 무엇이 다르고 왜 다른지(특히 상황 차이) 한국어 3~5문장으로 설명하라. JSON 객체 하나만 출력하라: {"explanation": "설명"}
-
-[지식 A]
-${fmt(a)}
-
-[지식 B]
-${fmt(b)}`);
-  if (!str(r.explanation)) throw new Error('bad shape');
-  return { explanation: r.explanation };
-}
-
-module.exports = { ask, compare };
+module.exports = { ask };

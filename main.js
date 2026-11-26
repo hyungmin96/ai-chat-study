@@ -1,32 +1,102 @@
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, systemPreferences } = require('electron');
 const esbuild = require('esbuild');
 const store = require('./src/store');
 const ai = require('./src/ai');
+const chats = require('./src/chats');
+const speech = require('./src/speech');
 
 // shortcut: 개발 실행 전용 앱이라 시작할 때마다 화면을 번들한다(npm start·테스트 모두 `electron .` 한 경로). 배포하게 되면 빌드 단계로 뺀다.
 esbuild.buildSync({
   entryPoints: [path.join(__dirname, 'src/renderer/app.jsx')],
   bundle: true, outdir: path.join(__dirname, 'dist'), jsx: 'automatic', logLevel: 'error',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.woff': 'file', '.woff2': 'file' },
 });
 
-const db = store.open(process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db'));
+const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
+const db = store.open(dbFile);
+const talks = chats.open(path.join(path.dirname(dbFile), 'chats'));
 
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
-ipcMain.handle('save', (_e, item) => db.save(item));
-ipcMain.handle('ask', (_e, question) => ai.ask(question, db.listMap().nodes));
-ipcMain.handle('compare', (_e, idA, idB) => {
-  const full = (id) => ({ ...db.getNode(id), entries: db.getTimeline(id) });
-  return ai.compare(full(idA), full(idB));
+ipcMain.handle('save', (_e, item) => {
+  const id = db.save(item);
+  detail?.reload(); // 열려 있는 지식 창에 덧붙인 문답을 반영
+  return id;
 });
-
-app.whenReady().then(() => {
+// 나누기·덧대기는 지식 창에서 하므로 본 창 지도를 다시 읽게 한다
+const reshape = (fn) => (_e, ...args) => {
+  const id = fn(...args);
+  main.webContents.send('mapChanged');
+  return id;
+};
+ipcMain.handle('split', reshape((item) => db.split(item)));
+ipcMain.handle('merge', reshape((from, to) => db.merge(from, to)));
+ipcMain.handle('transfer', reshape((item) => db.transfer(item)));
+ipcMain.handle('listChats', () => talks.list());
+ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })));
+// 채팅의 문답 하나 삭제. 지도에 저장한 문답이면 지식에서도 뺀다. 대화에 문답이 안 남으면 true
+ipcMain.handle('removeTurn', (_e, id, at) => {
+  const turn = talks.read(id).find((t) => t.at === at);
+  if (turn) {
+    const gone = db.removeTurn(turn.question, turn.answer);
+    if (gone.includes(detailNode)) detail?.close(); else detail?.reload();
+  }
+  return talks.drop(id, at);
+});
+// 지식 삭제: DB에서 지우고, 고른 경우 대화 파일의 같은 문답도 지운다
+ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
+  const turns = db.remove({ nodeId, spread });
+  if (nodeId === detailNode) detail?.close(); else detail?.reload();
+  return { chats: chats ? talks.remove(turns) : [], turns: turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })) };
+});
+ipcMain.handle('place', (_e, items) => db.place(items));
+ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
+// 선이 바뀌면 열려 있는 지식 창의 비친 문답도 바뀐다
+ipcMain.handle('link', (_e, item) => { db.link(item); detail?.reload(); });
+ipcMain.handle('unlink', (_e, source, target) => { db.unlink(source, target); detail?.reload(); });
+ipcMain.handle('ask', async (e, question, model, chatId, reqId) => {
+  const r = await ai.ask(question, db.listMap().nodes, chatId ? talks.read(chatId) : [], model,
+    (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); });
+  // 답을 받은 문답만 파일에 남긴다
+  const { answer, tokens, situation, placement } = r; // 상황·저장 제안은 지난 대화에서도 카드를 만들 때 쓴다
+  const at = new Date().toISOString(); // 문답 하나를 지울 때 이 값으로 찾는다
+  return { ...r, at, chatId: talks.append(chatId, { at, model, question, answer, tokens, situation, placement }) };
+});
+// 음성 입력: macOS 마이크 권한을 묻고, 녹음은 로컬 whisper.cpp로 받아쓴다
+const voiceModel = path.join(app.getPath('userData'), 'models', 'ggml-large-v3-turbo-q5_0.bin');
+ipcMain.handle('askMic', () => process.platform !== 'darwin' || systemPreferences.askForMediaAccess('microphone'));
+ipcMain.handle('transcribe', (_e, wav) => speech.transcribe(wav, voiceModel));
+const page = path.join(__dirname, 'src/renderer/index.html');
+const createWindow = (options) => {
   const win = new BrowserWindow({
-    width: 1280, height: 800, title: '지식 지도', backgroundColor: '#f7f8f3',
-    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+    backgroundColor: '#191919', titleBarStyle: 'hidden', trafficLightPosition: { x: 10, y: 16 }, // 제목 줄 없이 본문 색이 위까지(macOS)
+    webPreferences: { preload: path.join(__dirname, 'preload.js') }, ...options,
   });
-  win.loadFile(path.join(__dirname, 'src/renderer/index.html'));
+  // AI 답의 링크가 앱 창을 바꾸지 못하게 하고 https만 기본 브라우저로 연다
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  return win;
+};
+let main;
+let detail; // 지식 창은 하나만 두고 다시 쓴다
+let detailNode; // 지식 창이 보여 주는 지식
+
+ipcMain.handle('openNode', (_e, id) => {
+  if (!detail) {
+    detail = createWindow({ width: 960, height: 600 });
+    detail.on('closed', () => { detail = null; });
+  }
+  detailNode = String(id);
+  detail.loadFile(page, { query: { node: detailNode } });
+  detail.show();
+});
+app.whenReady().then(() => {
+  main = createWindow({ width: 1280, height: 800, title: '지식 지도' });
+  main.on('closed', () => app.quit());
+  main.loadFile(page);
 });
 app.on('window-all-closed', () => app.quit());

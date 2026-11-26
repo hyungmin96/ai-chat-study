@@ -1,0 +1,54 @@
+// AI 답(마크다운) 그리기. 원시 HTML은 react-markdown이 그리지 않는다.
+import { memo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
+// SVG 도식은 <img>로 그린다: 그 안의 스크립트와 외부 요청이 실행되지 않는다.
+function Svg({ code }) {
+  let svg = code.trim();
+  if (!svg.endsWith('</svg>')) return <span className="noimg">도식을 그리는 중…</span>;
+  if (!svg.includes('xmlns=')) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  return <Img className="svg" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="도식" />;
+}
+
+function Img({ src, alt, className }) {
+  const [bad, setBad] = useState(null); // 실패한 주소. 주소가 바뀌면 다시 시도한다
+  const [big, setBig] = useState(false);
+  if (!src || bad === src) return <span className="noimg">[이미지를 불러오지 못했어요{alt ? `: ${alt}` : ''}]</span>;
+  return (<>
+    {/* 링크 안의 이미지는 링크를 여는 대신 크게 보여 준다 */}
+    <button type="button" className="zimg" aria-label={`${alt || '이미지'} 크게 보기`} onClick={(e) => { e.preventDefault(); setBig(true); }}>
+      <img className={className} src={src} alt={alt || ''} referrerPolicy="no-referrer" onError={() => setBad(src)} />
+    </button>
+    {big && <Light className={className} src={src} alt={alt || ''} onClose={() => setBig(false)} />}
+  </>);
+}
+
+// 크게 보기. Esc는 <dialog>가 닫고, 바깥(배경)과 X도 닫는다.
+function Light({ src, alt, className, onClose }) {
+  return createPortal(
+    <dialog className="light" ref={(el) => { if (el && !el.open) el.showModal(); }} onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+      <img className={className} src={src} alt={alt} referrerPolicy="no-referrer" />
+      <button type="button" aria-label="닫기" onClick={(e) => e.currentTarget.closest('dialog').close()}>✕</button>
+    </dialog>, document.body);
+}
+
+const components = {
+  // ```svg 코드 블록만 그림으로, 나머지 코드는 그대로
+  pre: ({ node, children }) => {
+    const code = node.children[0];
+    const lang = code?.properties?.className?.[0];
+    const text = code?.children?.[0]?.value || '';
+    return (lang === 'language-svg' || lang === 'language-xml') && text.trimStart().startsWith('<svg') ? <Svg code={text} /> : <pre>{children}</pre>;
+  },
+  // 웹 이미지는 https만
+  img: ({ src, alt }) => <Img src={src?.startsWith('https://') ? src : ''} alt={alt} />,
+  a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
+  table: ({ children }) => <div className="scroll"><table>{children}</table></div>,
+};
+
+export default memo(function Md({ text, className }) {
+  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{text}</ReactMarkdown></div>;
+});

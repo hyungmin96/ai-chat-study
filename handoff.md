@@ -1,6 +1,7 @@
 # handoff — ai-chat-study
-- 단계: 개선 회차 2 완료(loop next = done). tester 1회차는 agy만(claude·codex auto mode 거부) → 4개 개선 모두 선택 → tdd·review·tester 전체 생략으로 dev만
-- 회차 2 구현: 지식 패널 `다른 지식과 비교`(#kpCmp, cmpMode), textarea#q 자동 높이(Enter 전송/Shift+Enter 줄바꿈), 760px 이하 100vh, 빈 입력 안내 #qHint. 기록 docs/loop/02-dev.md, docs/screens.md(회차 02)
-- 테스트: `npm test` 자동 27개 PASS. 새 동작은 임시 스크립트로만 확인(테스트 파일 없음)
-- 주의: npm 캐시 권한 → `--cache <scratchpad>/npm-cache`. tester 셋 중 claude -p·codex exec는 auto mode 분류기가 거부함
-- 다음: 추가 수정 여부 확인 → 없으면 `/result-review .`. 커밋 안 함
+- 단계: 개선 회차 10 완료(done). tdd·review·tester 생략(사용자 선택). 기록: docs/loop/10-dev.md
+- 반영: 항목 1~5, 7~10. 항목 6은 재현 안 돼 수정 없이 닫음(사용자 선택). 다시 남으면 지운 순서를 받아 재현
+- 음성 입력 의존: `brew install whisper.cpp`(설치함) + `~/Library/Application Support/ai-chat-study/models/ggml-large-v3-turbo-q5_0.bin`(받음)
+- 미확인: 실제 마이크·사람 목소리, 답변지침.md 적용한 실제 AI 답, 마이크 첫 접근 때 응답 없던 현상 원인, 회차 9의 실제 마우스 오른쪽 끌기
+- 테스트: tests/e2e 도우미가 예전 화면(카드 자동 표시)·예전 답 형식 기준이라 낡음. 미수정
+- 커밋: 회차 3~10 모두 커밋 전

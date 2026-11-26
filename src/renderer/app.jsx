@@ -1,57 +1,99 @@
 import { createRoot } from 'react-dom/client';
-import { useState, useEffect, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, Handle, Position, useReactFlow } from '@xyflow/react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
+  useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
+import '@fontsource/noto-sans-kr/300.css';
+import '@fontsource/noto-sans-kr/500.css'; // 노드 제목
 import './app.css';
+import MODELS from '../models';
+import Md from './md';
+import Mic from './mic';
 
 const api = window.api;
-const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '전기장판 켜 두고 자도 괜찮아요?', '김치찌개 신맛 줄이는 법은?'];
-const ERR_ASK = '답을 받지 못했어요. Claude CLI 로그인 상태를 확인한 뒤 다시 보내 주세요.';
-const ERR_CMP = '설명을 받지 못했어요. 닫고 다시 열어 주세요.';
-const date = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()}`; };
-const svg = (d, size = 16) => <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const CHEV = svg('M4 6l4 4 4-4');
-const CHECK = svg('M3.5 8.5l3 3 6-7');
-const ARROW = svg('M6 4l4 4-4 4');
-const XI = svg('M4.5 4.5l9 9M13.5 4.5l-9 9', 18);
+const MODEL_NAMES = Object.keys(MODELS);
+const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '김치는 왜 겨울에 더 천천히 익어요?', '커피는 왜 식으면 더 써요?'];
+const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.';
+const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
+const ERR_COPY = '복사하지 못했어요. 창을 닫고 다시 열어 주세요.';
+const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
+const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
+const date = (iso) => new Date(iso).toLocaleDateString('ko-KR');
+const icon = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
+const CHECK = icon(<path d="M5 12l5 5 9-10" />);
+const DOWN = icon(<path d="M7 10l5 5 5-5" />);
+const XI = icon(<path d="M6 6l12 12M18 6 6 18" />);
+const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
+const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
+const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
+// 연결선을 그을 수 있는 네 변의 중앙. 가지 선은 아래(b)에서 위(t)로 잇는다
+const SIDES = [['t', Position.Top], ['r', Position.Right], ['b', Position.Bottom], ['l', Position.Left]];
+// 덧붙인 문답의 아이콘 버튼: [종류, 이름, 마우스를 올리면 보이는 설명, 아이콘]
+const ACTS = [
+  ['copy', '복사', '복사: 여기에 남기고 다른 지식에도 덧붙여요', icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>)],
+  ['move', '이동', '이동: 여기서 빼서 다른 지식에 붙여요', icon(<path d="M13 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M10 12h10M16 8l4 4-4 4" />)],
+  ['split', '분리', '분리: 새 하위 가지나 새 주제로 나눠요', icon(<path d="M12 21v-7L6 8V4M12 14l6-6V4M3.5 6.5 6 4l2.5 2.5M15.5 6.5 18 4l2.5 2.5" />)],
+];
+// 마우스로 누른 버튼에 초점이 남으면 Shift를 누를 때 강조 테두리가 생긴다(키보드 초점은 그대로)
+const noFocus = (e) => e.preventDefault();
+const clamp = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)));
 
-// 자동 트리 배치(시안과 같음): 잎은 230px 간격, 깊이마다 130px, 부모는 자식 가운데
+// 다시 켜도 남는 화면 설정(영역 폭·메뉴 접힘·모델)
+function useStored(key, initial) {
+  const [v, setV] = useState(() => { try { return JSON.parse(localStorage.getItem(key)) ?? initial; } catch { return initial; } });
+  useEffect(() => { localStorage.setItem(key, JSON.stringify(v)); }, [v]);
+  return [v, setV];
+}
+
+// 자동 트리 배치(시안과 같음): 잎은 220px 간격, 깊이마다 130px, 부모는 자식 가운데. 끌어 옮긴 노드는 그 자리
 function layout(nodes) {
   const kids = (p) => nodes.filter((n) => (n.parentId || null) === p);
   const pos = {};
   let x = 0;
   const place = (n, d) => {
     const c = kids(n.id);
-    if (!c.length) { pos[n.id] = { x: x++ * 230, y: d * 130 }; return; }
+    if (!c.length) { pos[n.id] = { x: x++ * 220, y: d * 130 }; return; }
     c.forEach((k) => place(k, d + 1));
     const xs = c.map((k) => pos[k.id].x);
     pos[n.id] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: d * 130 };
   };
   kids(null).forEach((r) => place(r, 0));
+  nodes.forEach((n) => { if (n.x != null && n.y != null) pos[n.id] = { x: n.x, y: n.y }; });
   return pos;
 }
 
+// 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
+const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
+
 function KNode({ data }) {
+  const [tip, setTip] = useState(false);
   return (<>
-    <Handle type="target" position={Position.Top} />
-    <button className={'node' + (data.pick ? ' pick' : '')}><b>{data.title}</b><span className="tag">{data.tag}</span></button>
-    <Handle type="source" position={Position.Bottom} />
+    <button className="node" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
+      onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
+      {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b></button>
+    {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
+    <NodeToolbar isVisible={tip && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
+    {SIDES.map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />)}
   </>);
 }
 const nodeTypes = { k: KNode };
 
-function Combo({ opts, value, onChange, label }) {
+// 목록은 아래로 펼친다. 창 아래를 넘을 때만 위로.
+function Combo({ opts, value, onChange, label, field }) {
   const [open, setOpen] = useState(false);
   const [act, setAct] = useState(0);
+  const [up, setUp] = useState(false);
   const box = useRef(null);
   const btn = useRef(null);
+  const list = useRef(null);
   useEffect(() => {
     if (!open) return;
     const away = (e) => { if (!box.current.contains(e.target)) setOpen(false); };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
-  const show = () => { setAct(Math.max(0, opts.findIndex((o) => o.v === value))); setOpen(true); };
+  useLayoutEffect(() => { if (open && list.current.getBoundingClientRect().bottom > window.innerHeight - 8) setUp(true); }, [open]);
+  const show = () => { setAct(Math.max(0, opts.findIndex((o) => o.v === value))); setUp(false); setOpen(true); };
   const pick = (v) => { onChange(v); setOpen(false); btn.current.focus(); };
   const key = (e) => {
     const k = e.key;
@@ -62,13 +104,13 @@ function Combo({ opts, value, onChange, label }) {
   };
   const cur = opts.find((o) => o.v === value) || opts[0];
   return (
-    <div className="cb" ref={box} data-open={open ? '' : undefined}>
+    <div className={'cb' + (field ? ' field' : '') + (up ? ' up' : '')} ref={box}>
       <button type="button" ref={btn} className="cb-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={label}
-        onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}><span>{cur.t}</span>{CHEV}</button>
-      {open && <ul className="cb-list" role="listbox">{opts.map((o, i) => (
+        onClick={() => (open ? setOpen(false) : show())} onKeyDown={key}><span>{cur.t}</span>{DOWN}</button>
+      {open && <ul className="cb-list" role="listbox" ref={list}>{opts.map((o, i) => (
         <li key={o.v} role="option" aria-selected={o.v === value} className={i === act ? 'act' : ''}
-          ref={i === act ? (el) => el?.scrollIntoView({ block: 'nearest' }) : null}
-          onMouseMove={() => setAct(i)} onClick={() => pick(o.v)}><span>{o.t}</span>{CHECK}</li>))}</ul>}
+          ref={i === act ? (el) => { el?.scrollIntoView({ block: 'nearest' }); } : null}
+          onMouseMove={() => setAct(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}><span>{o.t}</span>{CHECK}</li>))}</ul>}
     </div>
   );
 }
@@ -77,185 +119,588 @@ function SaveCard({ item, nodes, onSaved, onSkip, onFail }) {
   const { r } = item;
   const opts = [{ v: 'new', t: '새 주제' }].concat(...nodes.map((n) => [
     { v: `branch:${n.id}`, t: `${n.title} 아래 새 가지` }, { v: `append:${n.id}`, t: `${n.title}에 덧붙임` }]));
-  const [pl, setPl] = useState(r.placement.mode === 'new' ? 'new' : `${r.placement.mode}:${r.placement.targetId}`);
-  const [title, setTitle] = useState(r.placement.title);
-  const [sit, setSit] = useState(r.situation);
+  const [chosen, setPl] = useState(r.placement.mode === 'new' ? 'new' : `${r.placement.mode}:${r.placement.targetId}`);
+  const pl = opts.some((o) => o.v === chosen) ? chosen : 'new'; // 고른 지식이 덧대기로 사라졌으면 새 주제
+  const [title, setTitle] = useState(r.placement.title || item.q.slice(0, 40));
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const [mode, targetId = null] = pl.split(':');
   const save = async () => {
     if (busy.current) return; // 연타 시 중복 저장 막기
     busy.current = true; setSaving(true);
-    const s = sit.trim() || '상황 없음';
     try {
-      await api.save({ mode, targetId, title: title.trim() || '제목 없음', question: item.q, answer: r.answer, situation: s });
-      onSaved(mode, s);
+      await api.save({ mode, targetId, title: title.trim() || '제목 없음', question: item.q, answer: r.answer, situation: r.situation });
+      onSaved();
     } catch { onFail(); }
   };
   return (
     <div className="card">
       <h4>지도에 저장할까요?</h4>
-      <div className="f"><label>붙일 곳</label><Combo opts={opts} value={pl} onChange={setPl} label="붙일 곳" /></div>
-      <div className="f tf" hidden={mode === 'append'}><label>제목</label><input className="ti" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-      <div className="f"><label>상황</label><input className="si" value={sit} onChange={(e) => setSit(e.target.value)} /></div>
-      <div className="row"><button className="btn pri sv" disabled={saving} onClick={save}>저장</button><button className="btn no" disabled={saving} onClick={onSkip}>저장 안 함</button></div>
+      <div className="f">붙일 곳<Combo opts={opts} value={pl} onChange={setPl} label="붙일 곳" field /></div>
+      <label className="f" hidden={mode === 'append'}>제목<input className="ti" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <div className="row"><button className="btn pri sv" disabled={saving} onClick={save}>저장</button><button className="btn no" disabled={saving} onClick={onSkip}>닫기</button></div>
     </div>
+  );
+}
+
+function Zoom() {
+  const rf = useReactFlow();
+  const { zoom } = useViewport();
+  const pct = Math.round(zoom * 100);
+  const to = (p) => rf.zoomTo(p / 100); // 40~200% 제한은 ReactFlow의 minZoom·maxZoom
+  const step = (d) => to(Math.round(rf.getZoom() * 10 + d) * 10);
+  return (
+    <div className="zoom" id="zoom">
+      <button id="zOut" aria-label="축소" onClick={() => step(-1)}>−</button>
+      <input id="zRange" type="range" min="40" max="200" value={pct} aria-label="지도 배율" onChange={(e) => to(Number(e.target.value))} />
+      <button id="zIn" aria-label="확대" onClick={() => step(1)}>+</button>
+      <output id="zPct">{pct}%</output>
+    </div>
+  );
+}
+
+// 미니맵. 보는 영역을 가운데 두고 그 3배 범위를 그려, 배율에 따라 노드와 간격이 함께 커지고 작아진다.
+function Mini({ pos }) {
+  const rf = useReactFlow();
+  const { x, y, zoom } = useViewport();
+  const pw = useViewportStore((s) => s.width), ph = useViewportStore((s) => s.height);
+  const [size, setSize] = useStored('miniSize', { w: 160, h: 110 });
+  const grab = useRef(null); // 끄는 동안의 시작값: 보는 중심, 포인터, 화면 1px의 지도 거리
+  const from = useRef(null); // 상자 크기를 바꾸는 동안의 시작값
+  const ps = Object.values(pos);
+  const v = { x: -x / zoom, y: -y / zoom, w: pw / zoom, h: ph / zoom };
+  const W = v.w * 3, H = v.h * 3;
+  const left = v.x + v.w / 2 - W / 2, top = v.y + v.h / 2 - H / 2;
+  const far = 10 * Math.max(W, H); // 상자 비율이 달라 남는 가장자리까지 어둡게
+  const move = (c) => rf.setViewport({ x: pw / 2 - c.x * zoom, y: ph / 2 - c.y * zoom, zoom });
+  // 범위가 보는 영역을 따라 움직이므로, 끌기는 시작점에서 움직인 거리로 계산한다
+  const down = (e) => {
+    const m = e.currentTarget.getScreenCTM();
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const inside = p.x >= v.x && p.x <= v.x + v.w && p.y >= v.y && p.y <= v.y + v.h;
+    const c = inside ? { x: v.x + v.w / 2, y: v.y + v.h / 2 } : p;
+    grab.current = { ...c, px: e.clientX, py: e.clientY, k: 1 / m.a };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!inside) move(c);
+  };
+  const resize = (w, h) => setSize({ w: clamp(w, 120, 420), h: clamp(h, 80, 300) });
+  const shown = { w: Math.min(size.w, pw - 28), h: Math.min(size.h, ph - 110) };
+  return (
+    <Panel position="bottom-left" className="mini" style={{ width: shown.w, height: shown.h, bottom: pw < shown.w + 280 ? 56 : 0 }}>
+      <svg viewBox={`${left} ${top} ${W} ${H}`} role="img" aria-label="지도 미니맵" onPointerDown={down}
+        onPointerMove={(e) => { const g = grab.current; if (g) move({ x: g.x + (e.clientX - g.px) * g.k, y: g.y + (e.clientY - g.py) * g.k }); }}
+        onLostPointerCapture={() => { grab.current = null; }}>
+        {ps.map((p, i) => <rect key={i} className="dot" x={p.x - 90} y={p.y - 30} width="180" height="60" rx="12" />)}
+        <path className="shade" d={`M${left - far} ${top - far}h${W + 2 * far}v${H + 2 * far}h${-W - 2 * far}zM${v.x} ${v.y}h${v.w}v${v.h}h${-v.w}z`} />
+        <rect className="view-rect" x={v.x} y={v.y} width={v.w} height={v.h} />
+      </svg>
+      <button className="grip" aria-label="미니맵 크기 조절" title="끌어서 미니맵 크기 조절"
+        onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, y: e.clientY, ...shown }; }}
+        onPointerMove={(e) => { const s = from.current; if (s) resize(s.w + e.clientX - s.x, s.h - e.clientY + s.y); }}
+        onLostPointerCapture={() => { from.current = null; }}
+        onKeyDown={(e) => {
+          const d = { ArrowRight: [20, 0], ArrowLeft: [-20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] }[e.key];
+          if (d) { e.preventDefault(); resize(shown.w + d[0], shown.h + d[1]); }
+        }} />
+    </Panel>
+  );
+}
+
+// 끌기·←→로 폭을 바꾸는 구분선. dir: 오른쪽으로 갈 때 폭이 늘면 1
+function Divider({ id, label, dir, width, onWidth }) {
+  const start = useRef(null);
+  return (
+    <div className="div" id={id} role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label}
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); start.current = { x: e.clientX, w: width() }; }}
+      onPointerMove={(e) => { if (start.current) onWidth(start.current.w + dir * (e.clientX - start.current.x)); }}
+      onLostPointerCapture={() => { start.current = null; }}
+      onKeyDown={(e) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); onWidth(width() + dir * (e.key === 'ArrowRight' ? 20 : -20)); }} />
+  );
+}
+
+// onSplit·onTransfer가 있으면(지식 창) 덧붙인 문답 오른쪽에 아이콘 버튼을 둔다
+const Timeline = ({ entries, others, onSplit, onTransfer, ...rest }) => (
+  <ol className="tl" {...rest}>{entries.map((e, i) => {
+    const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.link && ` · 「${e.link}」에서 연결`}</small>;
+    return (
+      <li key={e.id} className={i ? 'added' : ''}>
+        {onSplit && i > 0 && !e.link
+          ? <EntryActs meta={meta} others={others} onSplit={(mode, title) => onSplit(e.id, mode, title)} onTransfer={(to, copy) => onTransfer(e.id, to, copy)} />
+          : meta}
+        <p className="q">{e.question}</p><Md className="a" text={e.answer} />
+      </li>);
+  })}</ol>
+);
+
+function EntryActs({ meta, others, onSplit, onTransfer }) {
+  const [open, setOpen] = useState(null); // 열린 폼: copy | move | split
+  const [done, setDone] = useState(''); // 복사는 이 창이 안 바뀌어서 결과를 글로 알린다
+  const close = () => setOpen(null);
+  const copy = open === 'copy';
+  return (<>
+    <div className="ehead">{meta}<span className="tools">{ACTS.map(([k, name, tip, ic]) => (
+      <button key={k} className={'x ' + k} aria-label={name} title={tip} aria-expanded={open === k} disabled={k !== 'split' && !others.length}
+        onClick={() => { setDone(''); setOpen(open === k ? null : k); }}>{ic}</button>))}</span></div>
+    {open === 'split' && <Split onSplit={onSplit} onClose={close} />}
+    {(copy || open === 'move') && <PickNode key={open} className="card entryForm" others={others}
+      note={copy ? '여기에 남기고, 고른 지식 뒤에도 덧붙여요.' : '여기에서 빼서 고른 지식 뒤에 붙여요.'} ok={copy ? '복사' : '이동'} fail={copy ? ERR_COPY : ERR_MOVE} onClose={close}
+      run={async (to) => {
+        await onTransfer(to, copy);
+        if (copy) setDone(`「${others.find((n) => n.id === to).title}」에 복사했어요`);
+        close();
+      }} />}
+    {done && <p className="done" role="status">{done}</p>}
+  </>);
+}
+
+function Split({ onSplit, onClose }) {
+  const [mode, setMode] = useState('branch');
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setFailed(false);
+    try { await onSplit(mode, title.trim()); } catch { setFailed(true); setBusy(false); }
+  };
+  return (
+    <form className="card entryForm splitForm" onSubmit={submit}>
+      <div className="f">나눌 위치<Combo opts={[{ v: 'branch', t: '하위 가지' }, { v: 'new', t: '새 주제' }]} value={mode} onChange={setMode} label="나눌 위치" field /></div>
+      <label className="f">제목<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      {failed && <div className="err" role="alert">{ERR_MOVE}</div>}
+      <div className="row"><button className="btn pri" disabled={busy || !title.trim()}>분리</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
+    </form>
+  );
+}
+
+// 붙일 지식을 고르는 폼(덧대기·복사·이동)
+function PickNode({ others, note, ok, fail, run, onClose, ...rest }) {
+  const [to, setTo] = useState(others[0].id);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setFailed(false);
+    try { await run(to); } catch { setFailed(true); setBusy(false); }
+  };
+  return (
+    <form {...rest} onSubmit={submit}>
+      <div className="f">붙일 지식<Combo opts={others.map((n) => ({ v: n.id, t: n.title }))} value={to} onChange={setTo} label="붙일 지식" field /></div>
+      <p className="note">{note}</p>
+      {failed && <div className="err" role="alert">{fail}</div>}
+      <div className="row"><button className="btn pri" disabled={busy}>{ok}</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
+    </form>
+  );
+}
+
+// 지도 위에 잠깐 뜨는 상자(우클릭 메뉴·카테고리 입력). 바깥을 누르거나 Esc면 닫힌다.
+function Pop({ x, y, onClose, children, ...rest }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current, r = el.getBoundingClientRect();
+    el.style.left = `${Math.max(8, Math.min(x, window.innerWidth - r.width - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - r.height - 8))}px`;
+    el.querySelector('input,button').focus();
+  }, [x, y]);
+  useEffect(() => {
+    const away = (e) => { if (!ref.current.contains(e.target)) onClose(); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [onClose]);
+  const key = (e) => {
+    if (e.key === 'Escape') onClose();
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...ref.current.querySelectorAll('button')];
+    all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+  };
+  return <div className="pop" ref={ref} onKeyDown={key} {...rest}>{children}</div>;
+}
+
+function DeleteDialog({ node, onDelete, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget.elements;
+    setBusy(true);
+    try { await onDelete({ nodeId: node.id, chats: f.chats.checked, spread: f.spread.checked }); } catch { setFailed(true); }
+  };
+  return (
+    <dialog className="dlg" id="delDlg" aria-labelledby="delTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector('[type=button]').focus(); } }} onClose={onClose}>
+      {/* 체크박스에서 Enter를 눌러 바로 지워지지 않게 한다 */}
+      <form onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Enter' && e.target.type === 'checkbox') e.preventDefault(); }}>
+        <h2 id="delTitle">「{node.title}」 지식을 지울까요?</h2>
+        <p className="note">노드와 이 지식의 문답을 완전히 지워요. 되돌릴 수 없어요. 하위 가지는 위로 올라가요.</p>
+        <label><input type="checkbox" name="chats" />이 문답이 나온 채팅 내용도 지우기</label>
+        <label><input type="checkbox" name="spread" />다른 지식에 간 내용(복사본·선 연결)도 지우기</label>
+        {failed && <div className="err" role="alert">{ERR_DEL}</div>}
+        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn danger" disabled={busy}>삭제</button></div>
+      </form>
+    </dialog>
+  );
+}
+
+// 채팅의 문답 하나 삭제 확인
+function DropDialog({ onDrop, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await onDrop(); } catch { setFailed(true); }
+  };
+  return (
+    <dialog className="dlg" id="dropDlg" aria-labelledby="dropTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector('[type=button]').focus(); } }} onClose={onClose}>
+      <form onSubmit={submit}>
+        <h2 id="dropTitle">이 질문과 답을 지울까요?</h2>
+        <p className="note">화면과 대화 기록에서 지워요. 지도에 저장한 문답이면 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 되돌릴 수 없어요.</p>
+        {failed && <div className="err" role="alert">{ERR_DEL}</div>}
+        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn danger" disabled={busy}>삭제</button></div>
+      </form>
+    </dialog>
+  );
+}
+
+// 화면 항목을 문답(내 질문부터 다음 질문 전까지) 단위로 묶는다
+const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.length) all.push([]); all.at(-1).push(x); return all; }, []);
+
+// 노드를 누르면 뜨는 별도 창(index.html?node=<id>)
+function NodePage({ id }) {
+  const [data, setData] = useState(null);
+  const [merging, setMerging] = useState(false);
+  const load = () => Promise.all([api.listMap(), api.getTimeline(id)]).then(([m, entries]) => {
+    const title = m.nodes.find((n) => n.id === id)?.title;
+    document.title = title;
+    setData({ title, entries, others: m.nodes.filter((n) => n.id !== id) });
+  });
+  useEffect(() => { load(); }, []);
+  if (!data) return null;
+  const alone = !data.others.length;
+  return (
+    <><div className="drag" /><main className="page" id="kp">
+      <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
+        <button className="btn" id="kpMerge" disabled={alone} aria-expanded={merging} onClick={() => setMerging(!merging)}>다른 지식에 덧붙이기</button></div></header>
+      {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
+        run={async (to) => api.openNode(await api.merge(id, to))} onClose={() => setMerging(false)} />}
+      <Timeline entries={data.entries} others={data.others} id="kpList"
+        onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
+        onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
+    </main></>
   );
 }
 
 function App() {
   const rf = useReactFlow();
   const mapRef = useRef(null);
+  const mainRef = useRef(null);
+  const sideRef = useRef(null);
+  const chatRef = useRef(null);
   const logRef = useRef(null);
+  const stick = useRef(true); // 채팅이 맨 아래를 보고 있을 때만 새 글을 따라 내린다
   const qRef = useRef(null);
   const seq = useRef(0);
-  const cmpTok = useRef(0);
+  const focus = useRef(null); // 지도가 열리면 가운데로 옮길 노드
+  const chatIds = useRef({}); // 화면의 대화(view) → 대화 파일 id
   const [map, setMap] = useState(null);
-  const [sel, setSel] = useState(null);
-  const [pick, setPick] = useState([]);
-  const [kp, setKp] = useState(null);
-  const [cmp, setCmp] = useState(null);
-  const [log, setLog] = useState([]);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [recent, setRecent] = useState([]);
+  const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
+  const [view, setView] = useState(null); // null = 빈 새 대화
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [blank, setBlank] = useState(false);
-  const [cmpMode, setCmpMode] = useState(false);
+  const [noQ, setNoQ] = useState(false);
+  const [voice, setVoice] = useState({ text: '' }); // 음성 입력 안내: {text, err}
+  const [min, setMin] = useStored('menuMin', false);
+  const [sideW, setSideW] = useStored('sideW', 260);
+  const [chatW, setChatW] = useStored('chatW', 380);
+  const [storedModel, setModel] = useStored('model', MODEL_NAMES[0]);
+  const model = MODEL_NAMES.includes(storedModel) ? storedModel : MODEL_NAMES[0];
+  const [nodes, setNodes, onNodesChange] = useNodesState([]); // 끌기·선택은 React Flow가 바꾸고, 내용은 map에서 맞춘다
+  const [menu, setMenu] = useState(null); // 우클릭 메뉴: {x, y, node} 또는 {x, y, link}
+  const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
+  const [del, setDel] = useState(null); // 지우려는 지식
+  const [drop, setDrop] = useState(null); // 지우려는 문답: {v, id, at}
+  const [box, setBox] = useState(null); // 오른쪽 끌기로 고르는 영역(화면 좌표)
+  const boxFrom = useRef(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const closeGroup = useCallback(() => setGroup(null), []);
 
+  const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = map ? layout(map.nodes) : {};
   const titleOf = (id) => map.nodes.find((n) => n.id === id)?.title;
-  const center = (p) => { const z = rf.getZoom(); const m = mapRef.current; rf.setViewport({ x: m.clientWidth / 2 - p.x * z, y: m.clientHeight / 2 - p.y * z, zoom: z }); };
-  const refit = () => {
-    const ps = Object.values(layout(map?.nodes || []));
-    if (!ps.length) return;
-    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
-    center({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 });
-  };
   const load = async () => { setMap(await api.listMap()); };
-  useEffect(() => { load(); }, []);
-  useEffect(() => { refit(); const f = () => refit(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [map]);
-  useEffect(() => { if (logRef.current) logRef.current.scrollTop = 1e6; }, [log]);
+  const loadRecent = async () => { setRecent(await api.listChats()); };
+  useEffect(() => { load(); loadRecent(); }, []);
+
+  // 고른 노드가 있으면 그 노드를 가운데로, 없으면 트리 전체를 가운데로
+  const place = () => {
+    const el = mapRef.current;
+    if (!el || !map?.nodes.length) return;
+    const p = layout(map.nodes);
+    const z = rf.getZoom();
+    const at = p[focus.current];
+    focus.current = null;
+    if (at) {
+      rf.setViewport({ x: el.clientWidth / 2 - at.x * z, y: el.clientHeight / 2 - at.y * z, zoom: z });
+      return;
+    }
+    const xs = Object.values(p).map((v) => v.x), ys = Object.values(p).map((v) => v.y);
+    rf.setViewport({ x: el.clientWidth / 2 - (Math.min(...xs) + Math.max(...xs)) / 2 * z, y: el.clientHeight / 2 - (Math.min(...ys) + Math.max(...ys)) / 2 * z, zoom: z });
+  };
+  // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
+  useEffect(() => { place(); }, [map?.nodes.map((n) => n.id).join()]);
+  useEffect(() => { window.addEventListener('resize', place); return () => window.removeEventListener('resize', place); }, [map]);
+  useEffect(() => {
+    if (!map) return;
+    const at = layout(map.nodes);
+    setNodes((old) => stacked(map.nodes).map((n, z) => {
+      const was = old.find((o) => o.id === n.id);
+      return { ...was, id: n.id, type: 'k', position: at[n.id], zIndex: z, data: { title: n.title, summary: n.summary, label: n.label } };
+    }));
+  }, [map]);
+  const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
+  useEffect(() => { stick.current = true; }, [view]);
+  useEffect(() => { if (logRef.current && stick.current) logRef.current.scrollTop = 1e6; }, [views, view]);
   // 입력창 높이를 내용에 맞춘다(최대 높이는 CSS)
-  useEffect(() => { const el = qRef.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [q]);
+  useEffect(() => { const el = qRef.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [q, mapOpen, chatW]);
 
   const add = (...items) => items.map((x) => ({ ...x, id: ++seq.current }));
-  const swap = (id, items) => setLog((l) => l.flatMap((x) => (x.id === id ? items : [x])));
+  const push = (v, items) => setViews((s) => ({ ...s, [v]: [...(s[v] || []), ...items] }));
+  const swap = (v, id, items) => setViews((s) => (s[v] ? { ...s, [v]: s[v].flatMap((x) => (x.id === id ? items : [x])) } : s)); // 지워진 대화는 건너뛴다
+  const patch = (v, id, p) => setViews((s) => (s[v] ? { ...s, [v]: s[v].map((x) => (x.id === id ? { ...x, ...p } : x)) } : s));
 
   async function send(e) {
     e.preventDefault();
     const text = q.trim();
-    if (!text) { setBlank(true); return; }
     if (busy) return;
+    if (!text) { setNoQ(true); return; }
     setQ(''); setBusy(true);
+    const v = view ?? `new:${++seq.current}`;
+    const used = model;
     const [me, wait] = add({ t: 'me', text }, { t: 'wait' });
-    setLog((l) => [...l, me, wait]);
+    setView(v);
+    stick.current = true;
+    push(v, [me, wait]);
+    const off = api.onAskText((reqId, part) => { if (reqId === wait.id) swap(v, wait.id, [{ ...wait, model: used, text: part }]); });
     try {
-      const r = await api.ask(text);
-      swap(wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id, title: titleOf(id) })), { t: 'ai', text: r.answer }, { t: 'card', q: text, r }));
-    } catch { swap(wait.id, add({ t: 'err' })); }
+      const r = await api.ask(text, used, chatIds.current[v] || null, wait.id);
+      chatIds.current[v] = r.chatId;
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r }));
+      loadRecent();
+    } catch { swap(v, wait.id, add({ t: 'err' })); }
+    off();
     setBusy(false);
   }
 
-  async function openKp(id) {
-    const entries = await api.getTimeline(id);
-    setSel(id);
-    setKp({ title: titleOf(id), entries });
+  async function openChat(id) {
+    const open = Object.keys(views).find((v) => chatIds.current[v] === id);
+    if (open) { setView(open); return; }
+    const turns = await api.readChat(id);
+    chatIds.current[id] = id;
+    // 저장 제안이 없는 예전 대화는 새 주제·질문 제목으로 카드를 시작한다
+    const items = turns.flatMap((t) => add({ t: 'me', text: t.question }, { t: 'ai', model: t.model, text: t.answer, q: t.question, saved: t.saved, at: t.at, tokens: t.tokens,
+      r: { answer: t.answer, situation: t.situation || '', placement: t.placement || { mode: 'new', title: '' } } }));
+    setViews((s) => (s[id] ? s : { ...s, [id]: items }));
+    setView(id);
   }
 
-  function focusNode(id) { center(pos[id]); openKp(id); }
-
-  function clickNode(e, n) {
-    if (cmpMode) { setCmpMode(false); if (n.id !== pick[0]) { setPick([pick[0], n.id]); openCmp([pick[0], n.id]); } return; }
-    if (e.shiftKey) { setPick((p) => (p.includes(n.id) ? p.filter((x) => x !== n.id) : p.concat(n.id).slice(-2))); return; }
-    setPick([n.id]); openKp(n.id);
+  function openNode(id) {
+    select(id);
+    api.openNode(id);
   }
 
-  async function openCmp(ids = pick) {
-    const tok = ++cmpTok.current;
-    const [a, b] = ids;
-    const cols = await Promise.all([a, b].map(async (id) => ({ title: titleOf(id), entries: await api.getTimeline(id) })));
-    setCmp({ cols, state: 'wait' });
-    try {
-      const { explanation } = await api.compare(a, b);
-      if (tok === cmpTok.current) setCmp((c) => c && { ...c, state: 'ok', diff: explanation });
-    } catch { if (tok === cmpTok.current) setCmp((c) => c && { ...c, state: 'err' }); }
+  // 지식 창에서 나누기·덧대기를 하면 지도를 다시 읽고 고른 상태를 비운다
+  useEffect(() => api.onMapChanged(() => { select(); load(); }), []);
+
+  function focusNode(id) {
+    focus.current = id;
+    openNode(id);
+    if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
   }
+
+  // 지운 문답을 화면의 대화에도 반영한다: 채팅까지 지웠으면 문답을 빼고, 아니면 저장됨 표시만 맞춘다
+  async function removeNode(opts) {
+    const r = await api.remove(opts);
+    const key = (q, a) => JSON.stringify([q, a]);
+    const saved = new Map(r.turns.map((t) => [key(t.question, t.answer), t.saved]));
+    const mark = (x) => {
+      const k = x.t === 'ai' && key(x.q, x.text);
+      return saved.has(k) ? { ...x, saved: saved.get(k), open: false } : x;
+    };
+    const scrub = (items) => {
+      if (!opts.chats) return items.map(mark);
+      return byTurn(items).filter((t) => !t.some((x) => x.t === 'ai' && saved.has(key(x.q, x.text)))).flat();
+    };
+    // 파일까지 사라진 대화는 화면에서도 닫는다(답을 받는 중이면 남긴다)
+    const dead = Object.keys(views).filter((v) => r.chats.includes(chatIds.current[v]) && !views[v].some((x) => x.t === 'wait'));
+    dead.forEach((v) => delete chatIds.current[v]);
+    setViews((s) => Object.fromEntries(Object.entries(s).filter(([v]) => !dead.includes(v)).map(([v, items]) => [v, scrub(items)])));
+    setView((v) => (dead.includes(v) ? null : v));
+    select(); setDel(null);
+    load(); loadRecent();
+  }
+
+  async function removeTurn({ v, id, at }) {
+    const gone = await api.removeTurn(chatIds.current[v], at);
+    // 파일까지 사라진 대화는 화면에서도 닫는다(답을 받는 중이면 남긴다)
+    if (gone && !views[v].some((x) => x.t === 'wait')) {
+      delete chatIds.current[v];
+      setViews(({ [v]: _, ...rest }) => rest);
+      setView((now) => (now === v ? null : now));
+    } else {
+      setViews((s) => ({ ...s, [v]: byTurn(s[v]).filter((t) => !t.some((x) => x.id === id)).flat() }));
+    }
+    setDrop(null); load(); loadRecent();
+  }
+
+  const savePlaces = async (moved) => { await api.place(moved.map((n) => ({ id: n.id, ...n.position }))); await load(); };
+  const connect = async (c) => { if (c.source !== c.target) { await api.link(c); await load(); } };
+  const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
+  // 바탕 오른쪽 끌기: 영역에 걸린 노드를 고르고 카테고리 입력창을 띄운다(React Flow의 영역 선택은 왼쪽 버튼 전용)
+  const area = (a, e) => ({ left: Math.min(a.x, e.clientX), top: Math.min(a.y, e.clientY), right: Math.max(a.x, e.clientX), bottom: Math.max(a.y, e.clientY) });
+  const boxDown = (e) => {
+    if (e.button !== 2 || !e.target.classList.contains('react-flow__pane')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    boxFrom.current = { x: e.clientX, y: e.clientY };
+  };
+  const boxMove = (e) => {
+    const a = boxFrom.current;
+    if (a && (box || Math.hypot(e.clientX - a.x, e.clientY - a.y) > 4)) setBox(area(a, e));
+  };
+  const boxEnd = () => { boxFrom.current = null; setBox(null); };
+  const boxUp = (e) => {
+    const a = boxFrom.current;
+    if (!a || e.button !== 2) return;
+    boxEnd();
+    if (!box) return; // 끌지 않은 오른쪽 누르기
+    const r = area(a, e);
+    const ids = [...mapRef.current.querySelectorAll('.react-flow__node')].filter((el) => {
+      const n = el.getBoundingClientRect();
+      return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
+    }).map((el) => el.dataset.id);
+    select(...ids);
+    if (!ids.length) return;
+    const labels = new Set(ids.map((id) => map.nodes.find((n) => n.id === id)?.label || ''));
+    setGroup({ x: e.clientX, y: e.clientY, ids, text: labels.size === 1 ? [...labels][0] : '' });
+  };
 
   const has = map && map.nodes.length > 0;
-  const rfNodes = (map?.nodes || []).map((n) => ({ id: n.id, type: 'k', position: pos[n.id], data: { title: n.title, tag: n.tag, pick: pick.includes(n.id) }, selected: sel === n.id }));
-  const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target }));
-  const Entry = ({ e, i }) => (<>
-    <div className="meta"><span>{date(e.createdAt)}{i === undefined ? '' : i ? ' · 덧붙임' : ' · 첫 문답'}</span><span className="tag">{e.situation}</span></div>
-    <p className="q">{e.question}</p><p className="a">{e.answer}</p>
-  </>);
+  const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target, sourceHandle: 'b', targetHandle: 't' }))
+    .concat((map?.links || []).map((l) => ({ ...l, id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
 
-  function item(x) {
+  function item(v, x) {
     switch (x.t) {
       case 'me': return <div className="me">{x.text}</div>;
-      case 'wait': return <div className="ai wait">답을 기다리는 중…</div>;
-      case 'ai': return <div className="ai">{x.text}</div>;
-      case 'err': return <div className="ai err">{ERR_ASK}</div>;
-      case 'old': return <div><button className="old" onClick={() => focusNode(x.node)}><span><small>예전에 물은 것</small>{x.title}</span>{ARROW}</button></div>;
-      case 'done': return <div><p className={'done' + (x.muted ? ' muted' : '')}>{x.text}</p></div>;
-      case 'card': return <div><SaveCard item={x} nodes={map.nodes}
-        onSkip={() => swap(x.id, [{ ...x, t: 'done', muted: true, text: '저장하지 않았어요.' }])}
-        onFail={() => swap(x.id, add({ t: 'err' }))}
-        onSaved={(mode, s) => { swap(x.id, [{ ...x, t: 'done', text: `${mode === 'append' ? '덧붙였어요' : '지도에 저장했어요'} · ${s}` }]); setPick([]); load(); }} /></div>;
+      case 'wait': if (!x.text) return <div className="wait">답을 기다리는 중…</div>; // 글이 오기 시작하면 답으로 그린다
+      case 'ai': return <div><div className="who">{x.model}</div><Md className="ai" text={x.text} />
+        {x.t === 'ai' && (<>
+          <div className="cardrow">
+            {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
+            <button className="x cardBtn" aria-label={x.saved ? '저장됨' : '카드로 저장'} title={x.saved ? '저장됨' : '카드로 저장'} aria-expanded={!!x.open} disabled={x.saved}
+              onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}{x.saved && <span>저장됨</span>}</button>
+            {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
+            <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
+          </div>
+          {x.open && <SaveCard item={x} nodes={map?.nodes || []}
+            onSkip={() => patch(v, x.id, { open: false })}
+            onFail={() => patch(v, x.id, { open: false, fail: true })}
+            onSaved={() => { patch(v, x.id, { open: false, saved: true }); load(); }} />}
+        </>)}</div>;
+      case 'err': return <div className="err">{ERR_ASK}</div>;
+      case 'old': return map && !titleOf(x.node) ? null : <button className="old" onClick={() => focusNode(x.node)}><span><small>예전에 물은 것</small>{map && titleOf(x.node)}</span><span aria-hidden="true">→</span></button>;
     }
   }
 
+  const width = (ref) => ref.current.getBoundingClientRect().width;
+
   return (
-    <div className="body">
-      <section className="map" id="map" ref={mapRef} aria-label="지식 지도">
-        <ReactFlow nodes={rfNodes} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodeClick={clickNode}
-          nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
-          selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
-          minZoom={0.4} maxZoom={2} proOptions={{ hideAttribution: true }} />
-        {map && !has && (
-          <div className="empty" id="empty">
-            <h2>첫 질문을 해 보세요</h2>
-            <p>물어본 것이 이 지도에 지식으로 쌓입니다.</p>
-            <div className="ex" id="examples">{EXAMPLES.map((t) => <button key={t} className="chip" onClick={() => { setQ(t); qRef.current.focus(); }}>{t}</button>)}</div>
-          </div>
-        )}
-        {has && <div className="mapbar" id="mapbar"><span className="hint" id="cmpHint">{cmpMode ? '비교할 지식을 하나 더 누르세요' : 'Shift+클릭으로 2개 고르기'}</span>{cmpMode ? <button className="btn" id="cmpCancel" onClick={() => setCmpMode(false)}>취소</button> : <button className="btn pri" id="cmpBtn" disabled={pick.length !== 2} onClick={() => openCmp()}>비교</button>}</div>}
-        {kp && (
-          <aside className="kp" id="kp" aria-label="지식 패널">
-            <header><h2 id="kpTitle">{kp.title}</h2><button className="x" id="kpClose" aria-label="닫기" onClick={() => { setKp(null); setSel(null); setCmpMode(false); }}>{XI}</button></header>
-            <div className="kpact"><button className="btn" id="kpCmp" disabled={map.nodes.length < 2} onClick={() => { setPick([sel]); setCmpMode(true); }}>다른 지식과 비교</button></div>
-            <ol className="tl" id="kpList">{kp.entries.map((e, i) => <li key={i}><Entry e={e} i={i} /></li>)}</ol>
-          </aside>
-        )}
-        {cmp && (
-          <div className="cmp" id="cmp" role="dialog" aria-label="비교 화면">
-            <div className="cmpbox">
-              <header><h2>두 지식 비교</h2><button className="x" id="cmpClose" aria-label="닫기" onClick={() => { cmpTok.current++; setCmp(null); }}>{XI}</button></header>
-              <div className="cols" id="cmpCols">{cmp.cols.map((c, i) => <div className="col" key={i}><h3>{c.title}</h3>{c.entries.map((e, j) => <Entry key={j} e={e} />)}</div>)}</div>
-              <div className="diff"><h3>차이점과 이유</h3>
-                <p id="cmpDiff" className={{ wait: 'wait', ok: '', err: 'err' }[cmp.state]}>{{ wait: '설명을 만드는 중…', ok: cmp.diff, err: ERR_CMP }[cmp.state]}</p></div>
+    <div className={'app' + (min ? ' min' : '')} style={{ '--side-w': `${sideW}px`, '--chat-w': `${chatW}px`, '--freed': `${freed}px` }}>
+      <div className="drag" />
+      <nav className="side" ref={sideRef} aria-label="메뉴">
+        <div className="shead"><button className="x" id="collapse" aria-label={min ? '메뉴 펴기' : '메뉴 접기'} aria-expanded={!min} onClick={() => setMin(!min)}>{PANEL}</button></div>
+        <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { setView(null); qRef.current.focus(); }}>{icon(<path d="M12 5v14M5 12h14" />)}<span>새 채팅</span></button>
+        <button className="item" id="mapToggle" aria-label="지식 지도" title={min ? '지식 지도' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
+          {icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>)}<span>지식 지도</span></button>
+        <div className="cap">최근 대화</div>
+        <div id="recent">{recent.map((c) => <button key={c.id} className={'item' + (chatIds.current[view] === c.id ? ' on' : '')} title={c.title} onClick={() => openChat(c.id)}><span>{c.title}</span></button>)}</div>
+      </nav>
+      <Divider id="d1" label="메뉴 폭 조절" dir={1} width={() => width(sideRef)} onWidth={(w) => setSideW(clamp(w, 200, 360))} />
+      <div className={'main' + (mapOpen ? ' open' : '')} id="main" ref={mainRef}>
+        {mapOpen && (<>
+          {/* 지도를 누르면 입력란 초점을 풀어 Space+끌기가 되게 한다 */}
+          <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
+            onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
+            onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
+            <ReactFlow nodes={nodes} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(_e, n) => openNode(n.id)} onInit={place}
+              /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
+              panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
+              nodeDragThreshold={4}
+              onNodeDragStop={(_e, _n, moved) => savePlaces(moved)}
+              connectionMode={ConnectionMode.Loose} onConnect={connect} isValidConnection={(c) => c.source !== c.target}
+              onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
+              onEdgeContextMenu={(e, edge) => { if (edge.className === 'link') menuAt(e, { link: edge }); else e.preventDefault(); }}
+              selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
+              minZoom={0.4} maxZoom={2} proOptions={{ hideAttribution: true }}>
+              {has && <Mini pos={pos} />}
+            </ReactFlow>
+            {map && !has && (
+              <div className="empty" id="empty">
+                <h2>첫 질문을 해 보세요</h2>
+                <p>질문하고 저장하면 여기에 지식이 가지로 쌓여요.</p>
+                <div className="chips" id="examples">{EXAMPLES.map((t) => <button key={t} onClick={() => { setQ(t); setNoQ(false); qRef.current.focus(); }}>{t}</button>)}</div>
+              </div>
+            )}
+            <div className="bar" id="mapbar">
+              <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
+            <Zoom />
+            {box && <div className="marquee" style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} />}
+          </section>
+          <Divider id="d2" label="지도와 채팅 폭 조절" dir={-1} width={() => width(chatRef) - freed}
+            onWidth={(w) => setChatW(clamp(w, 320, Math.max(320, width(mainRef) - 365 - freed)))} />
+        </>)}
+        <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">
+          <div className="log" id="log" ref={logRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+            {view === null && <h1 className="hello">무엇이 궁금한가요?</h1>}
+            {Object.entries(views).map(([v, items]) => (
+              <div className="view" key={v} hidden={v !== view}>{items.map((x) => <div key={x.id} className="turn">{item(v, x)}</div>)}</div>))}
           </div>
-        )}
-      </section>
-      <section className="chat" aria-label="채팅 패널">
-        <header>질문하기</header>
-        <div className="log" id="log" ref={logRef}>
-          {log.length === 0 && <p className="none" id="logNone">궁금한 것을 물어보세요. 답을 받은 뒤 지도에 저장할 수 있어요.</p>}
-          {log.map((x) => <div key={x.id} style={{ display: 'contents' }}>{item(x)}</div>)}
-        </div>
-        <form className="composer" id="composer" onSubmit={send}>
-          <div className="cbox">
-            <textarea id="q" ref={qRef} rows={1} placeholder="무엇이 궁금한가요?" aria-label="질문 입력" aria-describedby="qHint" autoComplete="off" value={q}
-              onChange={(e) => { setQ(e.target.value); setBlank(false); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
-            <button className="send" id="send" aria-label="보내기" title="보내기" disabled={busy}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 14V4M4.5 8.5L9 4l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </button>
-          </div>
-          <p className="qhint" id="qHint" role="status">{blank ? '질문을 입력해 주세요.' : ''}</p>
-        </form>
-      </section>
+          <form className="composer" id="composer" onSubmit={send}>
+            <div className="cbox">
+              <textarea id="q" ref={qRef} rows={2} placeholder="무엇이 궁금한가요?" aria-label="질문" aria-describedby="qHint" autoComplete="off" value={q}
+                onChange={(e) => { setQ(e.target.value); setNoQ(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
+              <div className="under">
+                <Mic onNote={(text, err) => { setNoQ(false); setVoice({ text, err }); }}
+                  onText={(t) => { setQ((old) => (old.trim() ? `${old.trimEnd()} ${t}` : t)); qRef.current.focus(); }} />
+                <button className="send" id="send" aria-label="보내기" title="보내기" disabled={busy}>{icon(<path d="M12 19V5M6 11l6-6 6 6" />)}</button></div>
+            </div>
+            <p className={'hint' + (!noQ && !voice.err ? ' info' : '')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : voice.text}</p>
+            <div className="outside"><Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" /></div>
+          </form>
+        </section>
+      </div>
+      {menu && (
+        <Pop x={menu.x} y={menu.y} onClose={closeMenu} id="nodeMenu" role="menu">
+          {menu.link
+            ? <button role="menuitem" onClick={async () => { setMenu(null); await api.unlink(menu.link.source, menu.link.target); await load(); }}>연결 끊기</button>
+            : <button role="menuitem" onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>}
+        </Pop>
+      )}
+      {group && (
+        <Pop x={group.x} y={group.y} onClose={closeGroup} id="groupBox">
+          <form onSubmit={async (e) => { e.preventDefault(); const text = e.currentTarget.elements.label.value; setGroup(null); await api.label(group.ids, text); await load(); }}>
+            <label className="f">상위 카테고리 ({group.ids.length}개)<input name="label" defaultValue={group.text} placeholder="예: CS (비우면 제거)" maxLength={30} autoComplete="off" /></label>
+            <button className="btn pri">확인</button>
+          </form>
+        </Pop>
+      )}
+      {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
+      {drop && <DropDialog key={drop.id} onDrop={() => removeTurn(drop)} onClose={() => setDrop(null)} />}
     </div>
   );
 }
 
-createRoot(document.getElementById('root')).render(<ReactFlowProvider><App /></ReactFlowProvider>);
+const nodeId = new URLSearchParams(location.search).get('node');
+createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} /> : <ReactFlowProvider><App /></ReactFlowProvider>);

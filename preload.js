@@ -1,9 +1,31 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// 구독하고 해제 함수를 돌려준다
+const on = (channel, cb) => {
+  const f = (_e, ...args) => cb(...args);
+  ipcRenderer.on(channel, f);
+  return () => ipcRenderer.removeListener(channel, f);
+};
+
 contextBridge.exposeInMainWorld('api', {
   listMap: () => ipcRenderer.invoke('listMap'),
   getTimeline: (id) => ipcRenderer.invoke('getTimeline', id),
   save: (item) => ipcRenderer.invoke('save', item),
-  ask: (question) => ipcRenderer.invoke('ask', question),
-  compare: (idA, idB) => ipcRenderer.invoke('compare', idA, idB),
+  ask: (question, model, chatId, reqId) => ipcRenderer.invoke('ask', question, model, chatId, reqId),
+  onAskText: (cb) => on('askText', cb),
+  split: (item) => ipcRenderer.invoke('split', item),
+  merge: (from, to) => ipcRenderer.invoke('merge', from, to),
+  transfer: (item) => ipcRenderer.invoke('transfer', item),
+  onMapChanged: (cb) => on('mapChanged', cb),
+  listChats: () => ipcRenderer.invoke('listChats'),
+  readChat: (id) => ipcRenderer.invoke('readChat', id),
+  remove: (item) => ipcRenderer.invoke('remove', item),
+  removeTurn: (chatId, at) => ipcRenderer.invoke('removeTurn', chatId, at),
+  place: (items) => ipcRenderer.invoke('place', items),
+  label: (ids, text) => ipcRenderer.invoke('label', ids, text),
+  link: (item) => ipcRenderer.invoke('link', item),
+  unlink: (source, target) => ipcRenderer.invoke('unlink', source, target),
+  openNode: (id) => ipcRenderer.invoke('openNode', id),
+  askMic: () => ipcRenderer.invoke('askMic'),
+  transcribe: (wav) => ipcRenderer.invoke('transcribe', wav),
 });

@@ -1,0 +1,23 @@
+{
+  "name": "ai-chat-study",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "electron-rebuild -f -w better-sqlite3",
+    "test": "node --test --test-force-exit \"tests/e2e/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.5.0",
+    "playwright": "^1.65.1"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.0.3",
+    "better-sqlite3": "^13.2.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "main": "main.js"
+}

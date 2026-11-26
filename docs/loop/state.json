@@ -1,0 +1,119 @@
+{
+  "max_iter": 3,
+  "pm_max": 3,
+  "pm_rounds": 3,
+  "iter": 2,
+  "approach": 1,
+  "status": "done",
+  "history": [
+    {
+      "iter": 1,
+      "approach": 1,
+      "result": "PASS",
+      "passed": 27,
+      "total": 27,
+      "failed": [],
+      "independence": "declared"
+    },
+    {
+      "event": "improve",
+      "round": 2,
+      "items": "1 비교 버튼 · 2 여러 줄 입력 · 3 좁은 창 레이아웃 · 4 빈 입력 안내",
+      "after_iter": 1
+    },
+    {
+      "event": "skip",
+      "round": 2,
+      "stages": [
+        "review",
+        "tdd",
+        "tester"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 2
+    }
+  ],
+  "updated": 1795622521,
+  "gates": {
+    "dev": {
+      "iter": 1,
+      "sid": "7e0cc5a9-071e-4d66-a09f-a5488607b6ce"
+    },
+    "tester": {
+      "iter": 1,
+      "sid": "7e0cc5a9-071e-4d66-a09f-a5488607b6ce"
+    }
+  },
+  "tests_lock": {
+    "hash": "3abf463a8f7f55fd2ff0932dcde3781b2c5311085e98d0c1020c60ea8cc7b7dc",
+    "red": {
+      "T1": "FAIL",
+      "T2": "FAIL",
+      "T4": "FAIL",
+      "T5": "FAIL",
+      "T11": "FAIL",
+      "T12": "FAIL",
+      "T20": "FAIL",
+      "T21": "FAIL",
+      "T22": "FAIL",
+      "T18": "FAIL",
+      "T23": "FAIL",
+      "T29": "FAIL",
+      "T30": "FAIL",
+      "T3": "FAIL",
+      "T6": "FAIL",
+      "T13": "FAIL",
+      "T14": "FAIL",
+      "T15": "FAIL",
+      "T16": "FAIL",
+      "T17": "FAIL",
+      "T19": "FAIL",
+      "T24": "FAIL",
+      "T25": "FAIL",
+      "T26": "FAIL",
+      "T27": "FAIL",
+      "T28": "FAIL",
+      "T31": "FAIL"
+    },
+    "known": [
+      "T1",
+      "T11",
+      "T12",
+      "T13",
+      "T14",
+      "T15",
+      "T16",
+      "T17",
+      "T18",
+      "T19",
+      "T2",
+      "T20",
+      "T21",
+      "T22",
+      "T23",
+      "T24",
+      "T25",
+      "T26",
+      "T27",
+      "T28",
+      "T29",
+      "T3",
+      "T30",
+      "T31",
+      "T4",
+      "T5",
+      "T6"
+    ],
+    "prev_known": []
+  },
+  "round": 2,
+  "round_start": 1,
+  "skip": [
+    "review",
+    "tdd",
+    "tester"
+  ]
+}

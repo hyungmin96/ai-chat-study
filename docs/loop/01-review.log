@@ -1,0 +1,172 @@
+TAP version 13
+# Subtest: T1 빈 지도 안내와 예시 질문 버튼 3개, 클릭 시 입력창 채움 (후보 1, C1)
+ok 1 - T1 빈 지도 안내와 예시 질문 버튼 3개, 클릭 시 입력창 채움 (후보 1, C1)
+  ---
+  duration_ms: 1556.198584
+  type: 'test'
+  ...
+# Subtest: T2 상황 라벨 제안값이 카드에 채워지고 고친 값이 노드 꼬리표가 된다 (후보 3, C3)
+ok 2 - T2 상황 라벨 제안값이 카드에 채워지고 고친 값이 노드 꼬리표가 된다 (후보 3, C3)
+  ---
+  duration_ms: 1452.905917
+  type: 'test'
+  ...
+# Subtest: T4 앱 실행 시 창 제목 지식 지도, 지도 영역과 채팅 입력창이 보인다 (후보 14, C14)
+ok 3 - T4 앱 실행 시 창 제목 지식 지도, 지도 영역과 채팅 입력창이 보인다 (후보 14, C14)
+  ---
+  duration_ms: 1427.217167
+  type: 'test'
+  ...
+# Subtest: T5 S1 전체: 빈 지도에서 노드 1개를 만들고 패널에서 문답을 본다 (후보 15, C15)
+ok 4 - T5 S1 전체: 빈 지도에서 노드 1개를 만들고 패널에서 문답을 본다 (후보 15, C15)
+  ---
+  duration_ms: 1386.148084
+  type: 'test'
+  ...
+# Subtest: T11 질문 보내기: 가짜 CLI의 답이 채팅 문답 목록에 1번 보인다 (후보 2, C2)
+ok 5 - T11 질문 보내기: 가짜 CLI의 답이 채팅 문답 목록에 1번 보인다 (후보 2, C2)
+  ---
+  duration_ms: 1004.919791
+  type: 'test'
+  ...
+# Subtest: T12 저장 1회 클릭으로 노드 0→1, 제목·상황이 보인다 (후보 4, C4)
+ok 6 - T12 저장 1회 클릭으로 노드 0→1, 제목·상황이 보인다 (후보 4, C4)
+  ---
+  duration_ms: 1310.238958
+  type: 'test'
+  ...
+# Subtest: T20 빈 입력·공백만 보내면 CLI 호출 0회, 문답 목록 변화 없음 (후보 21, C2)
+ok 7 - T20 빈 입력·공백만 보내면 CLI 호출 0회, 문답 목록 변화 없음 (후보 21, C2)
+  ---
+  duration_ms: 2196.009459
+  type: 'test'
+  ...
+# Subtest: T21 저장 안 함: 카드 사라짐, 노드 0개, entries 0행, 답은 남음 (후보 23, C4)
+ok 8 - T21 저장 안 함: 카드 사라짐, 노드 0개, entries 0행, 답은 남음 (후보 23, C4)
+  ---
+  duration_ms: 3308.823125
+  type: 'test'
+  ...
+# Subtest: T22 저장 연타 2회: 노드 1개, entries 1행 (후보 24, C4)
+ok 9 - T22 저장 연타 2회: 노드 1개, entries 1행 (후보 24, C4)
+  ---
+  duration_ms: 3343.679
+  type: 'test'
+  ...
+# Subtest: T18 CLI 인자에 -p·--output-format json, 환경에 ANTHROPIC_API_KEY 없음 (후보 12, C12)
+ok 10 - T18 CLI 인자에 -p·--output-format json, 환경에 ANTHROPIC_API_KEY 없음 (후보 12, C12)
+  ---
+  duration_ms: 1490.232209
+  type: 'test'
+  ...
+# Subtest: T23 비교 설명 실패: 차이점과 이유 영역에 오류 1줄, 좌우 두 지식은 보임 (후보 26, C11)
+ok 11 - T23 비교 설명 실패: 차이점과 이유 영역에 오류 1줄, 좌우 두 지식은 보임 (후보 26, C11)
+  ---
+  duration_ms: 3117.438666
+  type: 'test'
+  ...
+# Subtest: T29 JSON 아닌 CLI 출력: 채팅 오류 1줄, 저장 제안 카드 없음 (후보 33, C12)
+ok 12 - T29 JSON 아닌 CLI 출력: 채팅 오류 1줄, 저장 제안 카드 없음 (후보 33, C12)
+  ---
+  duration_ms: 1547.558709
+  type: 'test'
+  ...
+# Subtest: T30 필드 누락(answer만): 채팅 오류 1줄, 카드 없음, entries 0행 (후보 34, C12)
+ok 13 - T30 필드 누락(answer만): 채팅 오류 1줄, 카드 없음, entries 0행 (후보 34, C12)
+  ---
+  duration_ms: 1494.114584
+  type: 'test'
+  ...
+# Subtest: T3 노드 1개 선택 시 비교 비활성, 2개면 활성, 비교 화면 좌우에 제목·문답·상황 (후보 10, C10)
+ok 14 - T3 노드 1개 선택 시 비교 비활성, 2개면 활성, 비교 화면 좌우에 제목·문답·상황 (후보 10, C10)
+  ---
+  duration_ms: 3647.25975
+  type: 'test'
+  ...
+# Subtest: T6 S2 전체: 예전에 물은 것 카드 → 새 가지 저장 → 비교 설명 (후보 16, C16)
+ok 15 - T6 S2 전체: 예전에 물은 것 카드 → 새 가지 저장 → 비교 설명 (후보 16, C16)
+  ---
+  duration_ms: 2505.498417
+  type: 'test'
+  ...
+# Subtest: T13 branch 제안 저장 시 노드 2개와 잇는 선 1개 (후보 5, C5)
+ok 16 - T13 branch 제안 저장 시 노드 2개와 잇는 선 1개 (후보 5, C5)
+  ---
+  duration_ms: 2041.106833
+  type: 'test'
+  ...
+# Subtest: T14 덧붙임 저장: 노드 수 그대로, 패널 문답 2개 시간순과 날짜·상황 (후보 6, C6)
+ok 17 - T14 덧붙임 저장: 노드 수 그대로, 패널 문답 2개 시간순과 날짜·상황 (후보 6, C6)
+  ---
+  duration_ms: 4763.542959
+  type: 'test'
+  ...
+# Subtest: T15 저장 2회 → 재실행해도 노드·문답 그대로, entries 2행 (후보 7, C7)
+ok 18 - T15 저장 2회 → 재실행해도 노드·문답 그대로, entries 2행 (후보 7, C7)
+  ---
+  duration_ms: 2657.765583
+  type: 'test'
+  ...
+# Subtest: T16 예전에 물은 것 카드 클릭 시 그 노드 선택·지식 패널 제목 (후보 9, C9)
+ok 19 - T16 예전에 물은 것 카드 클릭 시 그 노드 선택·지식 패널 제목 (후보 9, C9)
+  ---
+  duration_ms: 2569.007125
+  type: 'test'
+  ...
+# Subtest: T17 비교 화면 차이점과 이유 영역에 가짜 CLI 설명 그대로 (후보 11, C11)
+ok 20 - T17 비교 화면 차이점과 이유 영역에 가짜 CLI 설명 그대로 (후보 11, C11)
+  ---
+  duration_ms: 2596.675458
+  type: 'test'
+  ...
+# Subtest: T19 노드 3개 지도: 휠로 배율, 빈 곳 끌기로 이동이 바뀐다 (후보 13, C13)
+ok 21 - T19 노드 3개 지도: 휠로 배율, 빈 곳 끌기로 이동이 바뀐다 (후보 13, C13)
+  ---
+  duration_ms: 3048.856375
+  type: 'test'
+  ...
+# Subtest: T24 UPDATE 거부: sqlite3 update가 비0 종료, answer 그대로 (후보 27, C8)
+ok 22 - T24 UPDATE 거부: sqlite3 update가 비0 종료, answer 그대로 (후보 27, C8)
+  ---
+  duration_ms: 1703.003625
+  type: 'test'
+  ...
+# Subtest: T25 같은 노드에 5번 저장(중간 재실행 1회): 노드 수 그대로, 문답 5개 시간순, 첫 문답 글자 그대로 (후보 28, C6·C7)
+ok 23 - T25 같은 노드에 5번 저장(중간 재실행 1회): 노드 수 그대로, 문답 5개 시간순, 첫 문답 글자 그대로 (후보 28, C6·C7)
+  ---
+  duration_ms: 4451.747334
+  type: 'test'
+  ...
+# Subtest: T26 없는 노드에 가지 제안 → 저장 거부: 오류 1줄, nodes·entries 행 수 그대로 (후보 29, C5)
+ok 24 - T26 없는 노드에 가지 제안 → 저장 거부: 오류 1줄, nodes·entries 행 수 그대로 (후보 29, C5)
+  ---
+  duration_ms: 2047.663041
+  type: 'test'
+  ...
+# Subtest: T27 10,000자 답: 채팅·패널·DB 모두 길이 10000 (후보 30, C2·C6)
+ok 25 - T27 10,000자 답: 채팅·패널·DB 모두 길이 10000 (후보 30, C2·C6)
+  ---
+  duration_ms: 1427.848875
+  type: 'test'
+  ...
+# Subtest: T28 노드 50개 DB: 5초 안에 노드 50개와 채팅 입력창 (후보 31, C13)
+ok 26 - T28 노드 50개 DB: 5초 안에 노드 50개와 채팅 입력창 (후보 31, C13)
+  ---
+  duration_ms: 14191.199083
+  type: 'test'
+  ...
+# Subtest: T31 모르는 mode(replace) 제안: 기존 문답 그대로, entries 행 수 그대로, 오류 1줄 (후보 35, C8)
+ok 27 - T31 모르는 mode(replace) 제안: 기존 문답 그대로, entries 행 수 그대로, 오류 1줄 (후보 35, C8)
+  ---
+  duration_ms: 1734.521542
+  type: 'test'
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 25829.345958

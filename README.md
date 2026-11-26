@@ -1,65 +1,114 @@
 # ai-chat-study — 지식 지도 채팅
 
-생활 속에서 모르는 것이 생기면 AI 채팅으로 묻고, 그 문답이 **지식 지도(마인드맵)** 로 쌓이는 개인 학습 데스크톱 앱(Electron).
+생활 속에서 모르는 것이 생기면 AI 채팅으로 묻고, 그 문답이 **지식 지도(마인드맵)** 로 쌓이는 개인 학습 데스크톱 앱(Electron, macOS).
 
-같은 주제라도 상황(환경)에 따라 답이 달라질 수 있다. 이 앱은 문답마다 상황 라벨을 붙여 덧붙여 쌓고, 두 지식을 골라 나란히 비교하며 **왜 다른지** 설명을 받게 한다.
+특정 분야의 도메인 학습을 효율적으로 하는 것이 목표다. 묻고, 지도에 분류해 쌓고, 다시 찾고, 답을 가린 채 점검한다.
 
-- 지킬 것: 예전 지식은 사라지지 않는다(덮어쓰기·삭제 없음, 덧붙이기만). 지도가 화면의 주인공.
-- 양보한 것: 지도 배치는 자동 트리 정렬(끌어 놓은 위치 저장 안 함). 검색·백업 등 편의 기능은 나중.
-
-## 현재 상태 (2026-11-26)
-- 명세 승인(`docs/spec.md`) → 구현 회차 1 → 리뷰 → tester 1회차(agy) → 개선 회차 2까지 완료. 개발 루프 상태는 `done`.
-- 자동 테스트 27개(E2E·CLI·store) 통과. 회차 2 개선 4건은 임시 스크립트로 한 번 확인했고, 테스트 파일로는 아직 남기지 않았다.
-- 다음 할 일: 추가 수정이 있는지 확인하고, 없으면 `/result-review`로 회고한다.
+- 지킬 것: 앱과 AI는 예전 지식을 덮어쓰거나 지우지 않는다. 삭제와 제목 수정은 사용자가 직접 한 것만 반영한다.
+- 첫 화면은 채팅이 주인공이고, 지식 지도는 왼쪽 메뉴에서 연다.
 
 ## 기능
+
+### 채팅
 | 기능 | 설명 |
 |---|---|
-| AI 채팅 | 오른쪽 패널에서 질문하면 `claude -p`로 답을 받는다. 입력창은 자동 높이 textarea(Enter 전송, Shift+Enter 줄바꿈, 한글 조합 중 Enter 무시). 빈 입력이면 안내 문구가 뜬다 |
-| 저장 제안 카드 | 답과 함께 붙일 곳(새 주제 / 기존 지식 아래 새 가지 / 기존 지식에 덧붙임)과 상황 라벨을 제안받는다. 확정·수정해 저장하거나 "저장 안 함"을 고른다(저장 안 한 문답은 앱을 닫으면 사라진다) |
-| 예전에 물은 것 | 비슷한 기존 지식이 있으면 카드로 보여 주고, 누르면 해당 지식 패널을 연다 |
-| 지식 지도 | React Flow 자동 트리 배치. 노드에 제목과 마지막 상황 꼬리표를 표시하고, 확대(0.4~2배)·이동이 된다 |
-| 지식 패널(타임라인) | 노드를 누르면 지도 왼쪽에 첫 답부터 덧붙은 문답까지 날짜·상황과 함께 세로로 펼친다 |
-| 비교 | 노드 2개를 Shift+클릭하거나 지식 패널의 `다른 지식과 비교`를 누른 뒤 다른 노드를 누른다. 좌우 비교 화면 아래에 AI가 "차이점과 이유"를 설명한다 |
-| 빈 지도 안내 | 지식이 없으면 "첫 질문을 해 보세요"와 예시 질문 3개를 보여 준다 |
-| 좁은 창 대응 | 760px 이하에서는 100vh 세로 배치로 바뀌어 입력창이 스크롤 없이 보인다 |
+| 질문·답 | 답이 오는 대로 마크다운으로 그린다(Codex·GPT는 한 번에). 모르거나 최신 정보가 필요하면 AI가 웹을 검색한다 |
+| 모델 선택 | Claude Sonnet·Haiku·Opus, Codex, GPT, agy. 대화 도중에 바꿔도 이전 문답이 함께 전달된다 |
+| 도식·이미지 | `svg` 코드 블록은 도식으로, `https` 이미지는 그림으로 보이고 누르면 크게 본다 |
+| 입력 | Enter 전송, Shift+Enter 줄바꿈(한글 조합 중 Enter 무시) |
+| 음성 입력 | 마이크로 녹음하면 로컬 whisper.cpp가 받아써 입력창에 넣는다(자동 전송 안 함, 최대 5분) |
+| 최근 대화 | 대화별 파일로 남고, 다시 열어 이어 묻는다 |
+| 삭제 | 문답 하나 또는 채팅 전체를 확인 후 지운다. 지도에 저장한 문답은 지식에서도 빠진다 |
+| 토큰 | 답 아래에 소모 토큰 합을 보인다(CLI가 사용량을 줄 때) |
 
-## 구조
-```
-main.js              Electron 메인: 시작 시 esbuild로 화면 번들(dist/), IPC(listMap·getTimeline·save·ask·compare)
-preload.js           window.api 브리지
-src/
-  ai.js              ask(question, nodes) / compare(a, b): `claude -p --output-format json` 하위 프로세스,
-                     환경에서 ANTHROPIC_API_KEY 제거(구독 인증 사용), JSON 파싱·오류 문구
-  store.js           better-sqlite3, 표 nodes·entries, UPDATE·DELETE를 막는 트리거(추가 전용)
-  renderer/          index.html, app.jsx(React 19 + @xyflow/react), app.css
-tests/
-  e2e/               chat·map·store·cli 테스트 (Playwright `_electron`, node:test)
-  fixtures/          fake-claude.mjs: CLAUDE_BIN으로 바꿔 끼우는 가짜 CLI
-docs/
-  spec.md            승인된 명세(목적·동작 목표·설계·용어)
-  screens.md         화면 요소·선택자·호출·케이스 표(구현 기준, 회차 02)
-  decisions.md       결정·기각안
-  pm/                기획(목적, 질문, 토론 agy·codex, 시안 선택)
-  dev/               tdd 케이스 / loop/ 회차별 구현·리뷰 기록 / tester/ 사용성 검사 / review/·reports/ 회고
-handoff.md           다음 세션 인계
-```
+### 지식 저장
+| 기능 | 설명 |
+|---|---|
+| 자동 분류 | 기본 켬. AI가 제안한 곳(새 주제 / 새 가지 / 덧붙임)에 바로 저장한다. 퀴즈·채점·잡담은 자동 저장하지 않는다 |
+| 아래로 모으기 | 새 지식이 기존 최상위 지식들의 상위 개념이면 그 지식들을 새 지식 아래로 옮긴다 |
+| 저장 카드 | 답 아래 카드 아이콘으로 붙일 곳·제목을 정해 저장한다 |
+| 저장 표시 | 저장한 답은 연한 초록 체크로 바뀌고, 저장 위치를 누르면 지도에서 보여 준다 |
+| 예전에 물은 것 | 비슷한 기존 지식이 있으면 카드로 보여 주고, 누르면 해당 지식을 연다 |
 
-데이터 흐름: 질문 1번에 AI 호출 1회로 답·상황 라벨 제안·붙일 곳 제안·비슷한 기존 지식을 함께 받는다(기존 노드 제목 목록을 같이 보낸다). 비교 설명은 따로 1회 호출한다.
+### 지식 지도
+| 기능 | 설명 |
+|---|---|
+| 보기 | 점선 모눈 배경, 10~200% 확대·축소, 미니맵(크기 조절 가능). 노드에 마우스를 올리면 첫 답 앞 3줄이 뜬다 |
+| 배치 | 자동 트리 배치. 끌어 놓은 노드 위치는 유지된다 |
+| 검색 | 돋보기 → 검색 상자에서 Enter. 노드 제목으로 찾고 맞는 노드를 강조한다 |
+| 연결선 | 노드 사이에 선을 그으면 도착 지식에 출발 지식의 문답이 읽기 전용으로 비친다. 선 우클릭 → `연결 끊기` |
+| 상위 카테고리 | 바탕을 오른쪽 버튼으로 끌어 노드를 고르고 라벨을 붙인다 |
+| 우클릭 메뉴 | `주제 수정`, `상위 바꾸기`(다른 지식 아래 또는 최상위), `삭제` |
+
+### 지식 창
+노드를 누르면 별도 창이 열린다.
+
+| 기능 | 설명 |
+|---|---|
+| 타임라인 | 첫 문답부터 덧붙은 문답까지 날짜와 함께 세로로 본다. `하위 가지 포함`으로 자손 지식도 함께 본다 |
+| 점검 | 답을 가리고 질문만 보인다. `답 보기` 뒤 `알았어`·`헷갈려`를 기록하고, `헷갈린 것만` 골라 본다. 헷갈린 지식은 지도에도 표시한다 |
+| 정리 | 덧붙인 문답을 복사·이동·분리한다. `다른 지식에 덧붙이기`는 문답과 하위 가지를 통째로 옮긴다 |
+
+화면 폭은 두 구분선으로 조절하고 왼쪽 메뉴는 접을 수 있다. 폭·메뉴 접힘·모델·자동 분류·미니맵 크기는 다시 켜도 유지된다.
 
 ## 실행
-요구: Node.js, 로그인된 Claude Code CLI(`claude`).
+요구:
+- macOS, Node.js
+- 쓰려는 모델의 CLI 설치와 로그인: `claude`(Claude Code), `codex`, `agy`(Antigravity)
+- 음성 입력(선택): `brew install whisper.cpp` + 모델 파일 `~/Library/Application Support/ai-chat-study/models/ggml-large-v3-turbo-q5_0.bin`
+
 ```bash
 npm install        # postinstall이 better-sqlite3를 Electron용으로 다시 빌드
 npm start          # electron . (시작할 때마다 화면을 dist/로 번들)
-npm test           # node --test tests/e2e/*.test.mjs
 ```
+
+AI 호출은 각 CLI의 구독 로그인을 쓴다. 앱은 CLI를 부를 때 `ANTHROPIC_API_KEY`·`OPENAI_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`를 환경에서 뺀다.
+
+답의 말투와 형식은 `답변지침.md`에서 고친다. 다음 질문부터 적용된다.
+
 | 환경변수 | 용도 |
 |---|---|
-| `APP_DB` | DB 파일 경로. 기본값은 Electron userData의 `knowledge.db` |
-| `CLAUDE_BIN` | claude CLI 경로. 테스트는 `tests/fixtures/fake-claude.mjs`로 바꾼다 |
+| `APP_DB` | DB 파일 경로. 기본값은 Electron userData의 `knowledge.db`. 대화 파일은 같은 폴더의 `chats/`에 둔다 |
+| `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN` | 각 CLI 경로. 테스트는 가짜 CLI로 바꾼다 |
+| `WHISPER_BIN` | `whisper-cli` 경로 |
+
+## 테스트
+> **주의:** `npm test`(전체 실행)는 쓰지 않는다. 옛 테스트(`chat`·`map`·`store`·`cli`)는 `--user-data-dir` 없이 앱을 연다.
+
+회차별 테스트는 임시 DB와 임시 `--user-data-dir`로만 앱을 연다.
+```bash
+node --test --test-force-exit tests/e2e/round15.test.mjs   # round13·14·15
+```
+
+## 구조
+```
+main.js              Electron 메인: 시작 시 esbuild로 화면 번들(dist/), 창·IPC
+preload.js           window.api 브리지
+답변지침.md           질문마다 AI에게 함께 보내는 답 작성 지침
+src/
+  ai.js              ask(...): 고른 모델의 CLI 하위 프로세스, 스트림 파싱, 답·저장 제안
+  models.js          화면의 모델 이름 → CLI·모델 인자
+  store.js           better-sqlite3 지식 저장소(문답은 추가 전용 트리거, 사용자 삭제·제목 수정만 예외)
+  chats.js           대화 파일(chats/<id>.jsonl)
+  speech.js          whisper-cli 받아쓰기(녹음은 컴퓨터 밖으로 보내지 않고 임시 파일은 지움)
+  renderer/          index.html, app.jsx(React 19 + @xyflow/react), md.jsx, mic.jsx, app.css
+tests/
+  e2e/               Playwright `_electron` + node:test
+  fixtures/          fake-claude.mjs
+docs/
+  spec.md            명세(목적·동작 목표·설계·용어·완료 조건)
+  screens.md         화면 요소·선택자·호출
+  decisions.md       결정·기각안
+  pm/ dev/ loop/ tester/ analyst/ review/ reports/   기획, 회차별 구현·리뷰·분석·회고 기록
+handoff.md           다음 세션 인계
+```
+
+데이터 흐름: 질문 1번에 AI 호출 1회로 답과 저장 제안(붙일 곳·제목·상황·비슷한 기존 지식)을 함께 받는다. 기존 지식의 제목·상위·최근 질문과 현재 대화의 이전 문답을 함께 보낸다.
 
 ## 알려진 한계
-- 배포용 빌드 단계가 없다. 개발 실행 전용이라 시작할 때마다 번들한다.
-- 지도 검색·백업·노드 위치 저장은 없다(명세에서 양보).
-- 회차 2 개선(비교 버튼, textarea, 좁은 창, 빈 입력 안내)에는 자동 테스트가 없다.
+- 배포용 빌드가 없다. 개발 실행(`npm start`) 전용이다.
+- 프롬프트를 CLI 인자로 넘겨 아주 긴 대화(약 1MB)는 실패한다. 지식이 수천 개가 되어도 같은 한도에 걸린다.
+- 검색은 노드 제목만 본다.
+- 저장 위치 표시는 이번에 연 화면에서 저장한 답에만 보인다.
+- 지도의 보는 위치·배율과 열림 상태는 저장하지 않는다. 백업 기능은 없다.
+- `tests/e2e`의 일부는 낡았다. 옛 테스트와 `round13`·`round14`의 검색 부분은 현재 화면과 맞지 않는다.

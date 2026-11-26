@@ -19,6 +19,7 @@ const talks = chats.open(path.join(path.dirname(dbFile), 'chats'));
 
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
+ipcMain.handle('search', (_e, text) => db.search(text));
 ipcMain.handle('save', (_e, item) => {
   const id = db.save(item);
   detail?.reload(); // 열려 있는 지식 창에 덧붙인 문답을 반영
@@ -62,7 +63,8 @@ ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 ipcMain.handle('link', (_e, item) => { db.link(item); detail?.reload(); });
 ipcMain.handle('unlink', (_e, source, target) => { db.unlink(source, target); detail?.reload(); });
 ipcMain.handle('ask', async (e, question, model, chatId, reqId) => {
-  const r = await ai.ask(question, db.listMap().nodes, chatId ? talks.read(chatId) : [], model,
+  const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
+  const r = await ai.ask(question, nodes, chatId ? talks.read(chatId) : [], model,
     (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); });
   // 답을 받은 문답만 파일에 남긴다
   const { answer, tokens, situation, placement } = r; // 상황·저장 제안은 지난 대화에서도 카드를 만들 때 쓴다

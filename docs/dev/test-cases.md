@@ -1,24 +1,15 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit "tests/e2e/*.test.mjs"`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
 | ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
 |---|---|---|---|---|---|---|---|
-| T1 | 빈 지도 안내 (후보 1) | C1 | 빈 `APP_DB` | 앱 실행 → 첫 예시 질문 버튼 클릭 | 지도 가운데 "첫 질문을 해 보세요" 문구와 예시 버튼 정확히 3개가 보이고, 클릭 후 채팅 입력창 값 = 그 버튼 문구 (필수) | 자동 | tests/e2e/chat.test.mjs::T1 |
-| T4 | 앱 실행 (후보 14) | C14 | 빈 DB | `_electron.launch`로 `npm start`와 같은 진입점(`electron .`) 실행 | 첫 창 제목 `지식 지도`, 지도 영역과 채팅 입력창(placeholder `무엇이 궁금한가요?`) 보임 (필수) | 자동 | tests/e2e/chat.test.mjs::T4 |
 | T7 | 시안 일치 (후보 17) | C17 | 아래 "눈 케이스 절차" T7 | 화면별 앱·brief.html 확정 시안 C를 1280px·375px로 나란히 캡처 | 화면·요소·배치·문구·색·글꼴·간격 차이 0건(승인된 차이 제외) (필수) | 눈 | 없음(절차: 아래 T7) |
 | T8 | 디자인 승인 (후보 18) | C18 | T7 캡처 | 리뷰어가 주요 화면 캡처를 사용자에게 보여 줌 | 사용자 승인 기록 1건 (필수) (가정: spec 방식이 사용자 확인이라 `눈`으로 둠, 다른 해석=제외) | 눈 | 없음(절차: 아래 T8) |
 | T9 | screens.md 일치 (후보 19) | C19 | 아래 T9 | 각 화면 요소를 screens.md 표와 하나씩 대조·조작 | 빠진 조건·없는 요소·다른 동작 0건 (필수) | 눈 | 없음(절차: 아래 T9) |
-| T11 | 질문 보내기 (후보 2) | C2 | 빈 DB, 가짜 CLI(고정 JSON) | `몬스테라 물은 얼마나 자주 줘요?` 입력 → `보내기` | 가짜 CLI의 answer 문구가 채팅 패널 문답 목록에 1번 보인다 | 자동 | tests/e2e/chat.test.mjs::T11 |
-| T16 | 예전에 물은 것 (후보 9) | C9 | `몬스테라 물주기` 노드 DB, 가짜 CLI relatedIds=[그 노드] | 질문 보내기 → 카드 클릭 | 카드에 `몬스테라 물주기`, 클릭 후 그 노드가 선택 상태(`.selected`), 지식 패널 제목 = `몬스테라 물주기` | 자동 | tests/e2e/map.test.mjs::T16 |
-| T20 | 빈 입력 (후보 21) | C2 | 빈 DB | 입력창 비움(또는 공백만) → `보내기`(클릭·Enter) | 가짜 CLI 호출 0회(기록 파일 없음), 문답 목록 변화 없음 (가정: 버튼 비활성 또는 무시 둘 다 허용, 관찰값만 판정) | 자동 | tests/e2e/chat.test.mjs::T20 |
-| T24 | UPDATE 거부 (후보 27) | C8 | 문답 1개 DB | `sqlite3 $APP_DB "update entries set answer='x'"` | 명령 오류(비0 종료), 해당 answer 값 그대로 | 자동 | tests/e2e/store.test.mjs::T24 |
-| T28 | 많은 노드 (후보 31) | C13 | 노드 50개 DB | 앱 실행 | 5초 안에 `.react-flow__node` 50개, 채팅 입력창 보임 (가정: 5초는 spec에 없음, 다른 해석=시간 제한 없음) | 자동 | tests/e2e/store.test.mjs::T28 |
-| T29 | JSON 아닌 출력 (후보 33) | C12 | 빈 DB, 가짜 CLI stdout `not json` (exit 0) | 질문 보내기 | 채팅 오류 문구 1줄, 저장 제안 카드 없음 | 자동 | tests/e2e/cli.test.mjs::T29 |
-| T30 | 필드 누락 (후보 34) | C12 | 빈 DB, 가짜 CLI JSON에 answer만 | 질문 보내기 | 채팅 오류 문구 1줄, 저장 제안 카드 없음, entries 0행 (가정: 일부 누락은 오류, 다른 해석=답만 표시) | 자동 | tests/e2e/cli.test.mjs::T30 |
 
 ## 테스트가 쓰는 선택자 (/dev는 같은 이름으로 구현)
 brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
@@ -42,6 +33,32 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - T8: T7의 app 캡처 6장(1280px)을 사용자에게 보여 주고 승인 여부를 묻는다. 답을 `docs/review/design-approval.md`에 날짜와 함께 1건 기록하면 통과.
 - T9: `docs/screens.md`의 표 행마다 앱에서 요소를 찾아 동작을 눌러 보고, spec `## 완료 조건`과 표의 조건 칸을 대조한다. 빠진 조건·없는 요소·다른 동작을 목록으로 적고 0건이면 통과. 각 화면 캡처 → `docs/review/captures/T9-<화면>.png`.
 - T10: `CLAUDE_BIN`을 지운 셸(`env -u CLAUDE_BIN npm start`, 본인 구독으로 `claude` 로그인 상태)에서 `몬스테라 물은 얼마나 자주 줘요?`를 보내고 시간을 잰다. 60초 안에 답과 붙일 곳·상황 라벨이 채워진 저장 제안 카드가 보이면 통과. 카드가 뜬 화면 캡처 → `docs/review/captures/T10-real-cli.png`, 걸린 초를 리뷰에 적는다.
+
+## 개선 회차 13
+근거: docs/analyst/approved.md `## 개선 회차 13`. 테스트 `tests/e2e/round13.test.mjs`는 임시 `APP_DB`와 임시 `--user-data-dir`로만 앱을 연다.
+이전 회차의 자동 케이스는 `## 제외`로 옮겼고 위 `실행:` 명령은 이 파일만 돌린다(이전 테스트 파일은 `--user-data-dir` 없이 앱을 열어 실행하지 않는다).
+
+| ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
+|---|---|---|---|---|---|---|---|
+| T32 | 점검용 문답 저장 제외 | 항목1 | 지식 1개, 자동 분류 켬, 가짜 CLI `knowledge:false`(append·new 각 1회, relatedIds=[그 지식]) | 질문 2번 보내기 | 노드 1·문답 1 그대로, 두 답의 `.cardBtn` 활성(`aria-label="카드로 저장"`), `#log .old`에 `예전에 물은 것`+`몬스테라 물주기`, 오류 0줄 (필수) | 자동 | tests/e2e/round13.test.mjs::T32 |
+| T33 | 수동 저장 | 항목1 | 빈 DB, `knowledge:false` | 답의 `.cardBtn` → 카드 `저장` | 누르기 전 0·0, 누른 뒤 노드 1·문답 1(제목 `퀴즈 지식`), 버튼 `저장됨` 비활성 | 자동 | tests/e2e/round13.test.mjs::T33 |
+| T34 | 프롬프트 지시 | 항목1 | 빈 DB | 질문 보내기 | CLI가 받은 프롬프트에 `"knowledge"`와 `퀴즈 요청·채점·답 제출·잡담이면 false` (필수) | 자동 | tests/e2e/round13.test.mjs::T34 |
+| T35 | 저장 유지 | 항목1 | 빈 DB, 자동 분류 켬 | `knowledge:true` 답 1회, 필드 없는 답 1회 | 노드 2·문답 2, 두 답 모두 `저장됨` (특성) | 자동 | tests/e2e/round13.test.mjs::T35 |
+| T36 | 분류 프롬프트 | 항목2 | 지식 2개(문답 2개·1개) | 질문 보내기 | 지식 줄 `id<TAB>제목` 유지, 기존 질문 3개 모두 포함, `기존 지식의 하위 개념이거나 조건·시점이 다른 상황이면 branch(새 제목), 같은 질문의 보충·재질문만 append` 포함, `같은 주제의 추가 문답이면 append` 없음 (필수) | 자동 | tests/e2e/round13.test.mjs::T36 |
+| T37 | 최근 5개 | 항목2 | 문답 2개 지식(먼저 생성), 문답 7개 지식 | 질문 보내기 | 프롬프트의 기존 질문 = 7개 지식의 3~7번과 2개 지식의 1·2번뿐 (가정: 5개 제한은 지식마다, 다른 해석=전체 5개) | 자동 | tests/e2e/round13.test.mjs::T37 |
+| T38 | 지식 없음 | 항목2 | 빈 DB | 질문 보내기 | 프롬프트에 `(없음)`과 새 규칙 문장, 답 1건 저장 | 자동 | tests/e2e/round13.test.mjs::T38 |
+| T39 | 지도 검색 강조 | 항목3 | 지식 3개(하나는 덧붙임 있음), 지도 열림 | `#mapSearch`에 제목·질문·답·덧붙인 질문·덧붙인 답의 말, 2건 맞는 말, 비우기 | 맞는 노드만 `.hit`(불투명도 1), 나머지 불투명도<1. 비우면 `.hit` 0개·모두 불투명도 1 (필수) | 자동 | tests/e2e/round13.test.mjs::T39 |
+| T40 | Enter | 항목3 | 같은 DB, `느` 입력(2건) | Enter | 첫 결과 `김치 발효`가 지도 가운데(오차 5px 미만), 지식 창 1개가 열리고 `#kpTitle`=`김치 발효` (가정: 첫 결과=생성 순서가 가장 앞, 다른 해석=다른 정렬) | 자동 | tests/e2e/round13.test.mjs::T40 |
+| T41 | 검색 0건 | 항목3 | 같은 DB | 없는 말 입력 → Enter → 비우기 | `.hit` 0개·모두 흐림, Enter 뒤 새 창 없음·지도 transform 그대로, 비우면 원래대로 (가정: 0건이면 모두 흐림, 다른 해석=원래대로) | 자동 | tests/e2e/round13.test.mjs::T41 |
+| T42 | search IPC | 항목3 | 지식 4개 | `window.api.search(text)` 호출, 지식 삭제 후 재호출 | 지식 id 배열: 중복 없음, `%`는 그 글자가 든 지식만, `_`·SQL 조각·빈 값·공백·undefined·숫자·10만 자는 `[]`, 지운 지식 제외 (가정: 잘못된 값은 `[]`, 다른 해석=오류) | 자동 | tests/e2e/round13.test.mjs::T42 |
+| T43 | 점검 토글 | 항목4 | 문답 3개 지식, 지식 창 | `#kpQuiz`(문구 `점검`) 켜기 → 둘째 `답 보기` → 끄기 | 처음 `aria-pressed=false`·답 3개. 켜면 true·답 0개·질문 3개·`답 보기` 3개. 누르면 둘째 답만 보임. 끄면 답 3개·`답 보기` 0개. CLI 호출 0회 (필수) | 자동 | tests/e2e/round13.test.mjs::T43 |
+| T44 | 비친 문답·다시 켜기 | 항목4 | 문답 3개 지식 + 선으로 비친 문답 1개 | 켜기 → 비친 문답 `답 보기` → 끄기 → 켜기 | 켜면 4개 답 모두 숨김, 누른 답만 보임, 다시 켜면 답 0개·`답 보기` 4개 (가정: 펼침 상태는 남기지 않음, 다른 해석=유지) | 자동 | tests/e2e/round13.test.mjs::T44 |
+
+선택자·계약(/implement는 같은 이름으로 구현):
+- 자동 분류 `#autoSort`, 답의 저장 버튼 `.cardBtn`, 카드 `.card`, 예전에 물은 것 `#log .old`.
+- 지도 검색 `#mapSearch`(지도가 열려 있을 때 지도 위), 강조 클래스 `.react-flow__node.hit`, 흐림은 `.node`부터 `.react-flow`까지의 CSS `opacity` 곱이 1 미만. preload `window.api.search(text)` → 지식 id 배열.
+- 지식 창 `#kpQuiz`(button, `aria-pressed`), 문답 `#kpList > li`의 `.q`·`.a`, 문답마다 버튼 이름 정확히 `답 보기`. 숨긴 답은 렌더하지 않거나 `display:none`/`visibility:hidden`.
+- 가짜 CLI: 기존 fixture의 `raw`로 `{"type":"result","is_error":false,"result":"답\n<<<META>>>\n{...}"}`를 준다.
 
 ## 제외
 - T17: 개선 회차 9 항목 6으로 대체
@@ -68,3 +85,18 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - T26: 개선 회차 8 항목 5로 대체
 - T27: 개선 회차 8 항목 5로 대체
 - T31: 개선 회차 8 항목 5로 대체
+- T1: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T4: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T11: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T16: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T20: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T24: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T28: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T29: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- T30: 개선 회차 13에서 제외(helpers.mjs가 예전 화면·답 형식 기준이고 `--user-data-dir` 없이 앱을 연다)
+- 후보 37: `knowledge`가 boolean이 아닐 때(문자열 "false" 등) 저장 여부
+- 후보 38: 지도 검색의 영문 대소문자 무시
+- 후보 39: 한글 조합 중 Enter는 지식 창을 열지 않음
+- 후보 40: 검색 중 지식이 저장·삭제돼도 강조 갱신
+- 후보 41: 점검 중 문답이 덧붙어 지식 창이 새로고침될 때 점검 상태
+- 후보 42: 실제 AI가 `knowledge`·`branch` 지시를 따르는지(실제 AI 호출 필요)

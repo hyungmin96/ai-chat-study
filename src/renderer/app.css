@@ -203,6 +203,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .chips button{border:1px solid var(--line);background:var(--box);border-radius:var(--ctl);min-height:40px;padding:0 14px;font-size:12px}
 .bar{position:absolute;top:4px;right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;z-index:4}
 .bar>*{-webkit-app-region:no-drag}
+#mapSearch{width:180px;height:32px;padding:0 10px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--ctl);font-size:12px}
+.map .react-flow__node.hit .node{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.map .react-flow__node.miss{opacity:.3}
 .zoom{position:absolute;right:14px;bottom:14px;z-index:4;display:flex;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
 .zoom button{width:28px;height:28px;padding:0;line-height:1;border:0;background:none;border-radius:4px;font-size:17px}
 .zoom button:hover{background:var(--hover)}
@@ -231,6 +234,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .page .tl{padding:20px 0;overflow:visible}
 .page .a{line-height:1.8;overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.tl .reveal{display:block;margin-top:6px}
 #mergeForm{margin-top:14px}
 .note{margin:0;font-size:12px;color:var(--mute)}
 .entryForm{margin:8px 0;background:var(--bg)}
@@ -248,6 +253,6 @@ dialog{-webkit-app-region:no-drag}
  .hello,.open .hello{font-size:17px}
  .empty{justify-content:flex-start;overflow:auto;padding:70px 14px;gap:8px}.empty h2{font-size:16px}
  .map:has(#empty) :is(.zoom,.bar){display:none}
- .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch{min-height:44px}
+ .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,#mapSearch{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){.node,.item{transition:background .15s,border-color .15s}}

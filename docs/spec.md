@@ -158,8 +158,6 @@ flowchart LR
 - C7: 저장한 지식과 문답은 앱을 껐다 켜도 그대로다 [확인: 자동] [방법: 저장 2회 → 재실행 → 그대로, `select count(*) from entries` = 2]
 - C8: 문답 본문을 고치는 요소는 없고, 저장소는 DB에 직접 보낸 UPDATE·DELETE를 거부한다. 지식이 바뀌거나 지워지는 것은 사용자가 한 삭제·제목 수정·정리(C36~C38, C41)뿐이다 [확인: 자동] [방법: `sqlite3 $APP_DB "delete from entries"` 오류, 행 수 그대로]
 - C9: 비슷한 질문을 보내면 "예전에 물은 것"이 뜨고, 누르면 지도가 열리며 그 노드가 가운데에 선택되고 지식 창이 열린다 [확인: 자동] [방법: 가짜 CLI relatedIds → 클릭 → 노드 선택·지식 창 제목 확인]
-- C10: 삭제(회차 9, 비교 기능 제거)
-- C11: 삭제(회차 9, 비교 설명 제거)
 - C12: AI 호출은 고른 모델의 구독 CLI 하위 프로세스로 하고, 환경에 네 API 키가 없다. claude는 `--safe-mode`와 웹 검색 도구만, codex는 `-s read-only --ignore-user-config`, agy는 `--sandbox`로 부른다 [확인: 자동] [방법: 네 키를 dummy로 두고 기록 가짜 CLI 3개로 질문 1회씩 → 인자·환경 확인. 직접 HTTP 호출로 통과하면 안 된다]
 - C13: 지도는 React Flow로 그려지고 휠로 확대(40~200%), 바탕 왼쪽·휠 버튼 끌기로 이동한다 [확인: 자동] [방법: 노드 3개 → `.react-flow__node` 3개 → 휠·끌기 → `.react-flow__viewport` transform 변화]
 - C14: macOS에서 `npm start` 한 번으로 창이 열리고 메뉴와 채팅창이 보인다 [확인: 자동] [방법: `_electron.launch` → 창 제목 `지식 지도`, 메뉴·입력창]

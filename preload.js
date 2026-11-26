@@ -10,6 +10,7 @@ const on = (channel, cb) => {
 contextBridge.exposeInMainWorld('api', {
   listMap: () => ipcRenderer.invoke('listMap'),
   getTimeline: (id) => ipcRenderer.invoke('getTimeline', id),
+  search: (text) => ipcRenderer.invoke('search', text),
   save: (item) => ipcRenderer.invoke('save', item),
   ask: (question, model, chatId, reqId) => ipcRenderer.invoke('ask', question, model, chatId, reqId),
   onAskText: (cb) => on('askText', cb),

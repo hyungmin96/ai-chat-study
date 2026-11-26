@@ -66,6 +66,17 @@ function open(file) {
       return n ? own(source).map((e) => ({ ...e, from: null, link: n.title })) : [];
     }));
 
+  // 분류를 돕도록 AI에 보내는 지식별 최근 질문
+  const recentQuestions = (nodeId) => own(nodeId).slice(-5).map((e) => e.question);
+
+  // 제목·질문·답에 그 말이 든 지식 id(만든 순). instr라서 %·_도 글자 그대로, 영문 대소문자는 무시
+  const search = (text) => {
+    const q = typeof text === 'string' ? text.trim().toLowerCase() : '';
+    if (!q) return [];
+    return db.prepare(`select n.id from current_nodes n where instr(lower(n.title), @q) or exists(select 1 from current_entries e
+      where e.node_id = n.id and (instr(lower(e.question), @q) or instr(lower(e.answer), @q))) order by n.ord`).all({ q }).map((r) => r.id);
+  };
+
   const addNode = (title, parentId, now) => {
     const id = randomUUID();
     db.prepare('insert into nodes(id, title, parent_id, created_at) values (?, ?, ?, ?)').run(id, title, parentId, now);
@@ -225,7 +236,7 @@ function open(file) {
   };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
+  return { listMap, getTimeline, getNode, recentQuestions, search, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
 }
 
 module.exports = { open };

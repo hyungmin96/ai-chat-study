@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
@@ -220,7 +220,7 @@ function Divider({ id, label, dir, width, onWidth }) {
 }
 
 // onSplit·onTransfer가 있으면(지식 창) 덧붙인 문답 오른쪽에 아이콘 버튼을 둔다
-const Timeline = ({ entries, others, onSplit, onTransfer, ...rest }) => (
+const Timeline = ({ entries, others, onSplit, onTransfer, quiz, ...rest }) => (
   <ol className="tl" {...rest}>{entries.map((e, i) => {
     const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.link && ` · 「${e.link}」에서 연결`}</small>;
     return (
@@ -228,10 +228,16 @@ const Timeline = ({ entries, others, onSplit, onTransfer, ...rest }) => (
         {onSplit && i > 0 && !e.link
           ? <EntryActs meta={meta} others={others} onSplit={(mode, title) => onSplit(e.id, mode, title)} onTransfer={(to, copy) => onTransfer(e.id, to, copy)} />
           : meta}
-        <p className="q">{e.question}</p><Md className="a" text={e.answer} />
+        <p className="q">{e.question}</p>{quiz ? <Hidden text={e.answer} /> : <Md className="a" text={e.answer} />}
       </li>);
   })}</ol>
 );
+
+// 점검 중에는 답 대신 '답 보기'. 점검을 끄면 이 컴포넌트가 사라져 펼친 상태도 남지 않는다
+function Hidden({ text }) {
+  const [open, setOpen] = useState(false);
+  return open ? <Md className="a" text={text} /> : <button className="btn reveal" onClick={() => setOpen(true)}>답 보기</button>;
+}
 
 function EntryActs({ meta, others, onSplit, onTransfer }) {
   const [open, setOpen] = useState(null); // 열린 폼: copy | move | split
@@ -370,7 +376,8 @@ const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.le
 function NodePage({ id }) {
   const [data, setData] = useState(null);
   const [merging, setMerging] = useState(false);
-  const load = () => Promise.all([api.listMap(), api.getTimeline(id)]).then(([m, entries]) => {
+  const [quiz, setQuiz] = useState(false); // 점검: 답을 숨기고 질문만
+  const load =() => Promise.all([api.listMap(), api.getTimeline(id)]).then(([m, entries]) => {
     const title = m.nodes.find((n) => n.id === id)?.title;
     document.title = title;
     setData({ title, entries, others: m.nodes.filter((n) => n.id !== id) });
@@ -381,10 +388,11 @@ function NodePage({ id }) {
   return (
     <><div className="drag" /><main className="page" id="kp">
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
+        <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => setQuiz(!quiz)}>점검</button>
         <button className="btn" id="kpMerge" disabled={alone} aria-expanded={merging} onClick={() => setMerging(!merging)}>다른 지식에 덧붙이기</button></div></header>
       {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
         run={async (to) => api.openNode(await api.merge(id, to))} onClose={() => setMerging(false)} />}
-      <Timeline entries={data.entries} others={data.others} id="kpList"
+      <Timeline entries={data.entries} others={data.others} id="kpList" quiz={quiz}
         onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
         onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
     </main></>
@@ -427,6 +435,15 @@ function App() {
   const boxFrom = useRef(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const closeGroup = useCallback(() => setGroup(null), []);
+  const [find, setFind] = useState(''); // 지도 검색어
+  const [hits, setHits] = useState(null); // 검색에 맞는 지식 id. null = 검색 안 함
+  useEffect(() => {
+    let stale = false; // 늦게 온 이전 검색 결과는 버린다
+    if (!find.trim()) setHits(null);
+    else api.search(find).then((ids) => { if (!stale) setHits(ids); });
+    return () => { stale = true; };
+  }, [find, map]);
+  const marked = useMemo(() => (hits ? nodes.map((n) => ({ ...n, className: hits.includes(n.id) ? 'hit' : 'miss' })) : nodes), [nodes, hits]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = map ? layout(map.nodes) : {};
@@ -489,9 +506,10 @@ function App() {
       const r = await api.ask(text, used, chatIds.current[v] || null, wait.id);
       chatIds.current[v] = r.chatId;
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const kept = auto && await api.save({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).then(() => true, () => false);
+      const wanted = auto && r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
+      const kept = wanted && await api.save({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).then(() => true, () => false);
       if (kept) await load();
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: auto && !kept }));
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: wanted && !kept }));
       loadRecent();
     } catch { swap(v, wait.id, add({ t: 'err' })); }
     off();
@@ -518,7 +536,14 @@ function App() {
   // 지식 창에서 나누기·덧대기를 하면 지도를 다시 읽고 고른 상태를 비운다
   useEffect(() => api.onMapChanged(() => { select(); load(); }), []);
 
+  async function searchKey(e) {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    const [first] = await api.search(find);
+    if (first) focusNode(first);
+  }
+
   function focusNode(id) {
+    if (hits && !hits.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
     focus.current = id;
     openNode(id);
     if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
@@ -653,7 +678,7 @@ function App() {
           <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
-            <ReactFlow nodes={nodes} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(_e, n) => openNode(n.id)} onInit={place}
+            <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(_e, n) => openNode(n.id)} onInit={place}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
@@ -673,6 +698,7 @@ function App() {
               </div>
             )}
             <div className="bar" id="mapbar">
+              {has && <input id="mapSearch" type="search" aria-label="지식 검색" placeholder="지식 검색" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={searchKey} />}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />

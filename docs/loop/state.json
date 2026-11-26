@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 12,
+  "iter": 13,
   "approach": 1,
   "status": "done",
   "history": [
@@ -290,55 +290,108 @@
     {
       "event": "review-skipped",
       "iter": 12
+    },
+    {
+      "event": "improve",
+      "round": 13,
+      "items": "1 점검용 문답 자동 저장 제외, 2 하위 개념 branch 분류, 3 지도 검색, 4 지식 창 점검 토글",
+      "after_iter": 12,
+      "source": "analyst"
+    },
+    {
+      "iter": 13,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 12,
+      "total": 13,
+      "failed": [
+        "T39"
+      ],
+      "independence": "declared",
+      "overridden": [
+        {
+          "cond": "T39",
+          "reason": "보류: 자동(테스트 불일치: 린트 '단언 없음', 단독 실행은 통과)",
+          "ts": "2026-11-26 20:15"
+        }
+      ]
     }
   ],
-  "updated": 1795689788,
+  "updated": 1795691727,
   "gates": {
     "dev": {
-      "iter": 11,
-      "sid": "b3b75b2e-dcfc-4985-b3ba-d145548a1a87"
+      "iter": 12,
+      "sid": "5b383919-7873-4ce4-b0e3-f4d8f02f0de3"
     },
     "tester": {
       "iter": 1,
       "sid": "7e0cc5a9-071e-4d66-a09f-a5488607b6ce"
     },
     "analyst": {
-      "iter": 12,
+      "iter": 13,
       "sid": "5b383919-7873-4ce4-b0e3-f4d8f02f0de3"
     }
   },
   "tests_lock": {
-    "hash": "5843c09cb33efedc5759257b884d7be96d045eee0d033bb325c07d96c880b347",
+    "hash": "941c19236ee8e0069dc49dbec3a556cc458a357d8b834ae4f774e9a1b6667666",
     "red": {
-      "T1": "FAIL",
-      "T2": "FAIL",
-      "T4": "FAIL",
-      "T5": "FAIL",
-      "T11": "FAIL",
-      "T12": "FAIL",
-      "T20": "FAIL",
-      "T21": "FAIL",
-      "T22": "FAIL",
-      "T18": "FAIL",
-      "T23": "FAIL",
-      "T29": "FAIL",
-      "T30": "FAIL",
-      "T3": "FAIL",
-      "T6": "FAIL",
-      "T13": "FAIL",
-      "T14": "FAIL",
-      "T15": "FAIL",
-      "T16": "FAIL",
-      "T17": "FAIL",
-      "T19": "FAIL",
-      "T24": "FAIL",
-      "T25": "FAIL",
-      "T26": "FAIL",
-      "T27": "FAIL",
-      "T28": "FAIL",
-      "T31": "FAIL"
+      "T32": "FAIL",
+      "T33": "FAIL",
+      "T34": "FAIL",
+      "T35": "PASS",
+      "T36": "FAIL",
+      "T37": "FAIL",
+      "T38": "FAIL",
+      "T39": "FAIL",
+      "T40": "FAIL",
+      "T41": "FAIL",
+      "T42": "FAIL",
+      "T43": "FAIL",
+      "T44": "FAIL"
     },
     "known": [
+      "T1",
+      "T11",
+      "T12",
+      "T13",
+      "T14",
+      "T15",
+      "T16",
+      "T17",
+      "T18",
+      "T19",
+      "T2",
+      "T20",
+      "T21",
+      "T22",
+      "T23",
+      "T24",
+      "T25",
+      "T26",
+      "T27",
+      "T28",
+      "T29",
+      "T3",
+      "T30",
+      "T31",
+      "T32",
+      "T33",
+      "T34",
+      "T35",
+      "T36",
+      "T37",
+      "T38",
+      "T39",
+      "T4",
+      "T40",
+      "T41",
+      "T42",
+      "T43",
+      "T44",
+      "T5",
+      "T6"
+    ],
+    "prev_known": [
       "T1",
       "T11",
       "T12",
@@ -366,14 +419,9 @@
       "T4",
       "T5",
       "T6"
-    ],
-    "prev_known": []
+    ]
   },
-  "round": 12,
-  "round_start": 11,
-  "skip": [
-    "review",
-    "tdd",
-    "tester"
-  ]
+  "round": 13,
+  "round_start": 12,
+  "skip": []
 }

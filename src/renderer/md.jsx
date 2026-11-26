@@ -53,5 +53,6 @@ const components = {
 };
 
 export default memo(function Md({ text, className }) {
-  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{text}</ReactMarkdown></div>;
+  // singleTilde: 물결표 하나(2~5일)는 범위 표기라 취소선으로 그리지 않는다
+  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }]]}components={components}>{text}</ReactMarkdown></div>;
 });

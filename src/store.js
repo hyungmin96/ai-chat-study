@@ -3,7 +3,7 @@
 const Database = require('better-sqlite3');
 const { randomUUID } = require('node:crypto');
 
-const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges'];
+const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'grades'];
 const TRIGGERS = TABLES.map((t) => ['update', 'delete'].map((op) =>
   `create trigger if not exists ${t}_no_${op} before ${op} on ${t} begin select raise(abort, 'append-only'); end;`).join('\n')).join('\n');
 const SIDES = ['t', 'r', 'b', 'l'];
@@ -13,6 +13,7 @@ create table if not exists entries(id integer primary key autoincrement, node_id
 create table if not exists moves(id integer primary key autoincrement, entry_id integer not null references entries(id), from_node text not null references nodes(id), to_node text not null references nodes(id), created_at text not null);
 create table if not exists reparents(id integer primary key autoincrement, node_id text not null references nodes(id), parent_id text references nodes(id), created_at text not null);
 create table if not exists merges(from_node text primary key references nodes(id), into_node text not null references nodes(id), created_at text not null);
+create table if not exists grades(id integer primary key autoincrement, entry_id integer not null references entries(id), result text not null, created_at text not null);
 create table if not exists deletions(node_id text primary key references nodes(id), created_at text not null);
 create table if not exists looks(node_id text primary key references nodes(id), x real, y real, z integer, label text);
 create table if not exists links(source text not null references nodes(id), target text not null references nodes(id), source_side text not null, target_side text not null, primary key(source, target));
@@ -27,6 +28,8 @@ create view if not exists current_entries as select e.id, coalesce(m.to_node, e.
   from entries e left join moves m on m.id = (select max(id) from moves where entry_id = e.id);
 `;
 const ORDER = 'placed_at, move_id, e.id'; // 노드 안 순서: 그 노드에 붙은 순
+// 문답의 마지막 점검 결과(know | unsure | null)
+const GRADE = '(select result from grades g where g.entry_id = e.id order by g.id desc limit 1)';
 
 // 노드에 마우스를 올리면 보이는 요약: 마크다운 기호·코드·이미지·표를 뺀 앞 3줄
 const excerpt = (md) => md
@@ -46,8 +49,9 @@ function open(file) {
 
   function listMap() {
     const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
-      (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first
-      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, ...n }) => ({ ...n, summary: excerpt(first || '') }));
+      (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
+      exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure') as weak
+      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, weak: !!weak, summary: excerpt(first || '') }));
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle from links
       where source in (select id from current_nodes) and target in (select id from current_nodes)`).all();
@@ -56,7 +60,7 @@ function open(file) {
 
   // 지식에 붙어 있는 문답. from: 옮겨 온 문답이면 원래 있던 지식의 제목
   const own = (nodeId) =>
-    db.prepare(`select e.id, question, answer, situation, e.created_at as createdAt, nullif(f.title, '') as "from"
+    db.prepare(`select e.id, question, answer, situation, e.created_at as createdAt, nullif(f.title, '') as "from", ${GRADE} as grade
       from current_entries e left join nodes f on f.id = e.from_node where e.node_id = ? order by ${ORDER}`).all(String(nodeId));
 
   // 화면·비교에 보이는 문답: 자기 것 뒤에, 선으로 이어 들어온 지식의 자기 문답을 비춘다(link = 출발 지식 제목). 연쇄 전달은 하지 않는다.
@@ -150,11 +154,12 @@ function open(file) {
 
   // 추가 전용 트리거를 풀고 지운 뒤 다시 건다(트랜잭션 안에서만 부른다)
   const unlocked = (fn) => {
-    db.exec('drop trigger nodes_no_update; drop trigger entries_no_delete; drop trigger moves_no_delete;');
+    db.exec('drop trigger nodes_no_update; drop trigger entries_no_delete; drop trigger moves_no_delete; drop trigger grades_no_delete;');
     fn();
     db.exec(TRIGGERS);
   };
   const erase = (entryId) => {
+    db.prepare('delete from grades where entry_id = ?').run(entryId);
     db.prepare('delete from moves where entry_id = ?').run(entryId);
     db.prepare('delete from entries where id = ?').run(entryId);
   };
@@ -217,6 +222,13 @@ function open(file) {
     unlocked(() => db.prepare('update nodes set title = ? where id = ?').run(text, id));
   });
 
+  // 점검 결과 기록(추가 전용). 마지막 결과만 화면에 쓴다
+  const grade = (entryId, result) => {
+    if (!['know', 'unsure'].includes(result)) throw new Error(`bad result: ${result}`);
+    if (!Number.isInteger(entryId) || !db.prepare('select 1 from current_entries where id = ?').get(entryId)) throw new Error(`no such entry: ${entryId}`);
+    db.prepare('insert into grades(entry_id, result, created_at) values (?, ?, ?)').run(entryId, result, new Date().toISOString());
+  };
+
   // 끌어 놓은 위치
   const place = db.transaction((items) => items.forEach(({ id, x, y }) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('bad position');
@@ -236,7 +248,7 @@ function open(file) {
   };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, save, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
 }
 
 module.exports = { open };

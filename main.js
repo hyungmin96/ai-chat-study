@@ -20,6 +20,10 @@ const talks = chats.open(path.join(path.dirname(dbFile), 'chats'));
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
+ipcMain.handle('grade', (_e, entryId, result) => {
+  db.grade(entryId, result);
+  main.webContents.send('mapChanged', true); // true: 지도에서 고른 노드는 그대로 둔다
+});
 ipcMain.handle('save', (_e, item) => {
   const id = db.save(item);
   detail?.reload(); // 열려 있는 지식 창에 덧붙인 문답을 반영

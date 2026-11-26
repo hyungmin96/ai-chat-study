@@ -3,3 +3,6 @@ dist/
 .claude/
 .env*
 *.db
+*.png
+*.jpg
+*.jpeg

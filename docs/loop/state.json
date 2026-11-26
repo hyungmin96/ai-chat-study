@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 13,
+  "iter": 14,
   "approach": 1,
   "status": "done",
   "history": [
@@ -315,12 +315,37 @@
           "ts": "2026-11-26 20:15"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 14,
+      "items": "1 물결표 취소선 버그, 2 분류에 상위 관계 전달, 3 지식 창 하위 가지 포함, 4 점검 결과 기록·표시, 5 저장 위치 표시",
+      "after_iter": 13,
+      "source": "analyst"
+    },
+    {
+      "iter": 14,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 27,
+      "total": 28,
+      "failed": [
+        "T39"
+      ],
+      "independence": "declared",
+      "overridden": [
+        {
+          "cond": "T39",
+          "reason": "보류: 자동(테스트 불일치: 린트 '단언 없음', 회차 13과 동일)",
+          "ts": "2026-11-26 20:54"
+        }
+      ]
     }
   ],
-  "updated": 1795691727,
+  "updated": 1795694043,
   "gates": {
     "dev": {
-      "iter": 12,
+      "iter": 13,
       "sid": "5b383919-7873-4ce4-b0e3-f4d8f02f0de3"
     },
     "tester": {
@@ -333,21 +358,36 @@
     }
   },
   "tests_lock": {
-    "hash": "941c19236ee8e0069dc49dbec3a556cc458a357d8b834ae4f774e9a1b6667666",
+    "hash": "9852ae4e31d5c1d4557e508a0359a019a3156335f621ab85b2b53243d3fe6b23",
     "red": {
-      "T32": "FAIL",
-      "T33": "FAIL",
-      "T34": "FAIL",
+      "T32": "PASS",
+      "T33": "PASS",
+      "T34": "PASS",
       "T35": "PASS",
-      "T36": "FAIL",
-      "T37": "FAIL",
-      "T38": "FAIL",
-      "T39": "FAIL",
-      "T40": "FAIL",
-      "T41": "FAIL",
-      "T42": "FAIL",
-      "T43": "FAIL",
-      "T44": "FAIL"
+      "T36": "PASS",
+      "T37": "PASS",
+      "T38": "PASS",
+      "T39": "PASS",
+      "T40": "PASS",
+      "T41": "PASS",
+      "T42": "PASS",
+      "T43": "PASS",
+      "T44": "PASS",
+      "T45": "FAIL",
+      "T46": "PASS",
+      "T47": "FAIL",
+      "T48": "FAIL",
+      "T49": "FAIL",
+      "T50": "FAIL",
+      "T51": "FAIL",
+      "T52": "FAIL",
+      "T53": "FAIL",
+      "T54": "FAIL",
+      "T55": "FAIL",
+      "T56": "FAIL",
+      "T57": "FAIL",
+      "T58": "FAIL",
+      "T59": "FAIL"
     },
     "known": [
       "T1",
@@ -388,7 +428,22 @@
       "T42",
       "T43",
       "T44",
+      "T45",
+      "T46",
+      "T47",
+      "T48",
+      "T49",
       "T5",
+      "T50",
+      "T51",
+      "T52",
+      "T53",
+      "T54",
+      "T55",
+      "T56",
+      "T57",
+      "T58",
+      "T59",
       "T6"
     ],
     "prev_known": [
@@ -416,12 +471,25 @@
       "T3",
       "T30",
       "T31",
+      "T32",
+      "T33",
+      "T34",
+      "T35",
+      "T36",
+      "T37",
+      "T38",
+      "T39",
       "T4",
+      "T40",
+      "T41",
+      "T42",
+      "T43",
+      "T44",
       "T5",
       "T6"
     ]
   },
-  "round": 13,
-  "round_start": 12,
+  "round": 14,
+  "round_start": 13,
   "skip": []
 }

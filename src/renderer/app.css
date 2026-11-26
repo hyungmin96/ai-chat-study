@@ -132,6 +132,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .btn:disabled{background:var(--box);color:var(--mute);border-color:var(--box)}
 .cardrow{display:flex;justify-content:flex-end;align-items:center;gap:2px;margin-top:4px}
 .cardrow .tok{margin-right:6px}
+.savedAt{min-width:0;min-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-s);text-decoration:underline}
+.savedAt:hover{background:var(--hover)}
 .cardrow .x:not(:disabled){width:28px;min-width:28px;padding:0}
 .tok{color:var(--mute);font-size:var(--fs-s);font-variant-numeric:tabular-nums}
 .x.cardBtn{width:auto;min-width:36px;display:flex;white-space:nowrap;align-items:center;justify-content:center;gap:4px;padding:0 8px}
@@ -173,6 +175,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .node{display:block;width:max-content;max-width:200px;min-height:44px;word-break:keep-all;padding:11px 28px;background:var(--box);border:1.5px solid var(--line);border-radius:var(--node);text-align:center}
 .node b{display:block;font-size:max(13px,var(--least,0px));font-weight:500}
 .node .cat{display:block;font-size:max(12px,var(--least,0px));line-height:1.3;color:var(--accent)}
+.node .mark{display:block;font-size:max(12px,var(--least,0px));line-height:1.3;color:var(--err)}
 /* 축소해 글자를 키운 노드: 가지 간격(220×130)을 넘지 않게 여백을 줄이고 제목은 두 줄까지 */
 .node.far{max-width:210px;padding:6px 8px;line-height:1.3;overflow-wrap:anywhere}
 .node.far :is(b,.cat){overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -236,6 +239,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .tl .reveal{display:block;margin-top:6px}
+.grade{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.tl .unsure-meta{color:var(--err)}
+.tl>li.grp{border:0;padding:0}
+.tl .sub{margin:8px 0 0;font-size:14px}
 #mergeForm{margin-top:14px}
 .note{margin:0;font-size:12px;color:var(--mute)}
 .entryForm{margin:8px 0;background:var(--bg)}
@@ -253,6 +260,6 @@ dialog{-webkit-app-region:no-drag}
  .hello,.open .hello{font-size:17px}
  .empty{justify-content:flex-start;overflow:auto;padding:70px 14px;gap:8px}.empty h2{font-size:16px}
  .map:has(#empty) :is(.zoom,.bar){display:none}
- .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,#mapSearch{min-height:44px}
+ .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,#mapSearch,.savedAt{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){.node,.item{transition:background .15s,border-color .15s}}

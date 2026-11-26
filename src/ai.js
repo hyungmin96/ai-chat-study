@@ -85,7 +85,7 @@ const guide = () => { try { return fs.readFileSync(GUIDE, 'utf8').trim(); } catc
 
 async function ask(question, nodes, history, model, onText) {
   // shortcut: 지식마다 질문 5개(각 100자)가 붙어 지식이 수천 개면 인자 한도에 걸린다. 그때는 관련 지식만 추려 보낸다.
-  const list = nodes.map((n) => [`${n.id}\t${n.title}`, ...(n.questions || []).map((q) => `  - ${q.replace(/\s+/g, ' ').slice(0, 100)}`)].join('\n')).join('\n') || '(없음)';
+  const list = nodes.map((n) => [`${n.id}\t${n.title}\t상위:${n.parentId || '없음'}`, ...(n.questions || []).map((q) => `  - ${q.replace(/\s+/g, ' ').slice(0, 100)}`)].join('\n')).join('\n') || '(없음)';
   const past = history.map((t) => `질문: ${t.question}\n답: ${t.answer}`).join('\n\n');
   const g = guide();
   const { final: out, tokens } = await run(model, `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
@@ -97,7 +97,8 @@ ${g ? `\n[답변 지침]\n${g}\n` : ''}
 JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"], "knowledge": true|false}
 - mode: 기존 지식과 무관하면 new, 기존 지식의 하위 개념이거나 조건·시점이 다른 상황이면 branch(새 제목), 같은 질문의 보충·재질문만 append.
 - knowledge: 지식으로 남길 문답이면 true, 퀴즈 요청·채점·답 제출·잡담이면 false.
-기존 지식(id<TAB>제목, 아래 '- ' 줄은 그 지식의 최근 질문):
+- 같은 개념의 조건·시점만 다르면 그 지식의 상위를 targetId로 branch(형제), 상위가 없으면 그 지식 아래 branch.
+기존 지식(id<TAB>제목<TAB>상위:<상위 id 또는 없음>, 아래 '- ' 줄은 그 지식의 최근 질문):
 ${list}
 ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
 질문: ${question}`, onText && ((t) => onText(visible(t))));

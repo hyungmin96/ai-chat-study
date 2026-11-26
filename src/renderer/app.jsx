@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment } from 'react';
 import { ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
@@ -15,6 +15,7 @@ const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.
 const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_COPY = '복사하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
+const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const date = (iso) => new Date(iso).toLocaleDateString('ko-KR');
 const icon = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
@@ -71,7 +72,7 @@ function KNode({ data }) {
   return (<>
     <button className={'node' + (least > 13 ? ' far' : '')} style={{ '--least': `${least}px` }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
       onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
-      {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b></button>
+      {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</button>
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
     <NodeToolbar isVisible={tip && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
     {SIDES.map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />)}
@@ -130,8 +131,8 @@ function SaveCard({ item, nodes, onSaved, onSkip, onFail }) {
     if (busy.current) return; // 연타 시 중복 저장 막기
     busy.current = true; setSaving(true);
     try {
-      await api.save({ mode, targetId, title: title.trim() || '제목 없음', question: item.q, answer: r.answer, situation: r.situation });
-      onSaved();
+      const id = await api.save({ mode, targetId, title: title.trim() || '제목 없음', question: item.q, answer: r.answer, situation: r.situation });
+      onSaved({ mode, id });
     } catch { onFail(); }
   };
   return (
@@ -220,23 +221,40 @@ function Divider({ id, label, dir, width, onWidth }) {
 }
 
 // onSplit·onTransfer가 있으면(지식 창) 덧붙인 문답 오른쪽에 아이콘 버튼을 둔다
-const Timeline = ({ entries, others, onSplit, onTransfer, quiz, ...rest }) => (
-  <ol className="tl" {...rest}>{entries.map((e, i) => {
-    const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.link && ` · 「${e.link}」에서 연결`}</small>;
+// subs: '하위 가지 포함'의 자손 지식들. 자손 문답에는 나누기·옮기기 버튼을 두지 않는다
+const Timeline = ({ entries, subs = [], others, onSplit, onTransfer, onGrade, quiz, ...rest }) => {
+  const row = (e, i, mine) => {
+    const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.link && ` · 「${e.link}」에서 연결`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
     return (
       <li key={e.id} className={i ? 'added' : ''}>
-        {onSplit && i > 0 && !e.link
+        {mine && onSplit && i > 0 && !e.link
           ? <EntryActs meta={meta} others={others} onSplit={(mode, title) => onSplit(e.id, mode, title)} onTransfer={(to, copy) => onTransfer(e.id, to, copy)} />
           : meta}
-        <p className="q">{e.question}</p>{quiz ? <Hidden text={e.answer} /> : <Md className="a" text={e.answer} />}
+        <p className="q">{e.question}</p>{quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} />}
       </li>);
-  })}</ol>
-);
+  };
+  return (
+    <ol className="tl" {...rest}>
+      {entries.map((e, i) => row(e, i, true))}
+      {subs.map((n) => <Fragment key={n.id}><li className="grp"><h2 className="sub">{n.title}</h2></li>{n.entries.map((e, i) => row(e, i, false))}</Fragment>)}
+    </ol>
+  );
+};
 
 // 점검 중에는 답 대신 '답 보기'. 점검을 끄면 이 컴포넌트가 사라져 펼친 상태도 남지 않는다
-function Hidden({ text }) {
+function Hidden({ text, grade, onGrade }) {
   const [open, setOpen] = useState(false);
-  return open ? <Md className="a" text={text} /> : <button className="btn reveal" onClick={() => setOpen(true)}>답 보기</button>;
+  const [fail, setFail] = useState(false);
+  const mark = (result) => { setFail(false); onGrade(result).catch(() => setFail(true)); };
+  if (!open) return <button className="btn reveal" onClick={() => setOpen(true)}>답 보기</button>;
+  return (<>
+    <Md className="a" text={text} />
+    <div className="grade">
+      <button className="btn know" aria-pressed={grade === 'know'} onClick={() => mark('know')}>알았어</button>
+      <button className="btn unsure" aria-pressed={grade === 'unsure'} onClick={() => mark('unsure')}>헷갈려</button>
+      {fail && <span className="err" role="alert">{ERR_GRADE}</span>}
+    </div>
+  </>);
 }
 
 function EntryActs({ meta, others, onSplit, onTransfer }) {
@@ -377,11 +395,16 @@ function NodePage({ id }) {
   const [data, setData] = useState(null);
   const [merging, setMerging] = useState(false);
   const [quiz, setQuiz] = useState(false); // 점검: 답을 숨기고 질문만
-  const load =() => Promise.all([api.listMap(), api.getTimeline(id)]).then(([m, entries]) => {
+  const [tree, setTree] = useState(false); // 하위 가지 포함
+  const load = async () => {
+    const [m, entries] = await Promise.all([api.listMap(), api.getTimeline(id)]);
     const title = m.nodes.find((n) => n.id === id)?.title;
     document.title = title;
-    setData({ title, entries, others: m.nodes.filter((n) => n.id !== id) });
-  });
+    // 자손은 깊이 우선, 형제는 만든 순. 선으로 비친 문답은 뺀다
+    const below = (p) => m.nodes.filter((n) => n.parentId === p).flatMap((n) => [n, ...below(n.id)]);
+    const subs = await Promise.all(below(id).map(async (n) => ({ id: n.id, title: n.title, entries: (await api.getTimeline(n.id)).filter((e) => !e.link) })));
+    setData({ title, entries, subs, others: m.nodes.filter((n) => n.id !== id) });
+  };
   useEffect(() => { load(); }, []);
   if (!data) return null;
   const alone = !data.others.length;
@@ -389,10 +412,12 @@ function NodePage({ id }) {
     <><div className="drag" /><main className="page" id="kp">
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
         <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => setQuiz(!quiz)}>점검</button>
+        <button className="btn" id="kpTree" aria-pressed={tree} onClick={() => setTree(!tree)}>하위 가지 포함</button>
         <button className="btn" id="kpMerge" disabled={alone} aria-expanded={merging} onClick={() => setMerging(!merging)}>다른 지식에 덧붙이기</button></div></header>
       {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
         run={async (to) => api.openNode(await api.merge(id, to))} onClose={() => setMerging(false)} />}
-      <Timeline entries={data.entries} others={data.others} id="kpList" quiz={quiz}
+      <Timeline entries={data.entries} subs={tree ? data.subs : []} others={data.others} id="kpList" quiz={quiz}
+        onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
         onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
         onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
     </main></>
@@ -443,7 +468,8 @@ function App() {
     else api.search(find).then((ids) => { if (!stale) setHits(ids); });
     return () => { stale = true; };
   }, [find, map]);
-  const marked = useMemo(() => (hits ? nodes.map((n) => ({ ...n, className: hits.includes(n.id) ? 'hit' : 'miss' })) : nodes), [nodes, hits]);
+  // 노드 표시: 점검에서 헷갈린 지식(weak), 검색 결과(hit·miss)
+  const marked = useMemo(() => nodes.map((n) => ({ ...n, className: [n.data.weak && 'weak', hits && (hits.includes(n.id) ? 'hit' : 'miss')].filter(Boolean).join(' ') })), [nodes, hits]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = map ? layout(map.nodes) : {};
@@ -475,7 +501,7 @@ function App() {
     const at = layout(map.nodes);
     setNodes((old) => stacked(map.nodes).map((n, z) => {
       const was = old.find((o) => o.id === n.id);
-      return { ...was, id: n.id, type: 'k', position: at[n.id], zIndex: z, data: { title: n.title, summary: n.summary, label: n.label } };
+      return { ...was, id: n.id, type: 'k', position: at[n.id], zIndex: z, data: { title: n.title, summary: n.summary, label: n.label, weak: n.weak } };
     }));
   }, [map]);
   const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
@@ -507,9 +533,10 @@ function App() {
       chatIds.current[v] = r.chatId;
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
       const wanted = auto && r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
-      const kept = wanted && await api.save({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).then(() => true, () => false);
+      const place = wanted && await api.save({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).then((id) => ({ mode: r.placement.mode, id }), () => false);
+      const kept = !!place;
       if (kept) await load();
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: wanted && !kept }));
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: wanted && !kept }));
       loadRecent();
     } catch { swap(v, wait.id, add({ t: 'err' })); }
     off();
@@ -534,7 +561,7 @@ function App() {
   }
 
   // 지식 창에서 나누기·덧대기를 하면 지도를 다시 읽고 고른 상태를 비운다
-  useEffect(() => api.onMapChanged(() => { select(); load(); }), []);
+  useEffect(() => api.onMapChanged((keep) => { if (!keep) select(); load(); }), []);
 
   async function searchKey(e) {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
@@ -630,6 +657,15 @@ function App() {
   const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target, sourceHandle: 'b', targetHandle: 't' }))
     .concat((map?.links || []).map((l) => ({ ...l, id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
 
+  // 저장한 답이 지도 어디에 있는지. 그 지식이 지워졌으면 글을 감춘다
+  // shortcut: 이번에 연 화면에서 저장한 답만 안다. 지난 대화에도 보이려면 대화 파일에 지식 id를 남긴다.
+  const placeText = ({ mode, id }) => {
+    const node = map?.nodes.find((n) => n.id === id);
+    if (!node) return null;
+    if (mode === 'append') return `「${node.title}」에 덧붙임`;
+    return mode === 'branch' && node.parentId ? `「${titleOf(node.parentId)}」 아래 새 가지` : '새 주제';
+  };
+
   function item(v, x) {
     switch (x.t) {
       case 'me': return <div className="me">{x.text}</div>;
@@ -639,6 +675,7 @@ function App() {
           <div className="cardrow">
             {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
             {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
+            {x.saved && x.place && placeText(x.place) && <button className="savedAt" title="지도에서 보기" onClick={() => focusNode(x.place.id)}>{placeText(x.place)}</button>}
             <button className="x cardBtn" aria-label={x.saved ? '저장됨' : '카드로 저장'} title={x.saved ? '저장됨' : '카드로 저장'} aria-expanded={!!x.open} disabled={x.saved}
               onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}{x.saved && <span>저장됨</span>}</button>
             <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
@@ -646,7 +683,7 @@ function App() {
           {x.open && <SaveCard item={x} nodes={map?.nodes || []}
             onSkip={() => patch(v, x.id, { open: false })}
             onFail={() => patch(v, x.id, { open: false, fail: true })}
-            onSaved={() => { patch(v, x.id, { open: false, saved: true }); load(); }} />}
+            onSaved={(place) => { patch(v, x.id, { open: false, saved: true, place }); load(); }} />}
         </>)}</div>;
       case 'err': return <div className="err">{ERR_ASK}</div>;
       case 'old': return map && !titleOf(x.node) ? null : <button className="old" onClick={() => focusNode(x.node)}><span><small>예전에 물은 것</small>{map && titleOf(x.node)}</span><span aria-hidden="true">→</span></button>;

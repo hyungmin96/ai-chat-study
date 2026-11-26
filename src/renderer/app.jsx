@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment } from 'react';
-import { ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
+import { ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
@@ -67,10 +67,8 @@ const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ??
 
 function KNode({ data }) {
   const [tip, setTip] = useState(false);
-  // 지도 좌표로 환산한 최소 글자 크기: 배율을 낮춰도 화면에서 11px 아래로 줄지 않는다
-  const least = useViewportStore((s) => 11 / s.transform[2]);
   return (<>
-    <button className={'node' + (least > 15 ? ' far' : '')} style={{ '--least': `${least}px` }} onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
+    <button className="node" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
       onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
       {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</button>
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
@@ -158,16 +156,22 @@ function Zoom() {
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const pct = Math.round(zoom * 100);
-  const to = (p) => rf.zoomTo(p / 100); // 40~200% 제한은 ReactFlow의 minZoom·maxZoom
+  const to = (p) => rf.zoomTo(p / 100); // 10~200% 제한은 ReactFlow의 minZoom·maxZoom
   const step = (d) => to(Math.round(rf.getZoom() * 10 + d) * 10);
   return (
     <div className="zoom" id="zoom">
       <button id="zOut" aria-label="축소" onClick={() => step(-1)}>−</button>
-      <input id="zRange" type="range" min="40" max="200" value={pct} aria-label="지도 배율" onChange={(e) => to(Number(e.target.value))} />
+      <input id="zRange" type="range" min="10" max="200" value={pct} aria-label="지도 배율" onChange={(e) => to(Number(e.target.value))} />
       <button id="zIn" aria-label="확대" onClick={() => step(1)}>+</button>
       <output id="zPct">{pct}%</output>
     </div>
   );
+}
+
+// 모눈 배경. 축소하면 칸을 두 배씩 키워 화면에서 20px보다 촘촘해지지 않게 한다
+function Grid() {
+  const zoom = useViewportStore((s) => s.transform[2]);
+  return <Background variant="lines" gap={40 * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / zoom)))} />;
 }
 
 // 미니맵. 보는 영역을 가운데 두고 그 3배 범위를 그려, 배율에 따라 노드와 간격이 함께 커지고 작아진다.
@@ -749,7 +753,8 @@ function App() {
               onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
               onEdgeContextMenu={(e, edge) => { if (edge.className === 'link') menuAt(e, { link: edge }); else e.preventDefault(); }}
               selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
-              minZoom={0.4} maxZoom={2} proOptions={{ hideAttribution: true }}>
+              minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: true }}>
+              <Grid />
               {has && <Mini pos={pos} />}
             </ReactFlow>
             {map && !has && (

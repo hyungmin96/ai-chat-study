@@ -466,9 +466,13 @@
     {
       "event": "tests-unlock",
       "reason": "round18: T105에서 새 지식 창이 준비된 뒤 Esc를 누르도록 테스트 경합 수정"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T44"
     }
   ],
-  "updated": 1795769808,
+  "updated": 1795770200,
   "gates": {
     "dev": {
       "iter": 18,
@@ -484,7 +488,7 @@
     }
   },
   "tests_lock": {
-    "hash": "cd0a24d76e46951f5b76530d97aa365c0b8296c30c6dd36037f66131197bfc48",
+    "hash": "391f53151562e107dd39041e41f0b99e631d09e9f0d0f68e8884e57e65c6c640",
     "red": {
       "T32": "PASS",
       "T33": "PASS",

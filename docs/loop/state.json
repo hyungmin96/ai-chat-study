@@ -439,11 +439,11 @@
       "reason": "회차 밖 테스트 변경"
     }
   ],
-  "updated": 1795762059,
+  "updated": 1795762220,
   "gates": {
     "dev": {
       "iter": 18,
-      "sid": "24df249b-ee46-4d93-bde4-4dc76addc9a3"
+      "sid": "e1972c5c-ae03-49cd-bd67-5fb7b6195a48"
     },
     "tester": {
       "iter": 1,

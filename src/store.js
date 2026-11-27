@@ -91,24 +91,17 @@ function open(file) {
       from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || '') }));
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
-      where source in (select id from current_nodes) and target in (select id from current_nodes)`).all();
+      where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
     return { nodes, edges, links };
   }
 
   // 지식에 붙어 있는 문답. from: 옮겨 온 문답이면 원래 있던 지식의 제목
-  const own = (nodeId) =>
+  const getTimeline = (nodeId) =>
     db.prepare(`select e.id, question, answer, situation, e.created_at as createdAt, nullif(f.title, '') as "from", ${GRADE} as grade
       from current_entries e left join nodes f on f.id = e.from_node where e.node_id = ? order by ${ORDER}`).all(String(nodeId));
 
-  // 화면·비교에 보이는 문답: 자기 것 뒤에, 선으로 이어 들어온 지식의 자기 문답을 비춘다(link = 출발 지식 제목). 연쇄 전달은 하지 않는다.
-  const getTimeline = (nodeId) => own(nodeId).concat(
-    db.prepare('select source from links where target = ? order by rowid').all(String(nodeId)).flatMap(({ source }) => {
-      const n = getNode(source);
-      return n ? own(source).map((e) => ({ ...e, from: null, link: n.title })) : [];
-    }));
-
   // 분류를 돕도록 AI에 보내는 지식별 최근 질문
-  const recentQuestions = (nodeId) => own(nodeId).slice(-5).map((e) => e.question);
+  const recentQuestions = (nodeId) => getTimeline(nodeId).slice(-5).map((e) => e.question);
 
   // 제목에 그 말이 든 지식 id(만든 순). instr라서 %·_도 글자 그대로, 영문 대소문자는 무시
   const search = (text) => {
@@ -168,7 +161,7 @@ function open(file) {
 
   // 첫 문답은 지식에 남겨야 하므로 덧붙인 문답만 나누기·옮기기·복사 대상이다
   const mustAdded = (nodeId, entryId) => {
-    if (own(nodeId).findIndex((e) => e.id === entryId) < 1) throw new Error(`not an appended entry: ${entryId}`);
+    if (getTimeline(nodeId).findIndex((e) => e.id === entryId) < 1) throw new Error(`not an appended entry: ${entryId}`);
   };
 
   // 덧붙인 문답 하나를 새 지식(하위 가지 또는 새 주제)으로 나눈다.
@@ -206,7 +199,7 @@ function open(file) {
     // target이 source의 자손이면 먼저 source 자리로 올려 순환을 막는다
     for (let p = t.parentId; p; p = getNode(p)?.parentId) if (p === s.id) { reparent(t.id, s.parentId, now); break; }
     db.prepare('select id from current_nodes where parent_id = ? and id <> ?').all(s.id, t.id).forEach((c) => reparent(c.id, t.id, now));
-    own(s.id).forEach((e) => move(e.id, s.id, t.id, now));
+    getTimeline(s.id).forEach((e) => move(e.id, s.id, t.id, now));
     // 이어 둔 선은 target으로 옮긴다(자기 자신과 잇게 되는 선은 버린다)
     db.prepare('select * from links where source = ? or target = ?').all(s.id, s.id).forEach((l) => {
       const [a, b] = [l.source, l.target].map((id) => (id === s.id ? t.id : id));
@@ -243,20 +236,12 @@ function open(file) {
     db.prepare('insert into deletions(node_id, created_at) values (?, ?)').run(id, now);
   };
 
-  // 지우기 전에, 선으로 비추던 내용을 받는 지식(skip 제외)에 복사본으로 남긴다
-  const keepMirrored = (id, mine, now, skip = new Set()) => {
-    const has = db.prepare('select 1 from current_entries where node_id = ? and question = ? and answer = ?');
-    db.prepare('select target from links where source = ?').all(id).filter(({ target }) => !skip.has(target)).forEach(({ target }) =>
-      mine.filter((e) => !has.get(target, e.question, e.answer)).forEach((e) => copyEntry(e.id, target, now)));
-  };
-
-  // 지식과 그 문답을 완전히 지운다. spread면 다른 지식에 간 복사본(질문·답이 같고 나중에 생긴 문답)도 지우고,
-  // 아니면 선으로 비추던 내용을 받는 지식에 복사본으로 남긴다. 지운 문답의 질문·답을 돌려준다.
+  // 지식과 그 문답을 완전히 지운다. spread면 다른 지식에 간 복사본(질문·답이 같고 나중에 생긴 문답)도 지운다.
+  // 지운 문답의 질문·답을 돌려준다.
   const remove = db.transaction(({ nodeId, spread }) => {
     const node = mustNode(nodeId);
     const now = new Date().toISOString();
-    const mine = own(node.id);
-    if (!spread) keepMirrored(node.id, mine, now);
+    const mine = getTimeline(node.id);
     const gone = new Map(mine.map((e) => [e.id, e]));
     if (spread) {
       // 이 지식이 받은 복사본의 원본(먼저 생긴 문답)은 남는다
@@ -275,7 +260,7 @@ function open(file) {
     const doomed = new Set(nodeIds.map((id) => mustNode(id).id));
     if (!doomed.size) throw new Error('nothing to remove');
     const now = new Date().toISOString();
-    const gone = [...doomed].flatMap((id) => { const mine = own(id); keepMirrored(id, mine, now, doomed); return mine; });
+    const gone = [...doomed].flatMap(getTimeline);
     unlocked(() => {
       gone.forEach((e) => erase(e.id));
       doomed.forEach((id) => bury(id, now));
@@ -291,7 +276,7 @@ function open(file) {
     let emptied;
     unlocked(() => {
       found.forEach((e) => erase(e.id));
-      emptied = [...new Set(found.map((e) => e.nodeId))].filter((id) => !own(id).length);
+      emptied = [...new Set(found.map((e) => e.nodeId))].filter((id) => !getTimeline(id).length);
       emptied.forEach((id) => bury(id, now));
     });
     return emptied;
@@ -362,7 +347,7 @@ function open(file) {
       const n = mustNode(id);
       const copy = addNode(n.title, made.get(n.parentId) || null, now);
       made.set(n.id, copy);
-      own(n.id).forEach((e) => copyEntry(e.id, copy, now));
+      getTimeline(n.id).forEach((e) => copyEntry(e.id, copy, now));
       setLabel(copy, group);
       place([{ id: copy, x, y }]);
     });

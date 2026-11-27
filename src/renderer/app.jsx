@@ -268,8 +268,8 @@ async function saveAt(item) {
   // 저장은 끝났으므로 지도를 못 읽어도 실패로 알리지 않는다
   const nodes = item.mode === 'append' ? [] : await api.listMap().then((m) => m.nodes, () => []);
   const moved = [...new Set(item.children)].filter((c) => nodes.find((n) => n.id === c)?.parentId === id);
-  // 방금 붙인 문답(자기 문답의 마지막). '바꾸기'가 이 문답을 옮긴다
-  const entryId = await api.getTimeline(id).then((l) => l.filter((e) => !e.link).at(-1)?.id, () => undefined);
+  // 방금 붙인 문답(마지막). '바꾸기'가 이 문답을 옮긴다
+  const entryId = await api.getTimeline(id).then((l) => l.at(-1)?.id, () => undefined);
   return { mode: item.mode, id, entryId, moved };
 }
 
@@ -387,10 +387,10 @@ function Divider({ id, label, dir, width, onWidth }) {
 const Timeline = ({ entries, subs = [], only, others, onSplit, onTransfer, onGrade, quiz, ...rest }) => {
   const shown = (e) => !only || only.has(e.id);
   const row = (e, i, mine) => {
-    const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.link && ` · 「${e.link}」에서 연결`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
+    const meta = <small className="meta">{i ? <b className="badge">덧붙임 {i}</b> : '첫 문답'} · {date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
     return (
       <li key={e.id} className={i ? 'added' : ''}>
-        {mine && onSplit && i > 0 && !e.link
+        {mine && onSplit && i > 0
           ? <EntryActs meta={meta} others={others} onSplit={(mode, title) => onSplit(e.id, mode, title)} onTransfer={(to, copy) => onTransfer(e.id, to, copy)} />
           : meta}
         <p className="q">{e.question}</p>{quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} />}
@@ -523,7 +523,7 @@ function DeleteDialog({ node, onDelete, onClose }) {
         <h2 id="delTitle">「{node.title}」 지식을 지울까요?</h2>
         <p className="note">노드와 이 지식의 문답을 완전히 지워요. 되돌릴 수 없어요. 하위 가지는 위로 올라가요.</p>
         <label><input type="checkbox" name="chats" />이 문답이 나온 채팅 내용도 지우기</label>
-        <label><input type="checkbox" name="spread" />다른 지식에 간 내용(복사본·선 연결)도 지우기</label>
+        <label><input type="checkbox" name="spread" />다른 지식에 복사한 내용도 지우기</label>
         {failed && <div className="err" role="alert">{ERR_DEL}</div>}
         <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn danger" disabled={busy}>삭제</button></div>
       </form>
@@ -622,6 +622,41 @@ function DropDialog({ title, note, ok = '삭제', tone = 'danger', error = ERR_D
 // 화면 항목을 문답(내 질문부터 다음 질문 전까지) 단위로 묶는다
 const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.length) all.push([]); all.at(-1).push(x); return all; }, []);
 
+// 연결선으로 직접 이어진 지식(만든 순). 줄을 누르면 옆 칸에 더한다. base: 창의 기준 지식
+function Related({ id, base, nodes, links, cells, onAdd }) {
+  const list = links.filter((l) => l.source === id || l.target === id).map((l) => {
+    const out = l.source === id;
+    return { id: out ? l.target : l.source, name: l.name, arrow: out ? '→' : '←' };
+  });
+  if (!list.length) return null;
+  return (
+    <section className="rel"><small>연관 지식 {list.length}</small>
+      {list.map((n) => (
+        <button key={n.id + n.arrow} className="btn" disabled={n.id === base} aria-pressed={n.id === base ? undefined : cells.includes(n.id)} onClick={() => onAdd(n.id)}>
+          <span>{nodes.find((x) => x.id === n.id)?.title}</span>
+          <span className="nm">{n.id === base ? '지금 보는 지식' : [n.name, n.arrow].filter(Boolean).join(' ')}</span>
+        </button>))}
+    </section>
+  );
+}
+
+// 옆 칸: 연관 지식 하나의 문답(읽기만)
+function Cell({ id, title, big, flash, onBig, onClose, children }) {
+  const [entries, setEntries] = useState([]);
+  useEffect(() => {
+    const load = () => api.getTimeline(id).then(setEntries);
+    load();
+    return api.onMapChanged(load);
+  }, [id]);
+  return (
+    <section className={`cell${big ? ' big' : ''}${flash ? ' flash' : ''}`} data-id={id}>
+      <div className="ch" title="두 번 눌러 크게" onDoubleClick={onBig}><h2>{title}</h2>
+        <button className="x" aria-label="옆 칸 닫기" onClick={onClose} onDoubleClick={(e) => e.stopPropagation()}>{XI}</button></div>
+      <div className="cellBody">{children}<Timeline entries={entries} /></div>
+    </section>
+  );
+}
+
 // 노드를 누르면 뜨는 별도 창(index.html?node=<id>)
 function NodePage({ id, practicing, reviewing }) {
   const [data, setData] = useState(null);
@@ -637,12 +672,30 @@ function NodePage({ id, practicing, reviewing }) {
   };
   const opened = useRef(false);
   useEffect(() => api.onPracticeEnd(() => setPractice(false)), []);
+  const [cells, setCells] = useState([]); // 옆 칸의 지식 id(연 순)
+  const [big, setBig] = useState(null); // 크게 보는 칸
+  const [flash, setFlash] = useState(null); // 방금 누른 칸 {id}: 그 칸으로 스크롤하고 잠깐 강조
+  const [side, setSide] = useState(null); // 창이 넓어진 모양 {base, cols}
+  useEffect(() => { api.sidePane(cells.length).then(setSide); }, [cells.length]);
   useEffect(() => {
-    // Esc로 창 닫기. 목록·확대 그림·입력 폼이 열려 있으면 그쪽이 먼저다
-    const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('dialog[open], .page form')) window.close(); };
+    if (!flash || !side) return undefined;
+    document.querySelector(`.cell[data-id="${flash.id}"]`)?.scrollIntoView({ block: 'nearest' });
+    const t = setTimeout(() => setFlash(null), 900);
+    return () => clearTimeout(t);
+  }, [flash, side]);
+  // 크게 보는 칸은 오른쪽 영역의 처음 위치에 놓인다
+  useLayoutEffect(() => { if (big) document.getElementById('kpCells')?.scrollTo(0, 0); }, [big]);
+  const addCell = (n) => { setCells((c) => (c.includes(n) ? c : [...c, n])); setBig(null); setFlash({ id: n }); };
+  const dropCell = (n) => { setCells((c) => c.filter((x) => x !== n)); setBig((b) => (b === n ? null : b)); };
+  useEffect(() => {
+    // Esc: 크게 보기 해제 → 마지막에 연 칸 → 창 닫기. 목록·확대 그림·입력 폼이 열려 있으면 그쪽이 먼저다
+    const esc = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], .page form')) return;
+      if (big) setBig(null); else if (cells.length) dropCell(cells.at(-1)); else window.close();
+    };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, []);
+  }, [cells, big]);
   const [tree, setTree] = useState(false); // 하위 가지 포함
   const [only, setOnly] = useState(null); // 헷갈린 것만: 켤 때 헷갈렸던 문답 id. '알았어'를 눌러도 다시 켜기 전까지 남는다
   const load = async () => {
@@ -652,18 +705,26 @@ function NodePage({ id, practicing, reviewing }) {
     document.title = title;
     if (!opened.current && reviewing && me?.titleUnsure) setTitleRow({ mark: me.titleUnsure === today() ? 'unsure' : null });
     opened.current = true;
-    // 자손은 깊이 우선, 형제는 만든 순. 선으로 비친 문답은 뺀다
+    // 자손은 깊이 우선, 형제는 만든 순
     const below = (p) => m.nodes.filter((n) => n.parentId === p).flatMap((n) => [n, ...below(n.id)]);
-    const subs = await Promise.all(below(id).map(async (n) => ({ id: n.id, title: n.title, entries: (await api.getTimeline(n.id)).filter((e) => !e.link) })));
-    setData({ title, entries, subs, others: m.nodes.filter((n) => n.id !== id) });
+    const subs = await Promise.all(below(id).map(async (n) => ({ id: n.id, title: n.title, entries: await api.getTimeline(n.id) })));
+    setData({ title, entries, subs, others: m.nodes.filter((n) => n.id !== id), nodes: m.nodes, links: m.links });
+    // 삭제·합치기로 없어진 지식의 칸은 닫는다
+    const alive = (n) => m.nodes.some((x) => x.id === n);
+    setCells((c) => (c.every(alive) ? c : c.filter(alive)));
+    setBig((b) => (b && !alive(b) ? null : b));
   };
   useEffect(() => { load(); return api.onMapChanged(load); }, []);
   if (!data) return null;
   const alone = !data.others.length;
   const subs = tree ? data.subs : [];
   const unsure = () => new Set([data, ...data.subs].flatMap((n) => n.entries).filter((e) => e.grade === 'unsure').map((e) => e.id));
+  const wide = cells.length > 0 && side; // 옆 칸이 보이는 중
+  // 떠올리는 중에는 연관 지식 목록이 없다
+  const related = (of) => !practice && <Related id={of} base={id} nodes={data.nodes} links={data.links} cells={cells} onAdd={addCell} />;
   return (
-    <><div className="drag" /><main className={turn?.ids[0] === id ? 'page turn-now' : 'page'} id="kp">
+    <><div className="drag" /><main className={turn?.ids[0] === id ? 'page turn-now' : 'page'} id="kp"
+      style={wide ? { width: side.base, paddingInline: Math.max(20, (side.base - 880) / 2) } : undefined}>
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
         <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => { setQuiz(!quiz); setOnly(null); }}>점검</button>
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}
@@ -675,12 +736,20 @@ function NodePage({ id, practicing, reviewing }) {
       {titleRow && <div className="grade" id="titleRow"><span>제목이 헷갈렸어요</span>
         {GRADES.map(([result, text]) => <button key={result} className={'btn ' + result} aria-pressed={titleRow.mark === result} onClick={() => gradeTitle(result)}>{text}</button>)}
         {titleRow.fail && <span className="err" role="alert">{ERR_GRADE}</span>}</div>}
+      {related(id)}
       <Timeline entries={data.entries} subs={subs} only={only} others={data.others} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
         onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
         onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
-      {turn?.ids[0] === id && <div className="reviewFoot"><button className="btn on" id="reviewNext" onClick={() => api.reviewNext(id)}>다음 ({turn.step})</button></div>}
-    </main></>
+      {turn?.ids[0] === id && <div className="reviewFoot" style={wide ? { right: 'auto', width: side.base } : undefined}><button className="btn on" id="reviewNext" onClick={() => api.reviewNext(id)}>다음 ({turn.step})</button></div>}
+    </main>
+    {wide && <aside id="kpSide" style={{ left: side.base }}>
+      <div className="bar2"><span>옆 칸 {cells.length}개</span><button className="btn" id="kpCloseAll" onClick={() => { setCells([]); setBig(null); }}>옆 칸 모두 닫기</button></div>
+      <div id="kpCells" className={`${cells.length > side.cols ? 'half' : ''}${big ? ' zoomed' : ''}`} style={{ gridTemplateColumns: `repeat(${side.cols},minmax(0,1fr))` }}>
+        {cells.map((n) => <Cell key={n} id={n} title={data.nodes.find((x) => x.id === n)?.title} big={big === n} flash={flash?.id === n}
+          onBig={() => setBig(big === n ? null : n)} onClose={() => dropCell(n)}>{related(n)}</Cell>)}
+      </div>
+    </aside>}</>
   );
 }
 

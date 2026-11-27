@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs tests/e2e/round18-pane.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -36,7 +36,25 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 
 ## 개선 회차 13
 근거: docs/analyst/approved.md `## 개선 회차 13`. 테스트 `tests/e2e/round13.test.mjs`는 임시 `APP_DB`와 임시 `--user-data-dir`로만 앱을 연다.
-이전 회차의 자동 케이스는 `## 제외`로 옮겼고 위 `실행:` 명령은 이 파일만 돌린다(이전 테스트 파일은 `--user-data-dir` 없이 앱을 열어 실행하지 않는다).
+이전 회차의 자동 케이스는 `| ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
+|---|---|---|---|---|---|---|---|
+| T116 | 비침 표시 없음 | 항목35 | 선으로 이은 두 지식 | 도착 지식의 창 열기 | 자기 문답만, `에서 연결` 0, getTimeline 1건, entries 2·links 1 그대로 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T116 |
+| T117 | 연관 목록 | 항목36 | 선 3개(들어옴·나감)·하위 1·남의 선 | 창 열기 | `연관 지식 3`, 만든 순 `비교 →`·`바탕 ←`·`→`, 하위 제외, 선 없으면 `.rel` 0 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T117 |
+| T118 | 옆 칸 읽기 전용 | 항목37 | 연관 지식 3, 점검 켬 | 연관 줄 클릭 | 칸에 제목·자기 문답·답 보임, 기준 지식 줄 `지금 보는 지식` 비활성, 편집·채점 버튼 없음 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T118 |
+| T119 | 여러 칸·다시 누르기 | 항목37 | 연관 지식과 그 너머 1 | 3개 열고 칸에서 1개 더, 다시 누르기 | 칸 4개, 다시 눌러도 4개·`.flash`·그 칸으로 스크롤 | 자동 | tests/e2e/round18-pane.test.mjs::T119 |
+| T120 | 창 너비·위치 | 항목37 | 기본·오른쪽 끝·화면 가득 너비 | 칸 1·2개 → 모두 닫기 | 승인 조건의 식대로 너비·x, 높이 그대로, 닫으면 원래 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T120 |
+| T121 | 칸 높이·고정 | 항목37 | 열 수 1인 너비 | 칸 1 → 3, 스크롤 | 1개는 전체, 넘으면 절반, 기준 지식 고정 | 자동 | tests/e2e/round18-pane.test.mjs::T121 |
+| T122 | 크게·닫기 | 항목38 | 칸 3개 | 제목 줄 두 번 ×2 → ✕ → `옆 칸 모두 닫기` | 가득/원래, 해당 칸만 닫힘, 모두 닫히면 원래 너비 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T122 |
+| T123 | Esc 순서 | 항목38 | 칸 2개·하나 크게 | Esc 반복 | 크게 해제 → 마지막 칸 → 남은 칸 → 창 닫기 | 자동 | tests/e2e/round18-pane.test.mjs::T123 |
+| T124 | 다른 지식 | 항목38 | 칸 열림, 지도 | 지도에서 다른 지식 클릭 | 칸 0·원래 너비·새 지식의 목록 | 자동 | tests/e2e/round18-pane.test.mjs::T124 |
+| T125 | 칸 유지·갱신 | 항목38 | 칸 1·점검 켬 | 이름·끊기·새 선·덧붙여 저장 | 칸·너비·점검 유지, 목록·칸 내용 갱신 | 자동 | tests/e2e/round18-pane.test.mjs::T125 |
+| T126 | 없어진 칸 | 항목38 | 칸 3개 | 삭제·합치기·여러 개 삭제 | 없어진 칸만 닫힘 | 자동 | tests/e2e/round18-pane.test.mjs::T126 |
+| T127 | 떠올리기 | 항목36 | 떠올리는 중 창 | 끝내기 | 목록 없음 → 나타남 | 자동 | tests/e2e/round18-pane.test.mjs::T127 |
+| T128 | 삭제 복사본 | 항목39 | 선으로 이은 지식 | 삭제·여러 개 삭제, 복사 뒤 체크하고 삭제 | 복사본 안 생김·선만 삭제, 문구 `다른 지식에 복사한 내용도 지우기`, 복사본 삭제 동작 유지 (필수) | 자동 | tests/e2e/round18-pane.test.mjs::T128 |
+
+선택자(항목 35~39): `.rel`(`small`, `button`의 제목·`.nm`, `aria-pressed`) `#kpSide` `#kpCloseAll` `#kpCells` `.cell`(`.big`·`.flash`, `h2`, `.ch`, 버튼 `옆 칸 닫기`).
+
+## 제외`로 옮겼고 위 `실행:` 명령은 이 파일만 돌린다(이전 테스트 파일은 `--user-data-dir` 없이 앱을 열어 실행하지 않는다).
 
 | ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
 |---|---|---|---|---|---|---|---|

@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
   reviewNext: (id) => ipcRenderer.invoke('reviewNext', id),
   onReviewNext: (cb) => on('reviewNext', cb),
   closeNode: () => ipcRenderer.invoke('closeNode'),
+  sidePane: (n) => ipcRenderer.invoke('sidePane', n),
   askMic: () => ipcRenderer.invoke('askMic'),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', wav),
 });

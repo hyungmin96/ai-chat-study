@@ -36,7 +36,7 @@ ipcMain.handle('gradeNode', (_e, id, result) => {
 ipcMain.handle('practice', (_e, on) => { if (on) detail?.close(); else detail?.webContents.send('practiceEnd'); });
 ipcMain.handle('save', (_e, item) => {
   const id = db.save(item);
-  detail?.reload(); // 열려 있는 지식 창에 덧붙인 문답을 반영
+  refreshDetail(); // 열려 있는 지식 창에 덧붙인 문답을 반영
   return id;
 });
 // 나누기·덧대기는 지식 창에서 하므로 본 창 지도를 다시 읽게 한다
@@ -59,7 +59,7 @@ ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, saved:
 // 지우는 채팅 문답이 지도에 저장돼 있으면 지식에서도 뺀다
 const forget = (turns) => {
   const gone = turns.flatMap((t) => db.removeTurn(t.question, t.answer));
-  if (gone.includes(detailNode)) detail?.close(); else detail?.reload();
+  if (gone.includes(detailNode)) detail?.close(); else refreshDetail();
 };
 // 채팅의 문답 하나 삭제. 대화에 문답이 안 남으면 true
 ipcMain.handle('removeTurn', (_e, id, at) => {
@@ -73,11 +73,11 @@ ipcMain.handle('removeChat', (_e, id) => {
 // 지식 삭제: DB에서 지우고, 고른 경우 대화 파일의 같은 문답도 지운다
 ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
   const turns = db.remove({ nodeId, spread });
-  if (nodeId === detailNode) detail?.close(); else detail?.reload();
+  if (nodeId === detailNode) detail?.close(); else refreshDetail();
   return { chats: chats ? talks.remove(turns) : [], turns: turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })) };
 });
 // 지운 지식을 보던 지식 창은 닫고, 아니면 다시 읽게 한다
-const refresh = () => { if (detailNode && !db.hasNode(detailNode)) detail?.close(); else detail?.reload(); };
+const refresh = () => { if (detailNode && !db.hasNode(detailNode)) detail?.close(); else refreshDetail(); };
 ipcMain.handle('removeMany', (_e, ids) => {
   const turns = db.removeMany(ids);
   refresh();
@@ -86,14 +86,15 @@ ipcMain.handle('removeMany', (_e, ids) => {
 ipcMain.handle('relocate', (_e, item) => { const id = db.relocate(item); refresh(); return id; });
 ipcMain.handle('arrange', (_e, items) => db.arrange(items));
 ipcMain.handle('copyNodes', (_e, items, group) => db.copyNodes(items, group));
-ipcMain.handle('nameLink', (_e, source, target, name) => db.nameLink(source, target, name));
-ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); detail?.reload(); });
+ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
 ipcMain.handle('resetPlaces', (_e, items) => db.resetPlaces(items));
 ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
-// 선이 바뀌면 열려 있는 지식 창의 비친 문답도 바뀐다
-ipcMain.handle('link', (_e, item) => { db.link(item); detail?.reload(); });
-ipcMain.handle('unlink', (_e, source, target) => { db.unlink(source, target); detail?.reload(); });
+// 선이 바뀌면 열려 있는 지식 창의 연관 지식 목록만 다시 읽게 한다
+const relink = (fn) => (_e, ...args) => { fn(...args); detail?.webContents.send('mapChanged'); };
+ipcMain.handle('link', relink((item) => db.link(item)));
+ipcMain.handle('unlink', relink((source, target) => db.unlink(source, target)));
+ipcMain.handle('nameLink', relink((source, target, name) => db.nameLink(source, target, name)));
 ipcMain.handle('ask', async (e, question, model, chatId, reqId, template) => {
   const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
   const r = await ai.ask(question, nodes, chatId ? talks.read(chatId) : [], model,
@@ -126,6 +127,25 @@ let main;
 let detail; // 지식 창은 하나만 두고 다시 쓴다
 let detailNode; // 지식 창이 보여 주는 지식
 
+// 지식 창의 옆 칸: 한 열의 목표 너비와 최소 너비
+const COL = 420, MIN_COL = 360;
+let aside = null; // 옆 칸이 있는 동안 기억하는, 칸을 열기 전 창의 {x, width}
+// 옆 칸이 있으면 새로 고침(reload) 대신 다시 읽게 해 칸과 토글을 남긴다
+const refreshDetail = () => (aside ? detail?.webContents.send('mapChanged') : detail?.reload());
+const narrow = () => { if (aside) detail?.setBounds({ ...detail.getBounds(), ...aside }); aside = null; };
+// 칸 수 n에 맞게 창을 오른쪽으로 넓히고(화면 밖이면 왼쪽으로) {base: 기준 지식 너비, cols: 열 수}를 돌려준다
+ipcMain.handle('sidePane', (_e, n) => {
+  if (!detail || !n) { narrow(); return null; }
+  const bounds = detail.getBounds();
+  const area = require('electron').screen.getDisplayMatching(bounds).workArea; // screen은 앱 준비 뒤에만 쓸 수 있다
+  aside ||= { x: bounds.x, width: bounds.width };
+  const base = Math.min(aside.width, area.width - MIN_COL);
+  const cols = Math.min(n, Math.max(1, Math.floor((area.width - base) / MIN_COL)));
+  const width = Math.min(area.width, base + cols * COL);
+  detail.setBounds({ ...bounds, x: Math.max(area.x, Math.min(aside.x, area.x + area.width - width)), width });
+  return { base, cols };
+});
+
 // 오늘 복습: 지도 창이 남은 대상(ids, 첫 것이 지금 차례)을 알려 주고, 지식 창의 `다음`은 지도 창으로 넘긴다
 let turn = null; // {ids, step: 'i/N'} | null
 ipcMain.handle('review', (_e, state) => { turn = state; detail?.webContents.send('review', turn); });
@@ -136,8 +156,11 @@ ipcMain.handle('closeNode', () => detail?.close());
 ipcMain.handle('openNode', (_e, id, practice) => {
   if (!detail) {
     detail = createWindow({ width: 960, height: 600 });
-    detail.on('closed', () => { detail = null; });
+    detail.on('closed', () => { detail = null; aside = null; });
   }
+  // 옆 칸을 열어 둔 지식을 다시 누르면 그대로 둔다(복습 차례·떠올리기는 새로 연다)
+  if (aside && String(id) === detailNode && !practice && !turn?.ids.includes(detailNode)) { if (!hidden) detail.show(); return; }
+  narrow(); // 다른 지식으로 바뀌면 옆 칸을 모두 닫고 원래 너비
   detailNode = String(id);
   detail.loadFile(page, { query: { node: detailNode, ...(practice && { practice: '1' }), ...(turn?.ids.includes(detailNode) && { review: '1' }) } });
   if (!hidden) detail.show();

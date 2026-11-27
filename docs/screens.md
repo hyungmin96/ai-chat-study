@@ -1,4 +1,4 @@
-# 화면 구성 (구현 기준, 회차 17)
+# 화면 구성 (구현 기준, 회차 18)
 ## 흐름
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ flowchart LR
 ## 메뉴 (진입: 앱 실행 `npm start`, 항상 왼쪽)
 | 요소(보이는 이름 / 선택자) | 동작 | 호출(API·함수) | 저장·연동 | 케이스 | 이동 |
 |---|---|---|---|---|---|
-| 메뉴 접기·펴기 / `#collapse` | 접으면 68px 띠(이 버튼·`#newChat`·`#mapToggle` 아이콘은 창 버튼 아래 48px부터, 최근 대화 숨김)가 남고 줄어든 폭만큼 채팅이 넓어짐(지도 폭 그대로) | `setMin` | localStorage `menuMin` | C31 | - |
+| 메뉴 접기·펴기 / `#collapse` | 접으면 68px 띠(이 버튼·`#newChat`·`#mapToggle` 아이콘은 창 버튼 아래 48px부터, 최근 대화 숨김)가 남고 줄어든 폭만큼 채팅이 넓어짐(지도 폭 그대로). 펼친 상태에서는 메뉴 오른쪽 끝에 둠(여백 2px) | `setMin` | localStorage `menuMin` | C31 | - |
 | `새 채팅` / `#newChat` | 빈 대화로 바뀌고 입력창 포커스(파일은 첫 답을 받을 때 생성) | `setView(null)` | - | C27 | 채팅 |
 | `지식 지도` / `#mapToggle` | 지도 열기·닫기(선택 표시 없음, hover 효과만) | `setMapOpen` | 열림 상태는 저장 안 함 | C1, C22 | 지도 |
 | 최근 대화 / `#recent button` | 첫 질문 제목, 마지막 문답이 최근인 순. 누르면 그 대화를 채팅에 연다(현재 대화는 `.on`). 12px, 항목 높이 32px·간격 4px. 이 목록만 스크롤하고 위 버튼은 고정 | `api.listChats`, `openChat` → `api.readChat` | `chats/<id>.jsonl` | C29 | 채팅 |
@@ -31,11 +31,12 @@ flowchart LR
 ## 채팅 (진입: 첫 화면)
 | 요소(보이는 이름 / 선택자) | 동작 | 호출(API·함수) | 저장·연동 | 케이스 | 이동 |
 |---|---|---|---|---|---|
+| 답의 개념 강조 / `.md .term` | `-` 목록 항목 맨 앞의 굵은 글씨, 목록 항목·문단 맨 앞의 `이름: `, 문단 맨 앞의 굵은 글씨+콜론에 옅은 형광 배경. 번호 목록·문장 중간 굵은 글씨는 제외. 과거 답에도 적용(저장 내용 그대로). `답변지침.md`가 `**이름**: 설명` 형식을 요청 | `terms`(md.jsx) | - | 개선 18-8 | - |
 | 인사말 "무엇이 궁금한가요?" / `.hello` | 빈 대화에서만, 입력창 위 남은 공간 가운데(아이콘 없음). 입력창은 처음부터 하단 | - | - | C14, C21 | - |
 | 입력창 / `textarea#q` | 내용에 따라 높이 늘어남(최대 160px). Enter 전송, Shift+Enter 줄바꿈. 선택해도 테두리 색 그대로 | `send` | - | C2 | - |
 | 빈 입력 안내 "질문을 입력해 주세요." / `#qHint` | 빈칸 전송 시, 다시 입력하면 사라짐 | `send` | - | 개선 2-4 | - |
 | 보내기 / `#send` (24px, 760px 이하 44px) | 답 대기 중 비활성 | `api.ask(question, model, chatId, reqId, template)` → 고른 모델의 CLI, `답변지침.md`(+고른 템플릿 규칙)를 함께 보냄(핵심만, 이미지·표는 요청할 때만, 개념 질문에는 개념만). 모르거나 최신 정보가 필요하면 웹 검색. CLI의 사용자 설정은 끔(claude `--safe-mode`·codex `--ignore-user-config`, 전역 지침 파일은 프롬프트로 무시). 제한 180초 | 답을 받은 문답만 대화 파일에 한 줄(이전 문답을 함께 보냄), API 키 환경변수 제거 | C12, C27, C28 | - |
-| 음성 입력 / `#mic` (보내기 왼쪽, 24px, 760px 이하 44px, 아이콘 18px·선 2.2·밝은 글자색) | 눌러서 녹음, 다시 눌러 멈추면 받아쓴 글을 입력창 끝에 붙임(전송 안 함, 5분에서 자동 멈춤). 진행·실패 안내는 `#qHint`. 거의 무음이면 받아쓰지 않음 | `Mic`(mic.jsx) → `api.askMic`, `api.transcribe` → `whisper-cli`(src/speech.js, 한국어) | 녹음 임시 파일은 바로 삭제. 모델 파일 `<userData>/models/ggml-large-v3-turbo-q5_0.bin`, `brew install whisper.cpp` 필요 | 개선 10-10 | - |
+| 음성 입력 / `#mic` (보내기 왼쪽, 24px, 760px 이하 44px, 아이콘 18px·선 1.8·`#b4b4b4`) | 눌러서 녹음, 다시 눌러 멈추면 받아쓴 글을 입력창 끝에 붙임(전송 안 함, 5분에서 자동 멈춤). 진행·실패 안내는 `#qHint`. 거의 무음이면 받아쓰지 않음 | `Mic`(mic.jsx) → `api.askMic`, `api.transcribe` → `whisper-cli`(src/speech.js, 한국어) | 녹음 임시 파일은 바로 삭제. 모델 파일 `<userData>/models/ggml-large-v3-turbo-q5_0.bin`, `brew install whisper.cpp` 필요 | 개선 10-10 | - |
 | 모델 선택 / `aria-label="모델"` | Claude Sonnet·Claude Haiku·Claude Opus·Codex·GPT·agy. 다음 질문·비교에 적용. 버튼·목록 12px 흐린 색 | `Combo`, `src/models.js` | localStorage `model` | C26 | - |
 | 템플릿 / `#tplBtn` "템플릿: <이름>"(자동 분류와 모델 선택 사이, 760px 이하 44px) | 답변 템플릿 창을 엶. 기본값 `기본` | `TemplateBox` | localStorage `template` | 개선 17-1·2 | 답변 템플릿 창 |
 | 자동 분류 / `#autoSort`(`role=switch`, 모델 선택 왼쪽) | 기본 켬. 켜면 답을 받는 즉시 AI가 제안한 곳(새 주제·새 가지·덧붙임)에 저장하고 카드 아이콘이 연한 초록 체크(이름 "저장됨"). 실패하면 `.err` 문구, 카드로 다시 저장. 끄면 저장하지 않고 카드 아이콘으로 직접 정함. 보낼 때의 설정을 따름. AI가 `knowledge:false`(퀴즈 요청·채점·답 제출·잡담)로 표시한 답은 켜져 있어도 저장하지 않음(카드로는 저장 가능, 값이 없으면 저장). 기존 지식의 하위 개념·다른 상황은 새 가지, 같은 질문의 보충만 덧붙임으로 제안받음(지식별 상위 id와 최근 질문 5개를 함께 보냄, 조건·시점만 다른 같은 개념은 형제 가지) | `send` → `api.save` | localStorage `autoSort`, entries | 개선 12-5, 13-1, 13-2 | - |
@@ -65,21 +66,24 @@ flowchart LR
 | 검색 상자 입력 / `#mapSearch` | Enter(한글 조합 중 제외)로 검색. 제목에 그 말이 든 노드는 강조(`.hit`), 나머지는 흐림. 상자를 닫고 먼저 만든 첫 결과를 가운데로 옮겨 지식 창을 염. 0건이면 상자를 둔 채 "제목에 맞는 지식이 없어요.". Esc·바깥은 닫기만. 빈칸 Enter 또는 지도 빈 곳 누르기로 강조 해제. 흐려진 지식을 `예전에 물은 것`으로 열어도 해제 | `runSearch` → `api.search` → `db.search`(제목만) | 저장 안 함 | 개선 13-3, 2026-11-26 요청 | 지식 창 |
 | 빈 지도 안내 "첫 질문을 해 보세요" / `#empty` | 노드 0개일 때만 | `api.listMap` | - | C1 | - |
 | 예시 질문 3개 / `#examples button` | 문구를 `#q`에 채우고 포커스 | - | - | C1 | 채팅 |
-| 지식 노드(라벨·제목) / `.react-flow__node`, `.node .cat` | 클릭: 지식 창 / 끌기: 위치 이동(재실행 유지). 선택된 노드는 강조색 2px 테두리. 제목 13px·500. 글자도 지도 배율대로 커지고 작아짐(배율별 보정 없음) | `openNode` → `api.openNode`, `savePlaces` → `api.place` | looks(x, y) | C4, C6, 개선 9-4 | 지식 창 |
+| 지식 노드(라벨·제목) / `.react-flow__node`, `.node .cat` | 자동 자리는 최상위마다 덩어리를 가로로 나란히 놓고, 자식은 상위에서 바깥 방향의 빈 자리(만든 순서, `layout`). 직접 옮긴 지식은 저장한 자리, 옮긴 적 없는 자식은 상위를 따라감(끄는 동안에도). 클릭: 지식 창 / 끌기: 위치 이동(재실행 유지, 끈 노드만 저장). 선택된 노드는 강조색 2px 테두리. 제목 13px·500. 글자도 지도 배율대로 커지고 작아짐(배율별 보정 없음) | `openNode` → `api.openNode`, `follow`, `savePlaces` → `api.place` | looks(x, y) | C4, C6, 개선 9-4 | 지식 창 |
 | 우클릭 메뉴 / `#nodeMenu` | 노드를 오른쪽 클릭하면 `주제 수정`·`상위 바꾸기`(`#reparent`)·`삭제`(그 노드만). ↑↓·Esc | `setGroup`, `setMoving`, `setDel` | - | 개선 9-5, 12-5, 15-1 | 삭제 확인창 |
 | 상위 바꾸기 폼 / `#reparentForm` | `붙일 지식`(자기·자손 제외) 고르고 `바꾸기`, `최상위로`, `취소`. 후보가 없으면 `바꾸기` 비활성. 하위 가지도 함께 이동, 지도 선과 열린 지식 창이 바로 갱신. 실패 시 `.err` | `api.reparent` → `db.setParent` | reparents 추가 | 개선 15-1 | - |
 | 주제 수정 / `#groupBox input[name=text]` | 지금 제목을 고치고 Enter·`확인`. 빈 값은 확인 안 됨, Esc·바깥 누르면 취소. 열린 지식 창에도 반영 | `api.rename` → `db.rename` | nodes.title | 개선 12-5 | - |
 | 연결점 4개 / `.react-flow__handle` | 변 중앙에서 다른 노드의 연결점까지 끌면 화살표 선 | `connect` → `api.link` | links | 개선 8-8 | - |
-| 연결선 / `.react-flow__edge.link` | 우클릭 `연결 끊기`. 도착 지식에 출발의 문답이 비침 | `api.unlink` | links | 개선 8-8 | - |
+| 연결선 / `.react-flow__edge.link` | 점선. 두 지식의 방향에 맞는 변끼리 이음(저장한 변 값은 표시에 안 씀, `facing`). 우클릭 `연결 끊기`. 도착 지식에 출발의 문답이 비침 | `api.unlink` | links | 개선 8-8 | - |
 | 여러 개 고르기 → 카테고리 / `.marquee`, `#groupBox` | 바탕을 오른쪽 버튼으로 끌면 영역 표시, 놓으면 걸린 노드 선택(감싸는 사각형 없음)과 입력창. Enter·`확인`으로 라벨, 비우면 제거. 고른 노드는 하나를 끌면 함께 이동 | `boxDown`·`boxUp` → `api.label` | looks(label) | 개선 9-3 | - |
 | 요약 풍선 / `.tip` | 노드에 마우스 올리기·키보드 포커스: 첫 답 앞 3줄(코드·이미지·표 제외). 배율과 무관한 크기 | `NodeToolbar` | `api.listMap`의 `summary` | 개선 6-2 | - |
 | 모눈 배경 / `.react-flow__background` | 점선 격자(`--divider`, 100%에서 40px 칸). 50% 아래에서는 칸 간격을 두 배씩 키워 화면에서 20px보다 촘촘해지지 않음 | `Grid` | - | 2026-11-26 요청 | - |
-| 가지 선 / `.react-flow__edge` | 부모와 자식을 잇는다 | `api.listMap` edges | nodes.parent_id | C5 | - |
-| 확대·이동 / `.react-flow__viewport` | 휠 확대(10~200%). 이동은 바탕 왼쪽·휠 버튼 끌기(Space+끌기도 됨). 바탕은 화살표 커서(이동 중 손바닥). 지식이 늘거나 줄 때만 가운데로 | React Flow | 화면 위치 저장 안 함 | C13, 개선 8-10 | - |
+| 가지 선 / `.react-flow__edge` | 부모와 자식을 두 지식의 방향에 맞는 변끼리 잇는다(가로 차이가 세로의 1.4배보다 크면 좌우, 아니면 위아래, `facing`) | `api.listMap` edges | nodes.parent_id | C5 | - |
+| 확대·이동 / `.react-flow__viewport` | 휠 확대(10~200%). 이동은 바탕 왼쪽·휠 버튼 끌기(Space+끌기도 됨). 바탕은 화살표 커서(이동 중 손바닥). 지식이 늘거나 줄 때와 전체 새로 정렬·되돌리기 뒤에만 가운데로(배율 유지) | React Flow | 화면 위치 저장 안 함 | C13, 개선 8-10 | - |
+| 전체 새로 정렬 / `#sortAll`(지도 오른쪽 위, 검색 왼쪽, 지식이 있을 때만) | 직접 옮긴 지식이 없으면 비활성. 확인창(`#dropDlg`) `취소`·`정렬`, Esc 취소. 옮긴 위치를 모두 비움. 비우기 전 위치는 백업(이전 백업은 덮어씀, 확인창에 알림). 실패하면 `.err` | `resetPlaces` → `api.resetPlaces` | looks(x, y), localStorage `placesBackup` | 개선 18-3 | 확인창 |
+| 되돌리기 / `#sortUndo`(백업이 있을 때만) | 정렬 뒤 옮긴 것까지 지우고 백업 위치만 복원한 뒤 백업을 지움. 사라진 지식은 건너뜀 | `resetPlaces` → `api.resetPlaces` | looks(x, y), localStorage `placesBackup` | 개선 18-3 | - |
 | 배율 컨트롤(오른쪽 아래, 버튼 28px, 좁은 창은 44px) / `#zOut`, `#zRange`, `#zIn`, `#zPct` | 10% 단계·슬라이더 10~200%, 휠 배율과 연동 | `rf.zoomTo`, `useViewport` | - | C24, C25 | - |
 | 미니맵(왼쪽 하단, 흰 사각형 = 보는 영역) / `.mini svg`, `.view-rect` | 보는 영역 중심의 3배 범위: 배율에 따라 노드·간격이 커지고 작아짐. 끌면 지도 이동, 사각형 밖을 누르면 그곳으로 | `Mini`, `rf.setViewport` | 위치 저장 안 함 | 개선 8-9 | - |
 | 미니맵 크기 손잡이 / `.mini .grip` | 끌기·방향키(20px)로 120×80~420×300px | `Mini` | localStorage `miniSize` | 개선 5-2 | - |
 | 지도 닫기(X 아이콘, 이름 "지도 닫기") / `#mapClose` | 지도 닫힘, 채팅이 넓어짐(대화 그대로) | `setMapOpen(false)` | - | C22 | 채팅 |
+| 채팅 접기·펴기 / `#chatFold`(오른쪽 위, 항상 같은 자리) | 접으면 채팅 배경색의 68px 띠에 이 버튼만 남고 지도가 넓어짐(구분선 `#d2` 숨김). 지도가 닫혀 있으면 지도를 열고 접음. 새 채팅·최근 대화·예시 질문·지도 닫기는 다시 폄. 760px 이하에서는 지도만 남음 | `setChatMin` | 저장 안 함(다시 켜면 펼침) | 개선 18-5 | 지도 |
 | 지도·채팅 구분선 / `#d2` | 끌기·←→(20px), 채팅 320px 이상·지도 360px 이상 | `Divider` | localStorage `chatW` | C23 | - |
 
 ## 지식 창 (진입: 노드 클릭·예전에 물은 것, 별도 앱 창 `index.html?node=<id>`)

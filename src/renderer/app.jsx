@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment } from 'react';
 import { ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, useViewport, useViewportStore } from '@xyflow/react';
@@ -19,6 +20,7 @@ const ERR_COPY = '복사하지 못했어요. 창을 닫고 다시 열어 주세�
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
+const ERR_SORT = '정렬하지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const date = (iso) => new Date(iso).toLocaleDateString('ko-KR');
 const icon = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 const CHECK = icon(<path d="M5 12l5 5 9-10" />);
@@ -26,11 +28,18 @@ const DOWN = icon(<path d="M7 10l5 5 5-5" />);
 const XI = icon(<path d="M6 6l12 12M18 6 6 18" />);
 const FIND = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
 const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
+const CHAT_PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></>);
 const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
 const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
-// 연결선을 그을 수 있는 네 변의 중앙. 가지 선은 아래(b)에서 위(t)로 잇는다
+// 연결선을 그을 수 있는 네 변의 중앙
 const SIDES = [['t', Position.Top], ['r', Position.Right], ['b', Position.Bottom], ['l', Position.Left]];
+// 가지 선·연관선은 두 지식의 방향에 가까운 변끼리 마주 보게 잇는다(a에서 b로)
+const facing = (a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.abs(dx) > Math.abs(dy) * 1.4) return dx < 0 ? { sourceHandle: 'l', targetHandle: 'r' } : { sourceHandle: 'r', targetHandle: 'l' };
+  return dy < 0 ? { sourceHandle: 't', targetHandle: 'b' } : { sourceHandle: 'b', targetHandle: 't' };
+};
 // 덧붙인 문답의 아이콘 버튼: [종류, 이름, 마우스를 올리면 보이는 설명, 아이콘]
 const ACTS = [
   ['copy', '복사', '복사: 여기에 남기고 다른 지식에도 덧붙여요', icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>)],
@@ -48,22 +57,51 @@ function useStored(key, initial) {
   return [v, setV];
 }
 
-// 자동 트리 배치(시안과 같음): 잎은 220px 간격, 깊이마다 130px, 부모는 자식 가운데. 끌어 옮긴 노드는 그 자리
+// <layout>
+// 가운데에서 사방으로: 만든 순서대로 빈 자리를 잡아, 새 지식이 생겨도 같은 덩어리의 기존 지식은 움직이지 않는다
+const W = 220, H = 90, GAP = 300;
+const ROOT_DIRS = [200, 340, 90, 160, 20, 270, 230, 310, 130, 50];
+const TURNS = [0, 40, -40, 80, -80];
+const isMoved = (n) => n.x != null && n.y != null;
 function layout(nodes) {
-  const kids = (p) => nodes.filter((n) => (n.parentId || null) === p);
-  const pos = {};
-  let x = 0;
-  const place = (n, d) => {
-    const c = kids(n.id);
-    if (!c.length) { pos[n.id] = { x: x++ * 220, y: d * 130 }; return; }
-    c.forEach((k) => place(k, d + 1));
-    const xs = c.map((k) => pos[k.id].x);
-    pos[n.id] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: d * 130 };
+  const by = new Map(nodes.map((n) => [n.id, n]));
+  const rel = new Map(); // 덩어리 안에서의 자리(직접 옮긴 위치는 보지 않는다)
+  const place = (n) => {
+    if (rel.has(n.id)) return rel.get(n.id);
+    const p = by.get(n.parentId);
+    if (!p) { rel.set(n.id, { x: 0, y: 0, root: n.id }); return rel.get(n.id); }
+    const at = place(p);
+    const g = rel.get(p.parentId);
+    const dirs = g ? TURNS.map((t) => Math.atan2(at.y - g.y, at.x - g.x) + t * Math.PI / 180) : ROOT_DIRS.map((d) => d * Math.PI / 180);
+    const taken = [...rel.values()].filter((o) => o.root === at.root);
+    for (let ring = 1; ; ring++) for (const a of dirs) {
+      const x = Math.round(at.x + Math.cos(a) * 260 * ring), y = Math.round(at.y + Math.sin(a) * 150 * ring);
+      if (taken.some((o) => Math.abs(o.x - x) < W && Math.abs(o.y - y) < H)) continue;
+      rel.set(n.id, { x, y, root: at.root });
+      return rel.get(n.id);
+    }
   };
-  kids(null).forEach((r) => place(r, 0));
-  nodes.forEach((n) => { if (n.x != null && n.y != null) pos[n.id] = { x: n.x, y: n.y }; });
+  nodes.forEach(place);
+  const pos = {};
+  let edge = null;
+  // 최상위 덩어리는 만든 순서로 가로로 나란히. 옮긴 최상위도 자기 자리는 비워 둬 다른 덩어리가 밀려오지 않는다
+  nodes.filter((n) => !by.has(n.parentId)).forEach((r) => {
+    const xs = [...rel.values()].filter((v) => v.root === r.id).map((v) => v.x);
+    const x = edge == null ? 0 : edge + GAP - Math.min(...xs);
+    edge = x + Math.max(...xs);
+    pos[r.id] = isMoved(r) ? { x: r.x, y: r.y } : { x, y: 0 };
+  });
+  // 옮긴 지식은 그 자리, 나머지는 상위의 실제 위치를 따라간다
+  const at = (n) => {
+    if (pos[n.id]) return pos[n.id];
+    if (isMoved(n)) return (pos[n.id] = { x: n.x, y: n.y });
+    const p = by.get(n.parentId), a = at(p), v = rel.get(n.id), pv = rel.get(p.id);
+    return (pos[n.id] = { x: a.x + v.x - pv.x, y: a.y + v.y - pv.y });
+  };
+  nodes.forEach(at);
   return pos;
 }
+// </layout>
 
 // 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
@@ -429,8 +467,8 @@ function SearchBox({ text, onSearch, onClose }) {
   );
 }
 
-// 채팅의 문답 하나 또는 채팅 전체 삭제 확인
-function DropDialog({ title, note, onDrop, onClose }) {
+// 채팅의 문답 하나 또는 채팅 전체 삭제 확인. 지도 전체 새로 정렬 확인에도 쓴다
+function DropDialog({ title, note, ok = '삭제', tone = 'danger', error = ERR_DEL, onDrop, onClose }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const submit = async (e) => {
@@ -443,8 +481,8 @@ function DropDialog({ title, note, onDrop, onClose }) {
       <form onSubmit={submit}>
         <h2 id="dropTitle">{title}</h2>
         <p className="note">{note}</p>
-        {failed && <div className="err" role="alert">{ERR_DEL}</div>}
-        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn danger" disabled={busy}>삭제</button></div>
+        {failed && <div className="err" role="alert">{error}</div>}
+        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className={`btn ${tone}`} disabled={busy}>{ok}</button></div>
       </form>
     </dialog>
   );
@@ -506,6 +544,10 @@ function App() {
   const chatIds = useRef({}); // 화면의 대화(view) → 대화 파일 id
   const [map, setMap] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [chatMin, setChatMin] = useState(false);
+  const folded = mapOpen && chatMin; // 채팅은 지도가 열린 동안에만 접힌다
+  useEffect(() => { if (!mapOpen) setChatMin(false); }, [mapOpen]);
+  const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
   const [view, setView] = useState(null); // null = 빈 새 대화
@@ -526,6 +568,9 @@ function App() {
   const [menu, setMenu] = useState(null); // 우클릭 메뉴: {x, y, node} 또는 {x, y, link}
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
   const [del, setDel] = useState(null); // 지우려는 지식
+  const [sorting, setSorting] = useState(false); // 전체 새로 정렬 확인창
+  const [backup, setBackup] = useStored('placesBackup', null); // 직전 정렬이 비운 위치. null = 되돌릴 것 없음
+  const recenter = useRef(false); // 정렬·되돌리기 뒤에만 지도를 다시 가운데로
   const [moving, setMoving] = useState(null); // 상위를 바꿀 지식: {x, y, node}
   const [drop, setDrop] = useState(null); // 지우려는 문답: {v, id, at}
   const [box, setBox] = useState(null); // 오른쪽 끌기로 고르는 영역(화면 좌표)
@@ -546,7 +591,7 @@ function App() {
   const marked = useMemo(() => nodes.map((n) => ({ ...n, className: [n.data.weak && 'weak', hits && (hits.includes(n.id) ? 'hit' : 'miss')].filter(Boolean).join(' ') })), [nodes, hits]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
-  const pos = map ? layout(map.nodes) : {};
+  const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
   const titleOf = (id) => map.nodes.find((n) => n.id === id)?.title;
   const load = async () => { setMap(await api.listMap()); };
   const loadRecent = async () => { setRecent(await api.listChats()); };
@@ -556,15 +601,14 @@ function App() {
   const place = () => {
     const el = mapRef.current;
     if (!el || !map?.nodes.length) return;
-    const p = layout(map.nodes);
     const z = rf.getZoom();
-    const at = p[focus.current];
+    const at = pos[focus.current];
     focus.current = null;
     if (at) {
       rf.setViewport({ x: el.clientWidth / 2 - at.x * z, y: el.clientHeight / 2 - at.y * z, zoom: z });
       return;
     }
-    const xs = Object.values(p).map((v) => v.x), ys = Object.values(p).map((v) => v.y);
+    const xs = Object.values(pos).map((v) => v.x), ys = Object.values(pos).map((v) => v.y);
     rf.setViewport({ x: el.clientWidth / 2 - (Math.min(...xs) + Math.max(...xs)) / 2 * z, y: el.clientHeight / 2 - (Math.min(...ys) + Math.max(...ys)) / 2 * z, zoom: z });
   };
   // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
@@ -572,17 +616,17 @@ function App() {
   useEffect(() => { window.addEventListener('resize', place); return () => window.removeEventListener('resize', place); }, [map]);
   useEffect(() => {
     if (!map) return;
-    const at = layout(map.nodes);
     setNodes((old) => stacked(map.nodes).map((n, z) => {
       const was = old.find((o) => o.id === n.id);
-      return { ...was, id: n.id, type: 'k', position: at[n.id], zIndex: z, data: { title: n.title, summary: n.summary, label: n.label, weak: n.weak } };
+      return { ...was, id: n.id, type: 'k', position: pos[n.id], zIndex: z, data: { title: n.title, summary: n.summary, label: n.label, weak: n.weak } };
     }));
+    if (recenter.current) { recenter.current = false; place(); }
   }, [map]);
   const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
   useEffect(() => { stick.current = true; }, [view]);
-  useEffect(() => { if (logRef.current && stick.current) logRef.current.scrollTop = 1e6; }, [views, view]);
+  useEffect(() => { if (logRef.current && stick.current) logRef.current.scrollTop = 1e6; }, [views, view, folded]);
   // 입력창 높이를 내용에 맞춘다(최대 높이는 CSS)
-  useEffect(() => { const el = qRef.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [q, mapOpen, chatW]);
+  useEffect(() => { const el = qRef.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [q, mapOpen, chatW, folded]);
 
   const add = (...items) => items.map((x) => ({ ...x, id: ++seq.current }));
   const push = (v, items) => setViews((s) => ({ ...s, [v]: [...(s[v] || []), ...items] }));
@@ -618,6 +662,7 @@ function App() {
   }
 
   async function openChat(id) {
+    setChatMin(false);
     const open = Object.keys(views).find((v) => chatIds.current[v] === id);
     if (open) { setView(open); return; }
     const turns = await api.readChat(id);
@@ -701,6 +746,19 @@ function App() {
   const waiting = (id) => Object.entries(views).some(([v, items]) => chatIds.current[v] === id && items.some((x) => x.t === 'wait'));
 
   const savePlaces = async (moved) => { await api.place(moved.map((n) => ({ id: n.id, ...n.position }))); await load(); };
+  // 끄는 동안 옮긴 적 없는 자식이 상위를 따라온다(저장은 끈 노드만)
+  const follow = (_e, _n, dragged) => {
+    const now = new Map(dragged.map((n) => [n.id, n.position]));
+    const at = layout(map.nodes.map((n) => ({ ...n, ...now.get(n.id) })));
+    setNodes((old) => old.map((n) => (now.has(n.id) ? n : { ...n, position: at[n.id] })));
+  };
+  // 옮긴 위치를 모두 비우고 items만 다시 놓는다. 성공한 뒤에만 백업을 바꾼다
+  const resetPlaces = async (items, nextBackup) => {
+    await api.resetPlaces(items);
+    setBackup(nextBackup);
+    recenter.current = true;
+    await load();
+  };
   const connect = async (c) => { if (c.source !== c.target) { await api.link(c); await load(); } };
   const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
   // 바탕 오른쪽 끌기: 영역에 걸린 노드를 고르고 카테고리 입력창을 띄운다(React Flow의 영역 선택은 왼쪽 버튼 전용)
@@ -733,8 +791,11 @@ function App() {
 
   const has = map && map.nodes.length > 0;
   const family = (id) => [id, ...map.nodes.filter((n) => n.parentId === id).flatMap((n) => family(n.id))]; // 자기와 자손
-  const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target, sourceHandle: 'b', targetHandle: 't' }))
-    .concat((map?.links || []).map((l) => ({ ...l, id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
+  const pinned = map?.nodes.filter(isMoved) || []; // 직접 옮긴 지식
+  const spot = new Map(nodes.map((n) => [n.id, n.position])); // 끄는 동안에도 선의 변이 따라 바뀌게 화면 위치를 본다
+  const sides = (e) => facing(spot.get(e.source) || pos[e.source], spot.get(e.target) || pos[e.target]);
+  const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target, ...sides(e) }))
+    .concat((map?.links || []).map((l) => ({ ...l, ...sides(l), id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
 
   // 저장한 답이 지도 어디에 있는지. 그 지식이 지워졌으면 글을 감춘다
   // shortcut: 이번에 연 화면에서 저장한 답만 안다. 지난 대화에도 보이려면 대화 파일에 지식 id를 남긴다.
@@ -780,7 +841,7 @@ function App() {
       <div className="drag" />
       <nav className="side" ref={sideRef} aria-label="메뉴">
         <div className="shead"><button className="x" id="collapse" aria-label={min ? '메뉴 펴기' : '메뉴 접기'} aria-expanded={!min} onClick={() => setMin(!min)}>{PANEL}</button></div>
-        <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { setView(null); qRef.current.focus(); }}>{icon(<path d="M12 5v14M5 12h14" />)}<span>새 채팅</span></button>
+        <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{icon(<path d="M12 5v14M5 12h14" />)}<span>새 채팅</span></button>
         <button className="item" id="mapToggle" aria-label="지식 지도" title={min ? '지식 지도' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
           {icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>)}<span>지식 지도</span></button>
         <div className="cap">최근 대화</div>
@@ -792,7 +853,7 @@ function App() {
           </div>))}</div>
       </nav>
       <Divider id="d1" label="메뉴 폭 조절" dir={1} width={() => width(sideRef)} onWidth={(w) => setSideW(clamp(w, 200, 360))} />
-      <div className={'main' + (mapOpen ? ' open' : '')} id="main" ref={mainRef}>
+      <div className={'main' + (mapOpen ? ' open' : '') + (folded ? ' folded' : '')} id="main" ref={mainRef}>
         {mapOpen && (<>
           {/* 지도를 누르면 입력란 초점을 풀어 Space+끌기가 되게 한다 */}
           <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
@@ -802,7 +863,7 @@ function App() {
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
-              onNodeDragStop={(_e, _n, moved) => savePlaces(moved)}
+              onNodeDrag={follow} onNodeDragStop={(_e, _n, dragged) => savePlaces(dragged)}
               connectionMode={ConnectionMode.Loose} onConnect={connect} isValidConnection={(c) => c.source !== c.target}
               onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
               onEdgeContextMenu={(e, edge) => { if (edge.className === 'link') menuAt(e, { link: edge }); else e.preventDefault(); }}
@@ -816,18 +877,20 @@ function App() {
               <div className="empty" id="empty">
                 <h2>첫 질문을 해 보세요</h2>
                 <p>질문하고 저장하면 여기에 지식이 가지로 쌓여요.</p>
-                <div className="chips" id="examples">{EXAMPLES.map((t) => <button key={t} onClick={() => { setQ(t); setNoQ(false); qRef.current.focus(); }}>{t}</button>)}</div>
+                <div className="chips" id="examples">{EXAMPLES.map((t) => <button key={t} onClick={() => { showChat(); setQ(t); setNoQ(false); qRef.current.focus(); }}>{t}</button>)}</div>
               </div>
             )}
             <div className="bar" id="mapbar">
+              {has && <button className="btn" id="sortAll" disabled={!pinned.length} onClick={() => setSorting(true)}>전체 새로 정렬</button>}
+              {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
               {has && <button className="x" id="searchOpen" aria-label="지식 검색" title="지식 검색" onClick={() => setSearching(true)}>{FIND}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
             {box && <div className="marquee" style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} />}
           </section>
-          <Divider id="d2" label="지도와 채팅 폭 조절" dir={-1} width={() => width(chatRef) - freed}
-            onWidth={(w) => setChatW(clamp(w, 320, Math.max(320, width(mainRef) - 365 - freed)))} />
+          {!folded && <Divider id="d2" label="지도와 채팅 폭 조절" dir={-1} width={() => width(chatRef) - freed}
+            onWidth={(w) => setChatW(clamp(w, 320, Math.max(320, width(mainRef) - 365 - freed)))} />}
         </>)}
         <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">
           <div className="log" id="log" ref={logRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
@@ -854,6 +917,10 @@ function App() {
             </div>
           </form>
         </section>
+        <div className="bar" id="chatbar">
+          <button className="x" id="chatFold" aria-label={folded ? '채팅 펴기' : '채팅 접기'} title={folded ? '채팅 펴기' : '채팅 접기'} aria-expanded={!folded} onMouseDown={noFocus}
+            onClick={() => { setChatMin(!folded); if (!folded) setMapOpen(true); }}>{CHAT_PANEL}</button>
+        </div>
       </div>
       {tplOpen && <TemplateBox value={tpl.id} onPick={setTpl} onClose={() => setTplOpen(false)} />}
       {menu && (
@@ -892,6 +959,9 @@ function App() {
         );
       })()}
       {searching && <SearchBox text={find} onSearch={runSearch} onClose={() => setSearching(false)} />}
+      {sorting && <DropDialog title="전체를 새로 정렬할까요?" ok="정렬" tone="pri" error={ERR_SORT}
+        note={`직접 옮긴 지식 ${pinned.length}개의 위치가 새 배치로 바뀌어요. 되돌리기를 누르면 정렬 전 배치로 돌아가요.${backup ? ' 이전 정렬의 되돌리기 기록은 사라져요.' : ''}`}
+        onDrop={async () => { await resetPlaces([], pinned.map(({ id, x, y }) => ({ id, x, y }))); setSorting(false); }} onClose={() => setSorting(false)} />}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
       {drop && (drop.chat
         ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}

@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 18,
   "approach": 1,
-  "status": "done",
+  "status": "dev",
   "history": [
     {
       "iter": 1,
@@ -417,13 +417,29 @@
     {
       "event": "review-skipped",
       "iter": 18
+    },
+    {
+      "event": "improve",
+      "round": 18,
+      "items": "1 사방으로 뻗는 배치, 2 옮긴 지식 유지·자식 따라옴, 3 전체 새로 정렬·되돌리기, 4 연관선 점선·변 자동",
+      "after_iter": 18
+    },
+    {
+      "event": "skip",
+      "round": 18,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
     }
   ],
-  "updated": 1795749684,
+  "updated": 1795761332,
   "gates": {
     "dev": {
-      "iter": 17,
-      "sid": "536dd561-eb99-4ae4-8601-0d1c04a11d58"
+      "iter": 18,
+      "sid": "24df249b-ee46-4d93-bde4-4dc76addc9a3"
     },
     "tester": {
       "iter": 1,
@@ -620,8 +636,8 @@
       "T72"
     ]
   },
-  "round": 17,
-  "round_start": 17,
+  "round": 18,
+  "round_start": 18,
   "skip": [
     "analyst",
     "review",

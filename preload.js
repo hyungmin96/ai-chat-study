@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   removeChat: (chatId) => ipcRenderer.invoke('removeChat', chatId),
   rename: (id, title) => ipcRenderer.invoke('rename', id, title),
   place: (items) => ipcRenderer.invoke('place', items),
+  resetPlaces: (items) => ipcRenderer.invoke('resetPlaces', items),
   label: (ids, text) => ipcRenderer.invoke('label', ids, text),
   link: (item) => ipcRenderer.invoke('link', item),
   unlink: (source, target) => ipcRenderer.invoke('unlink', source, target),

@@ -52,7 +52,29 @@ const components = {
   table: ({ children }) => <div className="scroll"><table>{children}</table></div>,
 };
 
+// 목록·문단 맨 앞의 개념(굵은 글씨 또는 `이름: `)에 .term을 붙인다. 번호 목록은 제외하고 저장 내용은 그대로다.
+const NAME = /^[^:\n.!?]{1,30}(?=:\s)/;
+const term = (n) => Object.assign(n, { data: { hProperties: { className: ['term'] } } });
+function lead(p, bullet) {
+  const [a, b] = p.children;
+  if (a?.type === 'strong') {
+    // 문단의 굵은 글씨는 콜론이 붙은 것만
+    if (bullet || /:\s*$/.test(a.children.at(-1)?.value || '') || /^\s*:/.test(b?.value || '')) term(a);
+  } else if (a?.type === 'text') {
+    const name = a.value.match(NAME)?.[0];
+    if (name) p.children.splice(0, 1, term({ type: 'strong', children: [{ type: 'text', value: name }] }), { type: 'text', value: a.value.slice(name.length) });
+  }
+}
+function terms() {
+  const walk = (node, ordered) => node.children?.forEach((c, i) => {
+    const item = node.type === 'listItem';
+    if (c.type === 'paragraph' && (!item || (i === 0 && !ordered))) lead(c, item);
+    walk(c, c.type === 'list' ? c.ordered : ordered);
+  });
+  return (tree) => walk(tree);
+}
+
 export default memo(function Md({ text, className }) {
   // singleTilde: 물결표 하나(2~5일)는 범위 표기라 취소선으로 그리지 않는다
-  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }]]}components={components}>{text}</ReactMarkdown></div>;
+  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], terms]} components={components}>{text}</ReactMarkdown></div>;
 });

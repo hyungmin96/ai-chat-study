@@ -254,6 +254,11 @@ function open(file) {
     db.prepare('insert into looks(node_id, x, y) values (?, ?, ?) on conflict(node_id) do update set x = excluded.x, y = excluded.y')
       .run(mustNode(id).id, x, y);
   }));
+  // 옮긴 위치를 모두 비우고 items만 다시 놓는다(전체 새로 정렬: [], 되돌리기: 백업). 그사이 사라진 지식은 건너뛴다
+  const resetPlaces = db.transaction((items) => {
+    db.prepare('update looks set x = null, y = null').run();
+    place(items.filter((i) => hasNode(i.id)));
+  });
   // 상위 카테고리 라벨. 빈 값이면 뗀다
   const label = db.transaction((ids, text) => ids.forEach((id) =>
     db.prepare('insert into looks(node_id, label) values (?, ?) on conflict(node_id) do update set label = excluded.label')
@@ -267,7 +272,7 @@ function open(file) {
   };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, label, link, unlink };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink };
 }
 
 module.exports = { open };

@@ -18,7 +18,7 @@ button:disabled{cursor:not-allowed}
 .side{background:var(--side);display:flex;flex-direction:column;gap:2px;padding:4px 10px 12px;overflow:hidden}
 /* 제목 줄 대신 창을 끄는 띠 */
 .drag{position:fixed;inset:0 0 auto;height:var(--title);-webkit-app-region:drag}
-#collapse{position:relative;z-index:10;-webkit-app-region:no-drag}
+#collapse{position:relative;z-index:10;margin-right:-8px;-webkit-app-region:no-drag}
 /* 위쪽 버튼은 고정하고 최근 대화만 스크롤한다 */
 #recent{display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;overflow:auto}
 .item{font-size:var(--fs);display:flex;flex:none;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);text-align:left}
@@ -39,6 +39,7 @@ button:disabled{cursor:not-allowed}
 .app.min #d1{visibility:hidden}
 /* 접으면 창 버튼(닫기·최소화·전체화면) 아래로 충분히 내린다 */
 .app.min .shead{justify-content:center;padding-top:48px}
+.app.min #collapse{margin-right:0}
 .cap{flex:none;color:var(--mute);font-size:var(--fs-keep);padding:18px 10px 4px}
 .div{background:var(--divider);width:1px;justify-self:center;position:relative;cursor:col-resize;touch-action:none}
 .div::after{content:"";position:absolute;inset:0 -4px;z-index:9}
@@ -49,9 +50,13 @@ button:disabled{cursor:not-allowed}
 #d1:hover{border-right:2px solid var(--line)}
 #d1:focus-visible{border-right:3px solid var(--accent)}
 #d2{margin-top:calc(-1 * var(--title))}
-.main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;padding-top:var(--title)}
+.main{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;padding-top:var(--title)}
 /* min()·%는 좁은 창에서 채팅이 잘리지 않게 한다 */
 .main.open{grid-template-columns:minmax(min(360px,50%),1fr) 5px clamp(min(320px,45%),calc(var(--chat-w) + var(--freed,0px)),max(min(320px,45%),calc(100% - 365px)))}
+/* 접은 채팅: 접은 메뉴와 같은 폭의 띠에 버튼만 남긴다 */
+.main.open.folded{grid-template-columns:minmax(0,1fr) var(--rail-w)}
+.folded .chat{margin-top:calc(-1 * var(--title));border-left:1px solid var(--divider)}
+.folded .chat>*{display:none!important}
 /* 채팅 */
 /* 위 여백은 스크롤 영역 밖이라 글이 지도 버튼 높이까지 올라오지 않는다 */
 .chat{display:flex;flex-direction:column;min-height:0;position:relative;padding-top:16px}
@@ -70,9 +75,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .send{width:24px;height:24px;padding:0;border-radius:var(--ctl);border:0;background:var(--pri);color:var(--pri-ink);display:grid;place-items:center}
 .send svg{width:14px;height:14px}
 .send:disabled{background:var(--hover);color:var(--mute)}
-.mic{width:24px;height:24px;padding:0;border:0;border-radius:var(--ctl);background:none;color:var(--ink);display:grid;place-items:center}
+.mic{width:24px;height:24px;padding:0;border:0;border-radius:var(--ctl);background:none;color:var(--pri);display:grid;place-items:center}
 .mic:hover{background:var(--hover)}
-.mic svg{width:18px;height:18px;stroke-width:2.2}
+.mic svg{width:18px;height:18px;stroke-width:1.8}
 .mic.on{color:var(--err)}
 .mic:disabled{opacity:.4}
 .outside{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding-top:6px}
@@ -96,6 +101,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .md :is(h1,h2,h3,h4){margin:16px 0 6px;line-height:1.4}.md h1{font-size:20px}.md h2{font-size:18px}.md :is(h3,h4){font-size:16px}
 .md :is(ul,ol){margin:8px 0;padding-left:22px}
 .md strong{font-weight:400;color:#fff}
+.md .term{background:rgba(217,119,87,.16);color:#fff;border-radius:4px;padding:1px 5px;-webkit-box-decoration-break:clone}
 .md a{color:var(--accent)}
 .md code{background:var(--box);border-radius:4px;padding:1px 5px;font-size:var(--fs)}
 .md pre{overflow:auto;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:10px 12px}
@@ -170,7 +176,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__handle::after{content:"";position:absolute;inset:-4px}
 .map :is(.react-flow__node:hover .react-flow__handle,.react-flow__handle.connectingfrom,.react-flow__handle.connectingto){opacity:1}
 .react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
-.react-flow__edge.link .react-flow__edge-path{stroke:var(--accent);stroke-width:1.5;opacity:1}
+.react-flow__edge.link .react-flow__edge-path{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 5;opacity:1}
 .map .react-flow__connection-path{stroke:var(--accent);stroke-width:1.5}
 .node{display:block;width:max-content;max-width:200px;min-height:44px;word-break:keep-all;padding:11px 28px;background:var(--box);border:1.5px solid var(--line);border-radius:var(--node);text-align:center}
 .node b{display:block;font-size:13px;font-weight:500}
@@ -217,6 +223,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .chips button{border:1px solid var(--line);background:var(--box);border-radius:var(--ctl);min-height:40px;padding:0 14px;font-size:var(--fs)}
 .bar{position:absolute;top:4px;right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;z-index:4}
 .bar>*{-webkit-app-region:no-drag}
+#mapbar .btn:not(:disabled){background:var(--box)}
+#mapbar .btn:hover:not(:disabled){background:var(--hover)}
 .spot{width:min(560px,calc(100% - 32px));margin:18vh auto auto;padding:0;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 60px #000a}
 .spot::backdrop{background:#0004}
 .spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
@@ -273,6 +281,9 @@ dialog{-webkit-app-region:no-drag}
  .main{padding-top:0}
  .main.open{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
  .main.open .chat{border-top:1px solid var(--divider)}
+ .main.open.folded{grid-template-rows:minmax(0,1fr)}
+ .folded .chat{margin-top:0}
+ .main.open:not(.folded) .map .bar{right:66px}
  .hello,.open .hello{font-size:19px}
  .empty{justify-content:flex-start;overflow:auto;padding:70px 14px;gap:8px}.empty h2{font-size:18px}
  .map:has(#empty) :is(.zoom,.bar){display:none}

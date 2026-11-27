@@ -68,6 +68,7 @@ ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
 });
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); detail?.reload(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
+ipcMain.handle('resetPlaces', (_e, items) => db.resetPlaces(items));
 ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 // 선이 바뀌면 열려 있는 지식 창의 비친 문답도 바뀐다
 ipcMain.handle('link', (_e, item) => { db.link(item); detail?.reload(); });

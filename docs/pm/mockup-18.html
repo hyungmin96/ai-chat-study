@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>목업 18 · 브레인스토밍 배치</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--box:#303030;--deep:#121212;--hover:#3b3b3b;--line:#454545;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+header{padding:8px 14px;background:var(--deep);border-bottom:1px solid var(--line)}
+header p{margin:0 0 6px}header small{color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{min-height:34px;padding:0 12px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit}
+button:hover:not(:disabled){background:var(--hover)}button:disabled{opacity:.4}
+#map{position:relative;flex:1;overflow:hidden;touch-action:none;cursor:grab;background:radial-gradient(#ffffff14 1px,transparent 1px) 0 0/24px 24px}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#edges{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+.tree{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
+.link{fill:none;stroke:var(--accent);stroke-width:1.5}
+.dash .link{stroke-dasharray:6 5}
+.node{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:200px;min-height:44px;padding:11px 28px;background:var(--box);border:1.5px solid var(--line);border-radius:10px;text-align:center;font-size:13px;font-weight:500;word-break:keep-all;user-select:none;cursor:pointer}
+.node small{display:block;font-size:14px;color:var(--err);font-weight:400}
+.mark .node.moved{outline:1.5px dashed var(--accent);outline-offset:4px}
+#bar{position:absolute;right:10px;top:10px;display:flex;gap:8px}
+dialog{width:min(380px,calc(100% - 32px));padding:20px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px;font-size:17px}
+dialog div{display:flex;gap:8px;justify-content:flex-end}
+</style></head><body>
+<header>
+<p><b>목업: 여기서는 AI 호출·저장이 일어나지 않는다</b> <small>· 지식 제목과 연결은 모두 예시</small></p>
+<div class="tools">
+<span>시험용:</span>
+<select id="parent" aria-label="새 지식의 상위"></select><button id="add">새 지식 추가</button>
+<button id="many">지식 많은 예시</button><button id="reset">처음으로</button>
+<label><input type="checkbox" id="marks" checked> 직접 옮긴 지식 표시(목업 전용)</label>
+<label><input type="checkbox" id="dash" checked> 연관선 점선</label>
+</div>
+<small id="status" role="status"></small>
+</header>
+<main id="map" class="mark dash" aria-label="지식 지도">
+<div id="world"><svg id="edges"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d97757"/></marker></defs><g id="paths"></g></svg><div id="nodes"></div></div>
+<div id="bar"><button id="sort">전체 새로 정렬</button><button id="undo">되돌리기</button><button disabled title="지금 앱의 검색(목업에서는 동작 안 함)">검색</button></div>
+</main>
+<dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle">전체를 새로 정렬할까요?</h2><p id="askText"></p><form method="dialog"><div><button value="no">취소</button><button value="yes">정렬</button></div></form></dialog>
+<script>
+// <layout>
+// 가운데에서 사방으로: 만든 순서대로 빈 자리를 잡아, 새 지식이 생겨도 같은 덩어리의 기존 지식은 움직이지 않는다
+const W = 220, H = 90, GAP = 300;
+const ROOT_DIRS = [200, 340, 90, 160, 20, 270, 230, 310, 130, 50];
+const TURNS = [0, 40, -40, 80, -80];
+const isMoved = (n) => n.x != null && n.y != null;
+function layout(nodes) {
+  const by = new Map(nodes.map((n) => [n.id, n]));
+  const rel = new Map(); // 덩어리 안에서의 자리(직접 옮긴 위치는 보지 않는다)
+  const place = (n) => {
+    if (rel.has(n.id)) return rel.get(n.id);
+    const p = by.get(n.parentId);
+    if (!p) { rel.set(n.id, { x: 0, y: 0, root: n.id }); return rel.get(n.id); }
+    const at = place(p);
+    const g = rel.get(p.parentId);
+    const dirs = g ? TURNS.map((t) => Math.atan2(at.y - g.y, at.x - g.x) + t * Math.PI / 180) : ROOT_DIRS.map((d) => d * Math.PI / 180);
+    const taken = [...rel.values()].filter((o) => o.root === at.root);
+    for (let ring = 1; ; ring++) for (const a of dirs) {
+      const x = Math.round(at.x + Math.cos(a) * 260 * ring), y = Math.round(at.y + Math.sin(a) * 150 * ring);
+      if (taken.some((o) => Math.abs(o.x - x) < W && Math.abs(o.y - y) < H)) continue;
+      rel.set(n.id, { x, y, root: at.root });
+      return rel.get(n.id);
+    }
+  };
+  nodes.forEach(place);
+  const pos = {};
+  let edge = null;
+  // 최상위 덩어리는 만든 순서로 가로로 나란히. 옮긴 최상위도 자기 자리는 비워 둬 다른 덩어리가 밀려오지 않는다
+  nodes.filter((n) => !by.has(n.parentId)).forEach((r) => {
+    const xs = [...rel.values()].filter((v) => v.root === r.id).map((v) => v.x);
+    const x = edge == null ? 0 : edge + GAP - Math.min(...xs);
+    edge = x + Math.max(...xs);
+    pos[r.id] = isMoved(r) ? { x: r.x, y: r.y } : { x, y: 0 };
+  });
+  // 옮긴 지식은 그 자리, 나머지는 상위의 실제 위치를 따라간다
+  const at = (n) => {
+    if (pos[n.id]) return pos[n.id];
+    if (isMoved(n)) return (pos[n.id] = { x: n.x, y: n.y });
+    const p = by.get(n.parentId), a = at(p), v = rel.get(n.id), pv = rel.get(p.id);
+    return (pos[n.id] = { x: a.x + v.x - pv.x, y: a.y + v.y - pv.y });
+  };
+  nodes.forEach(at);
+  return pos;
+}
+// </layout>
+
+const make = (rows) => rows.map(([id, title, parentId, extra]) => ({ id, title, parentId, ...extra }));
+const BASE = () => ({ links: [['mvcc', 'phantom'], ['lock', 'mvcc'], ['btree', 'lock']], nodes: make([
+  ['iso', '트랜잭션 격리 수준', null], ['dirty', 'Dirty Read', 'iso'], ['phantom', 'Phantom Read', 'iso', { x: 330, y: 150 }], ['mvcc', 'MVCC', 'iso'],
+  ['uncommit', '커밋 전 읽기', 'dirty'], ['lock', '범위 잠금', 'phantom'], ['undo', 'Undo 로그', 'mvcc', { x: -300, y: 200, weak: true }],
+  ['index', '인덱스', null], ['btree', 'B+Tree', 'index'], ['cover', '커버링 인덱스', 'index']]) });
+const MANY = () => {
+  const d = BASE();
+  for (let i = 1; i <= 36; i++) d.nodes.push({ id: 'm' + i, title: `예시 지식 ${i}`, parentId: i <= 10 ? 'iso' : 'm' + (1 + (i % 6)) });
+  return d;
+};
+
+let data = BASE(), backup = null, view = { x: 0, y: 0, z: 0.9 }, seq = 0, drag = null;
+const $ = (id) => document.getElementById(id);
+const map = $('map');
+const el = (tag, attrs) => Object.assign(document.createElement(tag), attrs);
+
+function render() {
+  const pos = layout(data.nodes);
+  $('world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+  $('nodes').replaceChildren(...data.nodes.map((n) => {
+    const b = el('button', { className: 'node' + (isMoved(n) ? ' moved' : ''), textContent: n.title });
+    b.dataset.id = n.id;
+    Object.assign(b.style, { left: pos[n.id].x + 'px', top: pos[n.id].y + 'px' });
+    if (n.weak) b.append(el('small', { textContent: '헷갈림' }));
+    return b;
+  }));
+  const size = {};
+  for (const b of $('nodes').children) size[b.dataset.id] = [b.offsetWidth / 2, b.offsetHeight / 2];
+  // 선은 두 지식의 방향에 가까운 변끼리 잇는다
+  const curve = (s, t, cls) => {
+    const a = pos[s], b = pos[t], dx = b.x - a.x, dy = b.y - a.y, flat = Math.abs(dx) > Math.abs(dy) * 1.4;
+    const k = Math.sign(flat ? dx : dy) || 1;
+    const p = flat ? [a.x + k * size[s][0], a.y] : [a.x, a.y + k * size[s][1]];
+    const q = flat ? [b.x - k * size[t][0], b.y] : [b.x, b.y - k * size[t][1]];
+    const m = flat ? (p[0] + q[0]) / 2 : (p[1] + q[1]) / 2;
+    const c = flat ? `${m} ${p[1]} ${m} ${q[1]}` : `${p[0]} ${m} ${q[0]} ${m}`;
+    return `<path class="${cls}" ${cls === 'link' ? 'marker-end="url(#arrow)"' : ''} d="M${p}C${c} ${q}"/>`;
+  };
+  $('paths').innerHTML = data.nodes.filter((n) => n.parentId).map((n) => curve(n.parentId, n.id, 'tree')).join('')
+    + data.links.map(([s, t]) => curve(s, t, 'link')).join('');
+  const count = data.nodes.filter(isMoved).length;
+  $('sort').disabled = !count; // 옮긴 것이 없을 때 정렬하면 되돌리기 기록이 빈 값으로 덮인다
+  $('undo').hidden = !backup;
+  const chosen = $('parent').value;
+  $('parent').replaceChildren(el('option', { value: '', textContent: '(새 최상위 지식)' }), ...data.nodes.map((n) => el('option', { value: n.id, textContent: n.title + ' 아래' })));
+  $('parent').value = chosen;
+  return count;
+}
+const say = (text) => { const count = render(); $('status').textContent = `직접 옮긴 지식 ${count}개${text ? ' · ' + text : ''}`; };
+function center() {
+  const p = Object.values(layout(data.nodes)), mid = (k) => (Math.min(...p.map((v) => v[k])) + Math.max(...p.map((v) => v[k]))) / 2;
+  view.x = map.clientWidth / 2 - mid('x') * view.z;
+  view.y = map.clientHeight / 2 - mid('y') * view.z;
+}
+
+$('add').onclick = () => {
+  const before = layout(data.nodes), parentId = $('parent').value || null;
+  data.nodes.push({ id: 'new' + ++seq, title: `새 지식 ${seq}`, parentId });
+  const after = layout(data.nodes);
+  const changed = Object.keys(before).filter((id) => before[id].x !== after[id].x || before[id].y !== after[id].y).length;
+  view.x = map.clientWidth / 2 - after['new' + seq].x * view.z; view.y = map.clientHeight / 2 - after['new' + seq].y * view.z;
+  say(`방금 추가로 위치가 바뀐 기존 지식 ${changed}개`);
+};
+$('sort').onclick = () => {
+  $('askText').textContent = `직접 옮긴 지식 ${data.nodes.filter(isMoved).length}개의 위치가 새 배치로 바뀌어요. 되돌리기를 누르면 정렬 전 배치로 돌아가요.${backup ? ' 이전 정렬의 되돌리기 기록은 사라져요.' : ''}`;
+  $('ask').returnValue = '';
+  $('ask').showModal();
+};
+$('ask').onclose = () => {
+  if ($('ask').returnValue !== 'yes') return;
+  backup = data.nodes.filter(isMoved).map((n) => [n.id, n.x, n.y]);
+  data.nodes.forEach((n) => { delete n.x; delete n.y; });
+  center(); say('새로 정렬했어요');
+};
+$('undo').onclick = () => {
+  data.nodes.forEach((n) => { delete n.x; delete n.y; });
+  backup.forEach(([id, x, y]) => Object.assign(data.nodes.find((n) => n.id === id) || {}, { x, y }));
+  backup = null; center(); say('정렬 전 배치로 되돌렸어요');
+};
+const start = (d) => { data = d(); backup = null; seq = 0; view.z = d === MANY ? 0.55 : 0.9; center(); say("처음에는 'Phantom Read'와 'Undo 로그'가 예전에 옮겨 둔 상태"); };
+$('many').onclick = () => start(MANY);
+$('reset').onclick = () => start(BASE);
+$('marks').onchange = (e) => map.classList.toggle('mark', e.target.checked);
+$('dash').onchange = (e) => map.classList.toggle('dash', e.target.checked);
+
+map.onpointerdown = (e) => {
+  if (e.button || e.target.closest('#bar')) return;
+  const id = e.target.closest('.node')?.dataset.id;
+  const from = id ? layout(data.nodes)[id] : { ...view };
+  drag = { id, from, sx: e.clientX, sy: e.clientY, on: false };
+  map.setPointerCapture(e.pointerId);
+};
+map.onpointermove = (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.on && Math.hypot(dx, dy) < 4) return;
+  drag.on = true;
+  if (drag.id) Object.assign(data.nodes.find((n) => n.id === drag.id), { x: Math.round(drag.from.x + dx / view.z), y: Math.round(drag.from.y + dy / view.z) });
+  else Object.assign(view, { x: drag.from.x + dx, y: drag.from.y + dy });
+  render();
+};
+map.onpointerup = map.onpointercancel = () => { if (drag?.on && drag.id) say(); drag = null; };
+map.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const z = Math.min(2, Math.max(0.1, view.z * Math.exp(-e.deltaY / 600)));
+  view = { x: mx - (mx - view.x) * z / view.z, y: my - (my - view.y) * z / view.z, z };
+  render();
+}, { passive: false });
+start(BASE);
+</script>
+</body></html>

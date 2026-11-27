@@ -1,4 +1,4 @@
-# 화면 구성 (구현 기준, 회차 16 + 2026-11-26 추가 요청)
+# 화면 구성 (구현 기준, 회차 17)
 ## 흐름
 ```mermaid
 flowchart LR
@@ -34,13 +34,15 @@ flowchart LR
 | 인사말 "무엇이 궁금한가요?" / `.hello` | 빈 대화에서만, 입력창 위 남은 공간 가운데(아이콘 없음). 입력창은 처음부터 하단 | - | - | C14, C21 | - |
 | 입력창 / `textarea#q` | 내용에 따라 높이 늘어남(최대 160px). Enter 전송, Shift+Enter 줄바꿈. 선택해도 테두리 색 그대로 | `send` | - | C2 | - |
 | 빈 입력 안내 "질문을 입력해 주세요." / `#qHint` | 빈칸 전송 시, 다시 입력하면 사라짐 | `send` | - | 개선 2-4 | - |
-| 보내기 / `#send` (24px, 760px 이하 44px) | 답 대기 중 비활성 | `api.ask(question, model, chatId, reqId)` → 고른 모델의 CLI, `답변지침.md`를 함께 보냄(핵심만, 이미지·표는 요청할 때만, 개념 질문에는 개념만). 모르거나 최신 정보가 필요하면 웹 검색. CLI의 사용자 설정은 끔(claude `--safe-mode`·codex `--ignore-user-config`, 전역 지침 파일은 프롬프트로 무시). 제한 180초 | 답을 받은 문답만 대화 파일에 한 줄(이전 문답을 함께 보냄), API 키 환경변수 제거 | C12, C27, C28 | - |
+| 보내기 / `#send` (24px, 760px 이하 44px) | 답 대기 중 비활성 | `api.ask(question, model, chatId, reqId, template)` → 고른 모델의 CLI, `답변지침.md`(+고른 템플릿 규칙)를 함께 보냄(핵심만, 이미지·표는 요청할 때만, 개념 질문에는 개념만). 모르거나 최신 정보가 필요하면 웹 검색. CLI의 사용자 설정은 끔(claude `--safe-mode`·codex `--ignore-user-config`, 전역 지침 파일은 프롬프트로 무시). 제한 180초 | 답을 받은 문답만 대화 파일에 한 줄(이전 문답을 함께 보냄), API 키 환경변수 제거 | C12, C27, C28 | - |
 | 음성 입력 / `#mic` (보내기 왼쪽, 24px, 760px 이하 44px, 아이콘 18px·선 2.2·밝은 글자색) | 눌러서 녹음, 다시 눌러 멈추면 받아쓴 글을 입력창 끝에 붙임(전송 안 함, 5분에서 자동 멈춤). 진행·실패 안내는 `#qHint`. 거의 무음이면 받아쓰지 않음 | `Mic`(mic.jsx) → `api.askMic`, `api.transcribe` → `whisper-cli`(src/speech.js, 한국어) | 녹음 임시 파일은 바로 삭제. 모델 파일 `<userData>/models/ggml-large-v3-turbo-q5_0.bin`, `brew install whisper.cpp` 필요 | 개선 10-10 | - |
 | 모델 선택 / `aria-label="모델"` | Claude Sonnet·Claude Haiku·Claude Opus·Codex·GPT·agy. 다음 질문·비교에 적용. 버튼·목록 12px 흐린 색 | `Combo`, `src/models.js` | localStorage `model` | C26 | - |
+| 템플릿 / `#tplBtn` "템플릿: <이름>"(자동 분류와 모델 선택 사이, 760px 이하 44px) | 답변 템플릿 창을 엶. 기본값 `기본` | `TemplateBox` | localStorage `template` | 개선 17-1·2 | 답변 템플릿 창 |
 | 자동 분류 / `#autoSort`(`role=switch`, 모델 선택 왼쪽) | 기본 켬. 켜면 답을 받는 즉시 AI가 제안한 곳(새 주제·새 가지·덧붙임)에 저장하고 카드 아이콘이 연한 초록 체크(이름 "저장됨"). 실패하면 `.err` 문구, 카드로 다시 저장. 끄면 저장하지 않고 카드 아이콘으로 직접 정함. 보낼 때의 설정을 따름. AI가 `knowledge:false`(퀴즈 요청·채점·답 제출·잡담)로 표시한 답은 켜져 있어도 저장하지 않음(카드로는 저장 가능, 값이 없으면 저장). 기존 지식의 하위 개념·다른 상황은 새 가지, 같은 질문의 보충만 덧붙임으로 제안받음(지식별 상위 id와 최근 질문 5개를 함께 보냄, 조건·시점만 다른 같은 개념은 형제 가지) | `send` → `api.save` | localStorage `autoSort`, entries | 개선 12-5, 13-1, 13-2 | - |
 | 내 질문 / `.me`, 모델 이름 / `.who`, 답 / `.ai.md` | 답은 CLI가 보내는 대로 그림(codex는 한 번에). 마크다운(물결표 하나는 글자 그대로, 두 개만 취소선), ```svg 도식(`img.svg`), https 이미지(실패 시 `.noimg`), 링크는 기본 브라우저. 맨 아래를 볼 때만 따라 스크롤. 위 16px은 스크롤 밖 | - | 지난 대화를 다시 열면 문답만 | C26, C29 | - |
 | 이미지 크게 보기 / `.zimg` → `dialog.light` | 답 속 웹 이미지·도식을 누르면 크게. Esc·바깥·✕로 닫음(지식 창·비교 화면 같음) | `Img`·`Light`(md.jsx) | - | 개선 8-4 | - |
 | 답 대기 / `.wait`, 오류 문구 / `.err` | "답을 기다리는 중…" → 첫 글부터 답 / 실패 시 받던 답 대신 한 줄 | - | 실패는 파일에 안 남김 | C2, C27 | - |
+| 답변 템플릿 창 / `dialog#tplDlg` | 기본·뼈대·잇기·예·비유·합침(원리 중심) 중 고르면 "철학이란 무엇인가" 저장 예시를 보여 줌(AI 호출 없음). `이 템플릿 사용`만 적용, `닫기`·Esc는 그대로. 760px 이하는 목록·예시를 위아래로 | `src/templates.js`, `src/template-examples.json` | - | 개선 17-1·3 | 채팅 |
 | 예전에 물은 것 / `.old` | 지도를 열고 그 노드를 가운데에 두고 선택·지식 창 | `focusNode` → `api.openNode` | relatedIds | C9 | 지식 창 |
 
 ## 저장 카드 (진입: 답 오른쪽 아래 카드 아이콘 `.cardBtn`)

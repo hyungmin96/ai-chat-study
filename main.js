@@ -72,10 +72,10 @@ ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 // 선이 바뀌면 열려 있는 지식 창의 비친 문답도 바뀐다
 ipcMain.handle('link', (_e, item) => { db.link(item); detail?.reload(); });
 ipcMain.handle('unlink', (_e, source, target) => { db.unlink(source, target); detail?.reload(); });
-ipcMain.handle('ask', async (e, question, model, chatId, reqId) => {
+ipcMain.handle('ask', async (e, question, model, chatId, reqId, template) => {
   const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
   const r = await ai.ask(question, nodes, chatId ? talks.read(chatId) : [], model,
-    (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); });
+    (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template);
   // 답을 받은 문답만 파일에 남긴다
   const { answer, tokens, situation, placement } = r; // 상황·저장 제안은 지난 대화에서도 카드를 만들 때 쓴다
   const at = new Date().toISOString(); // 문답 하나를 지울 때 이 값으로 찾는다

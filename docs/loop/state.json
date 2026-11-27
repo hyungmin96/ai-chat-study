@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 17,
+  "iter": 18,
   "approach": 1,
   "status": "done",
   "history": [
@@ -397,13 +397,33 @@
     {
       "event": "review-skipped",
       "iter": 17
+    },
+    {
+      "event": "improve",
+      "round": 17,
+      "items": "1 템플릿 선택 창, 2 선택 템플릿을 지침에 붙여 전송·유지, 3 철학 저장 예시",
+      "after_iter": 17
+    },
+    {
+      "event": "skip",
+      "round": 17,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 18
     }
   ],
-  "updated": 1795697261,
+  "updated": 1795749684,
   "gates": {
     "dev": {
-      "iter": 16,
-      "sid": "7792432b-9733-4f5b-9db8-93a80e8a0ebc"
+      "iter": 17,
+      "sid": "536dd561-eb99-4ae4-8601-0d1c04a11d58"
     },
     "tester": {
       "iter": 1,
@@ -600,8 +620,8 @@
       "T72"
     ]
   },
-  "round": 16,
-  "round_start": 16,
+  "round": 17,
+  "round_start": 17,
   "skip": [
     "analyst",
     "review",

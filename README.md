@@ -66,6 +66,8 @@ AI 호출은 각 CLI의 구독 로그인을 쓴다. 앱은 CLI를 부를 때 `AN
 
 답의 말투와 형식은 `답변지침.md`에서 고친다. 다음 질문부터 적용된다.
 
+입력창 아래 `템플릿`에서 개념 질문의 답 형식(기본·뼈대·잇기·예·비유·합침)을 고른다. 고른 템플릿의 규칙은 `답변지침.md` 뒤에 붙는다. 창의 예시는 `src/template-examples.json`에 저장한 답이라, 규칙을 고치면 예시도 다시 받는다.
+
 | 환경변수 | 용도 |
 |---|---|
 | `APP_DB` | DB 파일 경로. 기본값은 Electron userData의 `knowledge.db`. 대화 파일은 같은 폴더의 `chats/`에 둔다 |
@@ -88,6 +90,7 @@ preload.js           window.api 브리지
 src/
   ai.js              ask(...): 고른 모델의 CLI 하위 프로세스, 스트림 파싱, 답·저장 제안
   models.js          화면의 모델 이름 → CLI·모델 인자
+  templates.js       답변 템플릿 이름·설명·규칙(예시 답은 template-examples.json)
   store.js           better-sqlite3 지식 저장소(문답은 추가 전용 트리거, 사용자 삭제·제목 수정만 예외)
   chats.js           대화 파일(chats/<id>.jsonl)
   speech.js          whisper-cli 받아쓰기(녹음은 컴퓨터 밖으로 보내지 않고 임시 파일은 지움)

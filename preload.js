@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   search: (text) => ipcRenderer.invoke('search', text),
   grade: (entryId, result) => ipcRenderer.invoke('grade', entryId, result),
   save: (item) => ipcRenderer.invoke('save', item),
-  ask: (question, model, chatId, reqId) => ipcRenderer.invoke('ask', question, model, chatId, reqId),
+  ask: (question, model, chatId, reqId, template) => ipcRenderer.invoke('ask', question, model, chatId, reqId, template),
   onAskText: (cb) => on('askText', cb),
   split: (item) => ipcRenderer.invoke('split', item),
   merge: (from, to) => ipcRenderer.invoke('merge', from, to),

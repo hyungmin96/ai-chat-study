@@ -192,6 +192,21 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .dlg label{display:flex;align-items:center;gap:8px}
 .dlg input{accent-color:var(--accent)}
 .btn.danger{border-color:var(--err);color:var(--err)}
+.tplBtn{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-keep)}
+.tplBtn:hover{background:var(--hover)}
+.dlg.tplDlg{width:min(820px,calc(100% - 32px));height:min(620px,calc(100% - 32px));padding:16px;background:var(--side)}
+.tplDlg[open] form{height:100%}
+.tplDlg .tplBody{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;min-height:0}
+.tplDlg fieldset{border:0;margin:0;padding:0;overflow:auto}
+.tplDlg label{display:grid;grid-template-columns:18px 1fr;gap:0 8px;padding:10px;border-radius:var(--ctl);cursor:pointer}
+.tplDlg label:hover{background:var(--hover)}
+.tplDlg label:has(:checked){background:var(--line)}
+.tplDlg small{grid-column:2;color:var(--mute);font-size:var(--fs-keep)}
+.tplDlg .preview{display:flex;flex-direction:column;gap:12px;overflow:auto;background:var(--bg);border-radius:var(--ctl);padding:14px 18px}
+.tplDlg .preview>*{flex:none}
+.tplDlg .tag{margin:0;color:var(--mute);font-size:var(--fs-keep)}
+.tplDlg .row{justify-content:flex-end}
+.tplDlg .row .btn{flex:none}
 .react-flow__node.selected .node{border-color:var(--accent);box-shadow:0 0 0 .5px var(--accent)} /* 1.5 + 0.5 = 2px, 크기는 그대로 */
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
 .tip p{margin:0;font-size:var(--fs);line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
@@ -261,6 +276,7 @@ dialog{-webkit-app-region:no-drag}
  .hello,.open .hello{font-size:19px}
  .empty{justify-content:flex-start;overflow:auto;padding:70px 14px;gap:8px}.empty h2{font-size:18px}
  .map:has(#empty) :is(.zoom,.bar){display:none}
- .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,.savedAt{min-height:44px}
+ .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,.tplBtn,.savedAt{min-height:44px}
+ .tplDlg .tplBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:no-preference){.node,.item{transition:background .15s,border-color .15s}}

@@ -5,6 +5,8 @@ import { ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, P
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
+import TEMPLATES from '../templates';
+import EXAMPLE_ANSWERS from '../template-examples.json';
 import Md from './md';
 import Mic from './mic';
 
@@ -384,6 +386,31 @@ function DeleteDialog({ node, onDelete, onClose }) {
   );
 }
 
+// 답변 템플릿 고르기. 예시는 저장해 둔 답이라 AI를 부르지 않는다. `이 템플릿 사용`만 적용한다.
+function TemplateBox({ value, onPick, onClose }) {
+  const [sel, setSel] = useState(value);
+  const answer = EXAMPLE_ANSWERS[sel];
+  return (
+    <dialog className="dlg tplDlg" id="tplDlg" aria-labelledby="tplTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector(':checked').focus(); } }} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onPick(sel); onClose(); }}>
+        <h2 id="tplTitle">답변 템플릿</h2>
+        <div className="tplBody">
+          <fieldset aria-label="템플릿">
+            {TEMPLATES.map((t) => <label key={t.id}><input type="radio" name="template" value={t.id} checked={sel === t.id} onChange={() => setSel(t.id)} /><span>{t.name}</span><small>{t.desc}</small></label>)}
+          </fieldset>
+          <div className="preview" tabIndex={0} key={sel}>
+            <p className="tag">저장된 예시 · Claude Sonnet · {answer.length}자</p>
+            <div className="me">철학이란 무엇인가</div>
+            <Md className="ai" text={answer} />
+          </div>
+        </div>
+        <p className="note">개념 질문(‘~란 무엇인가’)에 적용돼요. 예시는 저장해 둔 답이라 지침을 고치거나 다른 모델을 고르면 실제 답이 다를 수 있어요.</p>
+        <div className="row"><button type="button" className="btn" onClick={onClose}>닫기</button><button className="btn pri">이 템플릿 사용</button></div>
+      </form>
+    </dialog>
+  );
+}
+
 // 지식 검색 상자(Spotlight처럼 화면 위쪽에 뜬다). Enter로 검색하고, Esc나 바깥을 누르면 닫기만 한다.
 function SearchBox({ text, onSearch, onClose }) {
   const [none, setNone] = useState(false);
@@ -492,6 +519,9 @@ function App() {
   const [storedModel, setModel] = useStored('model', MODEL_NAMES[0]);
   const model = MODEL_NAMES.includes(storedModel) ? storedModel : MODEL_NAMES[0];
   const [auto, setAuto] = useStored('autoSort', true); // 답을 받으면 AI가 제안한 곳에 바로 저장
+  const [storedTpl, setTpl] = useStored('template', TEMPLATES[0].id);
+  const tpl = TEMPLATES.find((t) => t.id === storedTpl) || TEMPLATES[0];
+  const [tplOpen, setTplOpen] = useState(false);
   const [nodes, setNodes, onNodesChange] = useNodesState([]); // 끌기·선택은 React Flow가 바꾸고, 내용은 map에서 맞춘다
   const [menu, setMenu] = useState(null); // 우클릭 메뉴: {x, y, node} 또는 {x, y, link}
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
@@ -573,7 +603,7 @@ function App() {
     push(v, [me, wait]);
     const off = api.onAskText((reqId, part) => { if (reqId === wait.id) swap(v, wait.id, [{ ...wait, model: used, text: part }]); });
     try {
-      const r = await api.ask(text, used, chatIds.current[v] || null, wait.id);
+      const r = await api.ask(text, used, chatIds.current[v] || null, wait.id, tpl.id);
       chatIds.current[v] = r.chatId;
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
       const wanted = auto && r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
@@ -819,11 +849,13 @@ function App() {
             <div className="outside">
               <button type="button" className="switch" id="autoSort" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}
                 title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답 아래 카드 버튼으로 직접 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>
+              <button type="button" className="tplBtn" id="tplBtn" aria-haspopup="dialog" onClick={() => setTplOpen(true)}><span>템플릿: {tpl.name}</span>{DOWN}</button>
               <Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" />
             </div>
           </form>
         </section>
       </div>
+      {tplOpen && <TemplateBox value={tpl.id} onPick={setTpl} onClose={() => setTplOpen(false)} />}
       {menu && (
         <Pop x={menu.x} y={menu.y} onClose={closeMenu} id="nodeMenu" role="menu">
           {menu.chat

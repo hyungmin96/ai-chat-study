@@ -38,6 +38,22 @@ const excerpt = (md) => md
   .split('\n').map((l) => l.replace(/^\s*(#+|>|[-*+]|\d+\.)\s+/, '').trim()).filter((l) => l && !l.startsWith('|') && !/^[-:\s]+$/.test(l)) // 표·구분선은 뺀다
   .slice(0, 3).join('\n').slice(0, 200);
 
+// 복습 예정일(회차 18). events는 시간순 {day, target, result}. 점검한 날의 끝에 대상별 마지막 결과 중 하나라도 헷갈려면
+// 다음 날(간격은 처음부터), 아니면 예정일이 된 뒤의 날만 다음 간격으로 올린다
+const STEPS = [3, 7, 14, 30];
+const addDays = (day, n) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function dueDay(events) {
+  const last = new Map();
+  let streak = 0, due = null;
+  events.forEach((e, i) => {
+    last.set(e.target, e.result);
+    if (events[i + 1]?.day === e.day) return;
+    if ([...last.values()].includes('unsure')) { streak = 0; due = addDays(e.day, 1); }
+    else if (!due || e.day >= due) due = addDays(e.day, STEPS[Math.min(streak++, STEPS.length - 1)]);
+  });
+  return due;
+}
+
 function open(file) {
   const db = new Database(file);
   db.pragma('foreign_keys = ON');
@@ -50,12 +66,29 @@ function open(file) {
   const hasNode = (id) => !!getNode(id);
   const mustNode = (id) => { const n = getNode(id); if (!n) throw new Error(`no such node: ${id}`); return n; };
 
+  // 지식별 점검 사건(지금 가진 문답 + 제목, 컴퓨터의 날짜). 제목의 target은 0(문답 id는 1부터)
+  function checks() {
+    const rows = db.prepare(`select node_id, date(created_at, 'localtime') as day, target, result from (
+      select e.node_id, g.created_at, g.id, g.entry_id as target, g.result from grades g join current_entries e on e.id = g.entry_id
+      union all select node_id, created_at, id, 0, result from node_grades) order by created_at, id`).all();
+    const by = new Map();
+    rows.forEach((r) => by.set(r.node_id, [...(by.get(r.node_id) || []), r]));
+    return by;
+  }
+
+  // due: 복습 예정일, checked: 마지막 점검일, titleUnsure: 제목의 마지막 점검이 헷갈려면 그 날
   function listMap() {
+    const by = checks();
+    const review = (id) => {
+      const events = by.get(id) || [];
+      const title = events.filter((e) => e.target === 0).at(-1);
+      return { due: dueDay(events), checked: events.at(-1)?.day || null, titleUnsure: title?.result === 'unsure' ? title.day : null };
+    };
     const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
       (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
       (exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure')
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
-      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, weak: !!weak, summary: excerpt(first || '') }));
+      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || '') }));
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes)`).all();

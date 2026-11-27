@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -139,6 +139,19 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 | T86 | 복사 예외 | 항목19 | 같은 DB 구성 | 대상 목록 → 새 그룹 빈 이름 → `병` → 이 지식만 → 원본에 덧붙임 | 자기 그룹 없음, 거절 글, 사본 1개, 사본 문답 불변 | 자동 | tests/e2e/round18.test.mjs::T86 |
 | T87 | 원형 노드 | 항목20 | 긴 제목 포함 3개 | 지도 → 떠올리기 → `?` | 104×104 원, 3줄 생략, 반지름 182·덩어리 224, 채점 버튼 원 아래 | 자동 | tests/e2e/round18.test.mjs::T87 |
 | T88 | 미니맵 원 | 항목21 | 3개 | 지도 열기 | `.mini circle.dot` 3개, r=52, 중심=지식 중심, rect 점 0 (필수) | 자동 | tests/e2e/round18.test.mjs::T88 |
+| T89 | 복습 예정일 | 항목22 | 지난 날짜 점검 기록을 가진 지식 13개 | 지도 열기 | `#reviewStart`가 `오늘 복습 6`(3→7→14→30일, 헷갈리면 다음 날·처음부터, 이른 알았어 무시, 하루 끝 결과) (필수) | 자동 | tests/e2e/round18-review.test.mjs::T89 |
+| T90 | 개수 선택·순서 | 항목23·24 | 대상 7개(헷갈림 2) | 버튼 → Esc → 버튼 → 전부 → `다음` 반복 | 선택지 `5개`·`전부 7개`, Esc로 닫힘, 헷갈림→예정일→만든 순, 끝 `본 지식 7개 · 알았어 0개` | 자동 | tests/e2e/round18-review.test.mjs::T90 |
+| T91 | 고른 개수 기억 | 항목23 | 대상 12개 | 5개 선택 → 앱 다시 켬 → 버튼 | 선택지 5·10·전부 12, 다시 켜면 `5개`가 눌린 상태 | 자동 | tests/e2e/round18-review.test.mjs::T91 |
+| T92 | 복습 진행 | 항목24 | 대상 3개 | 버튼 → Esc → 이어서 → 알았어·헷갈려·넘김 | 버튼 숨김, `.cur` 이동, 창 점검 켬, `다음 (i/3)`, `본 지식 3개 · 알았어 1개`, `오늘 복습 1` (필수) | 자동 | tests/e2e/round18-review.test.mjs::T92 |
+| T93 | 끝내기 | 항목24 | 대상 2개 | 버튼 → `끝내기` | 창 닫힘, `본 지식 0개 · 알았어 0개`, AI 호출 0 | 자동 | tests/e2e/round18-review.test.mjs::T93 |
+| T94 | 제목 줄 | 항목25 | 제목 헷갈림 1, 답 헷갈림 1 | 복습 창에서 제목 `알았어` | `#titleRow`는 제목 헷갈린 대상만, `node_grades` know, 지도 표시 사라짐 (필수) | 자동 | tests/e2e/round18-review.test.mjs::T94 |
+| T95 | 새 지식 점검 | 항목26 | 오늘 점검 1, 새 지식 2 | 버튼 → 다음 2번 | `새 지식 점검 2` → `1/2`, 만든 순, 끝 화면 | 자동 | tests/e2e/round18-review.test.mjs::T95 |
+| T96 | 비활성 | 항목23 | 모두 오늘 알았어 → 새 지식 2 추가 | `가리고 떠올리기` | `오늘 복습 0` 비활성, `새 지식 점검 2` 활성, 떠올리는 중 비활성 | 자동 | tests/e2e/round18-review.test.mjs::T96 |
+| T97 | 남은 대상 창 | 항목27 | 대상 2, 대상 아님 1 | hover·클릭 | 남은 대상은 풍선 없음·점검 켬·`다음`은 차례만, 대상 아니면 평소대로 (필수) | 자동 | tests/e2e/round18-review.test.mjs::T97 |
+| T98 | 복습 중 삭제 | 항목27 | 대상 3개 | 넘긴 것·차례·마지막 삭제 | `1/2` → `1/1`, `.cur` 이동, 창의 `다음 (1/1)` | 자동 | tests/e2e/round18-review.test.mjs::T98 |
+| T99 | 복습 종료·겹침 | 항목24·27 | 대상 2, 하위 1 | ⌘A → 지도 닫기 → 다시 시작 → 떠올리기 | 선택 줄과 상태 줄 안 겹침, 종료되고 창 닫힘 | 자동 | tests/e2e/round18-review.test.mjs::T99 |
+
+선택자(항목 22~27): `#reviewStart` `#reviewChoose`(버튼 `5개`·`10개`·`전부 n개`, 마지막에 고른 값 `aria-pressed`) `#review`(`이어서`·`끝내기`·`닫기`) `.react-flow__node.cur`, 지식 창 `#reviewNext` `#titleRow`.
 
 ## 제외
 - T17: 개선 회차 9 항목 6으로 대체

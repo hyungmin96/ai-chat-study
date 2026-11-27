@@ -40,6 +40,12 @@ contextBridge.exposeInMainWorld('api', {
   gradeNode: (id, result) => ipcRenderer.invoke('gradeNode', id, result),
   practice: (live) => ipcRenderer.invoke('practice', live),
   onPracticeEnd: (cb) => on('practiceEnd', cb),
+  review: (state) => ipcRenderer.invoke('review', state),
+  getReview: () => ipcRenderer.invoke('getReview'),
+  onReview: (cb) => on('review', cb),
+  reviewNext: (id) => ipcRenderer.invoke('reviewNext', id),
+  onReviewNext: (cb) => on('reviewNext', cb),
+  closeNode: () => ipcRenderer.invoke('closeNode'),
   askMic: () => ipcRenderer.invoke('askMic'),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', wav),
 });

@@ -22,6 +22,7 @@ const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const ERR_SORT = '정렬하지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const date = (iso) => new Date(iso).toLocaleDateString('ko-KR');
+const today = () => new Date().toLocaleDateString('sv-SE'); // 컴퓨터 날짜 YYYY-MM-DD(저장소의 점검일과 같은 모양)
 const icon = (children) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 const CHECK = icon(<path d="M5 12l5 5 9-10" />);
 const DOWN = icon(<path d="M7 10l5 5 5-5" />);
@@ -143,10 +144,10 @@ function gather(nodes, start, ids, name) {
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
 
 const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
-// data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식
+// data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식, data.rest: 복습에 남은 대상
 function KNode({ id, data }) {
   const [tip, setTip] = useState(false);
-  useEffect(() => setTip(false), [data.live, data.hid]); // 모양이 바뀌면 남은 풍선을 지운다
+  useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
   const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
   const body = data.hid ? <b>?</b> : <><b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</>;
   return (<>
@@ -156,7 +157,7 @@ function KNode({ id, data }) {
           onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
       : <button className={data.hid ? 'node hid' : 'node'} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{body}</button>}
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
-    <NodeToolbar isVisible={tip && !data.live && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
+    <NodeToolbar isVisible={tip && !data.live && !data.rest && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
     {SIDES.map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />)}
   </>);
 }
@@ -561,11 +562,19 @@ function DropDialog({ title, note, ok = '삭제', tone = 'danger', error = ERR_D
 const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.length) all.push([]); all.at(-1).push(x); return all; }, []);
 
 // 노드를 누르면 뜨는 별도 창(index.html?node=<id>)
-function NodePage({ id, practicing }) {
+function NodePage({ id, practicing, reviewing }) {
   const [data, setData] = useState(null);
   const [merging, setMerging] = useState(false);
   const [practice, setPractice] = useState(practicing); // '가리고 떠올리기' 중에 연 창
-  const [quiz, setQuiz] = useState(practicing); // 점검: 답을 숨기고 질문만
+  const [quiz, setQuiz] = useState(practicing || reviewing); // 점검: 답을 숨기고 질문만
+  const [turn, setTurn] = useState(null); // 오늘 복습의 남은 대상. 이 지식이 지금 차례면 `다음`
+  useEffect(() => { api.getReview().then(setTurn); return api.onReview(setTurn); }, []);
+  // 복습으로 열 때 제목의 마지막 점검이 헷갈려였으면 제목 줄을 둔다: {mark: 오늘 누른 결과, fail}
+  const [titleRow, setTitleRow] = useState(null);
+  const gradeTitle = async (result) => {
+    try { await api.gradeNode(id, result); setTitleRow({ mark: result }); await load(); } catch { setTitleRow((t) => ({ ...t, fail: true })); }
+  };
+  const opened = useRef(false);
   useEffect(() => api.onPracticeEnd(() => setPractice(false)), []);
   useEffect(() => {
     // Esc로 창 닫기. 목록·확대 그림·입력 폼이 열려 있으면 그쪽이 먼저다
@@ -577,8 +586,11 @@ function NodePage({ id, practicing }) {
   const [only, setOnly] = useState(null); // 헷갈린 것만: 켤 때 헷갈렸던 문답 id. '알았어'를 눌러도 다시 켜기 전까지 남는다
   const load = async () => {
     const [m, entries] = await Promise.all([api.listMap(), api.getTimeline(id)]);
-    const title = m.nodes.find((n) => n.id === id)?.title;
+    const me = m.nodes.find((n) => n.id === id);
+    const title = me?.title;
     document.title = title;
+    if (!opened.current && reviewing && me?.titleUnsure) setTitleRow({ mark: me.titleUnsure === today() ? 'unsure' : null });
+    opened.current = true;
     // 자손은 깊이 우선, 형제는 만든 순. 선으로 비친 문답은 뺀다
     const below = (p) => m.nodes.filter((n) => n.parentId === p).flatMap((n) => [n, ...below(n.id)]);
     const subs = await Promise.all(below(id).map(async (n) => ({ id: n.id, title: n.title, entries: (await api.getTimeline(n.id)).filter((e) => !e.link) })));
@@ -590,7 +602,7 @@ function NodePage({ id, practicing }) {
   const subs = tree ? data.subs : [];
   const unsure = () => new Set([data, ...data.subs].flatMap((n) => n.entries).filter((e) => e.grade === 'unsure').map((e) => e.id));
   return (
-    <><div className="drag" /><main className="page" id="kp">
+    <><div className="drag" /><main className={turn?.ids[0] === id ? 'page turn-now' : 'page'} id="kp">
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
         <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => { setQuiz(!quiz); setOnly(null); }}>점검</button>
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}
@@ -599,10 +611,14 @@ function NodePage({ id, practicing }) {
       {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
         run={async (to) => api.openNode(await api.merge(id, to), practice)} onClose={() => setMerging(false)} />}
       {only && ![data, ...subs].some((n) => n.entries.some((e) => only.has(e.id))) && <p className="note" role="status">헷갈린 문답이 없어요</p>}
+      {titleRow && <div className="grade" id="titleRow"><span>제목이 헷갈렸어요</span>
+        {GRADES.map(([result, text]) => <button key={result} className={'btn ' + result} aria-pressed={titleRow.mark === result} onClick={() => gradeTitle(result)}>{text}</button>)}
+        {titleRow.fail && <span className="err" role="alert">{ERR_GRADE}</span>}</div>}
       <Timeline entries={data.entries} subs={subs} only={only} others={data.others} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
         onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
         onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
+      {turn?.ids[0] === id && <div className="reviewFoot"><button className="btn on" id="reviewNext" onClick={() => api.reviewNext(id)}>다음 ({turn.step})</button></div>}
     </main></>
   );
 }
@@ -627,7 +643,16 @@ function App() {
   const live = !!run && !run.ended && run.ids.some((id) => !run.grade[id]); // 모두 채점하면 저절로 끝난다
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
-  useEffect(() => { if (!mapOpen) { setChatMin(false); setRun(null); setPick(null); setPicked([]); setLonely(false); } }, [mapOpen]);
+  const [review, setReview] = useState(null); // 오늘 복습: {label, ids, i, seen, ended}
+  const reviewing = !!review && !review.ended;
+  const rest = reviewing ? review.ids.slice(review.i) : []; // 남은 대상. 첫 것이 지금 차례
+  const sendReview = (r) => api.review(r && !r.ended ? { ids: r.ids.slice(r.i), step: `${r.i + 1}/${r.ids.length}` } : null);
+  useEffect(() => { sendReview(review); }, [review]);
+  const [choosing, setChoosing] = useState(false); // 복습 개수 선택
+  const [count, setCount] = useStored('reviewCount', 10); // 마지막에 고른 개수. 0 = 전부
+  const [day, setDay] = useState(today);
+  useEffect(() => { const t = setInterval(() => setDay(today()), 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (!mapOpen) { if (reviewing) api.closeNode(); setReview(null); setChoosing(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLonely(false); } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -707,9 +732,9 @@ function App() {
   const marked = useMemo(() => nodes.map((n) => {
     const hid = hidden(n.id);
     const shade = banned ? banned.has(n.id) && 'miss' : lonely ? (lone.includes(n.id) ? 'hit' : 'miss') : hits && (hits.includes(n.id) ? 'hit' : 'miss');
-    return { ...n, className: [n.data.weak && !hid && 'weak', shade].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, open: live && !hid && run.ids.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
-  }), [nodes, hits, run, pick, lonely, lone]);
+    return { ...n, className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur'].filter(Boolean).join(' '),
+      data: { ...n.data, live, hid, rest: rest.includes(n.id), open: live && !hid && run.ids.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+  }), [nodes, hits, run, pick, lonely, lone, review]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
@@ -750,9 +775,15 @@ function App() {
     if (!map) return;
     const has = (id) => map.nodes.some((n) => n.id === id);
     setRun((r) => (!r || (has(r.root) && r.ids.every(has)) ? r : has(r.root) ? { ...r, ids: r.ids.filter(has) } : null));
+    // 삭제·합치기로 없어진 대상은 복습에서 빼고 N을 줄인다
+    setReview((r) => {
+      if (!r || (r.ids.every(has) && r.seen.every(has))) return r;
+      const ids = r.ids.filter(has), i = r.ids.slice(0, r.i).filter(has).length;
+      return { ...r, ids, i, seen: r.seen.filter(has), ended: r.ended || i >= ids.length };
+    });
   }, [map]);
   const begin = (root, ids) => {
-    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); setLonely(false);
+    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); setLonely(false); setReview(null); setChoosing(false);
     setRun({ root, ids, shown: [], grade: {} });
   };
   useEffect(() => { stick.current = true; }, [view]);
@@ -893,11 +924,33 @@ function App() {
     choose([]); setFind(''); setLonely(on);
     if (on) { focus.current = lone; place(true); }
   }
+  // 오늘 복습: 예정일이 된 지식(헷갈림, 오래된 예정일, 만든 순). 없으면 점검한 적 없는 지식(만든 순)
+  const due = (map?.nodes || []).filter((n) => n.due && n.due <= day).sort((a, b) => b.weak - a.weak || a.due.localeCompare(b.due));
+  const fresh = (map?.nodes || []).filter((n) => !n.checked);
+  const pool = (due.length ? due : fresh).map((n) => n.id);
+  const reviewLabel = !due.length && fresh.length ? '새 지식 점검' : '오늘 복습';
+  // 지금 차례를 가운데에 두고 지식 창을 연다. 끝났으면 창을 닫는다. 창이 열리기 전에 남은 대상을 먼저 알린다
+  const goReview = (r) => {
+    setReview(r); sendReview(r);
+    if (r.ended) { api.closeNode(); return; }
+    focus.current = r.ids[r.i]; place(); openNode(r.ids[r.i]);
+  };
+  const startReview = (ids) => {
+    setChoosing(false); setRun(null); setPick(null); setLonely(false); setFind('');
+    goReview({ label: reviewLabel, ids, i: 0, seen: [], ended: false });
+  };
+  const nextReview = (id) => {
+    if (!reviewing || review.ids[review.i] !== id) return;
+    const i = review.i + 1;
+    goReview({ ...review, i, seen: [...review.seen, id], ended: i >= review.ids.length });
+  };
+  useEffect(() => api.onReviewNext(nextReview));
   // 지도 단축키. 창·상자가 떠 있으면 그쪽이 먼저라 캡처 단계에서 확인한다
   useEffect(() => {
     if (!mapOpen) return undefined;
     const key = (e) => {
       if (document.querySelector('dialog[open], .pop')) return;
+      if (e.key === 'Escape' && choosing) { setChoosing(false); return; }
       if (e.key === 'Escape') { setPick(null); setLonely(false); if (picked.length) choose([]); return; }
       if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyA' || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();
@@ -1163,6 +1216,8 @@ function App() {
               </div>
             )}
             <div className="bar" id="mapbar">
+              {has && !reviewing && <button className="btn on" id="reviewStart" disabled={!pool.length || live || !!pick} aria-expanded={choosing}
+                onClick={() => { if (pool.length <= 5) startReview(pool); else setChoosing(!choosing); }}>{reviewLabel} {pool.length}</button>}
               {has && <button className="btn" id="sortAll" disabled={!pinned.length} onClick={() => setSorting(true)}>전체 새로 정렬</button>}
               {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
               {has && groupBack && <button className="btn" id="groupUndo" disabled={live || !!pick} onClick={undoGroup}>묶기 되돌리기</button>}
@@ -1171,12 +1226,28 @@ function App() {
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
+            {choosing && !live && !pick && !reviewing && <div className="choose" id="reviewChoose">
+              {[5, 10].filter((k) => k < pool.length).concat(0).map((k) => <button key={k} className="btn" aria-pressed={count === k}
+                onClick={() => { setCount(k); startReview(k ? pool.slice(0, k) : pool); }}>{k ? `${k}개` : `전부 ${pool.length}개`}</button>)}
+            </div>}
+            <div className="bars">
             {pick && <div className="practice" id="pickBar" role="status"><span>「{pick.label}」 붙일 지식을 누르세요</span>
               <button className="btn" onClick={(e) => { if (pick.whole) relocate('branch', null); else { const r = e.currentTarget.getBoundingClientRect(); setTitling({ x: r.left, y: r.bottom + 6, target: null }); } }}>최상위로</button>
               <button className="btn" onClick={() => setPick(null)}>취소 (Esc)</button></div>}
             {picked.length > 0 && !live && !pick && <div className="practice" id="selBar" role="status"><span>{picked.length}개 선택</span>
               <button className="btn pri" onClick={askGroup}>그룹으로 묶기</button><button className="btn danger" onClick={() => setDropping(true)}>삭제</button>
               <button className="btn" onClick={() => choose([])}>선택 해제</button></div>}
+            {review && map && (() => {
+              const known = review.seen.filter((id) => { const n = map.nodes.find((m) => m.id === id); return n && n.checked === day && !n.weak; }).length;
+              return (
+                <div className="practice" id="review" role="status">
+                  {reviewing
+                    ? <><span>{review.label} {review.i + 1}/{review.ids.length}</span><button className="btn" onClick={() => openNode(review.ids[review.i])}>이어서</button>
+                      <button className="btn" onClick={() => goReview({ ...review, ended: true })}>끝내기</button></>
+                    : <><span>본 지식 {review.seen.length}개 · 알았어 {known}개</span><button className="btn" onClick={() => setReview(null)}>닫기</button></>}
+                </div>);
+            })()}
+            </div>
             {toast && <div className="toast" id="toast" role="status">{toast.text}</div>}
             {run && map && (() => {
               const graded = run.ids.filter((id) => run.grade[id]).length;
@@ -1319,4 +1390,4 @@ function App() {
 
 const params = new URLSearchParams(location.search);
 const nodeId = params.get('node');
-createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} practicing={params.has('practice')} /> : <ReactFlowProvider><App /></ReactFlowProvider>);
+createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} practicing={params.has('practice')} reviewing={params.has('review')} /> : <ReactFlowProvider><App /></ReactFlowProvider>);

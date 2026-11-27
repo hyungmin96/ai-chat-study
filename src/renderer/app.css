@@ -204,6 +204,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .grp i.name{left:14px;top:-13px;padding:0 8px;background:var(--bg);color:var(--accent);font-size:12px;line-height:24px;white-space:nowrap}
 .react-flow__edge-text{fill:var(--ink);font-size:12px}
 .react-flow__edge-textbg{fill:var(--bg)}
+/* 위 왼쪽의 선택 줄·바꾸기 줄·복습 상태 줄은 겹치지 않게 세로로 쌓는다 */
+.bars{position:absolute;left:10px;right:14px;top:50px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:3;pointer-events:none}
+.bars>.practice{position:static;max-width:100%;pointer-events:auto}
+.choose{position:absolute;right:14px;top:48px;z-index:5;display:flex;gap:6px;padding:8px;background:var(--box);border:1px solid var(--line);border-radius:var(--node);box-shadow:0 8px 24px #0008;-webkit-app-region:no-drag}
 .toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;background:var(--deep);border:1px solid var(--line);border-radius:var(--input-r);z-index:3;pointer-events:none}
 /* 우클릭 메뉴·입력 상자 */
 .pop{position:fixed;z-index:25;min-width:150px;display:flex;flex-direction:column;padding:6px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;-webkit-app-region:no-drag}
@@ -257,6 +261,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
 .map .react-flow__node.hit .node{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
+.map .react-flow__node.cur .node{border:3px solid var(--accent)}
+.btn.on:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .zoom{position:absolute;right:14px;bottom:14px;z-index:4;display:flex;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
 .zoom button{width:28px;height:28px;padding:0;line-height:1;border:0;background:none;border-radius:4px;font-size:19px}
 .zoom button:hover{background:var(--hover)}
@@ -289,6 +295,12 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tl .reveal{display:block;margin-top:6px}
 .grade{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .tl .unsure-meta{color:var(--err)}
+.page .know[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+.page .unsure[aria-pressed=true]{border-color:var(--err);color:var(--err)}
+.page #titleRow{margin-top:12px;padding:10px;border:1px solid var(--err);border-radius:var(--input-r)}
+#titleRow>span:first-child{flex:1}
+.page.turn-now{padding-bottom:80px}
+.reviewFoot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:flex-end;padding:10px 20px;background:var(--bg);border-top:1px solid var(--line)}
 .tl>li.grp{border:0;padding:0}
 .tl .sub{margin:8px 0 0;font-size:16px}
 #mergeForm{margin-top:14px}

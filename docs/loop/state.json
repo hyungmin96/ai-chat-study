@@ -452,11 +452,11 @@
       "reason": "round18: T75 심는 순서(대상이 화면 밖)와 entries 도우미(비친 문답 제외) 테스트 오류 수정"
     }
   ],
-  "updated": 1795765754,
+  "updated": 1795767187,
   "gates": {
     "dev": {
       "iter": 18,
-      "sid": "10887b6a-90ff-4014-86ca-7312e6a6acdf"
+      "sid": "84a2bbe2-0af8-479e-bbce-d9b7841603e2"
     },
     "tester": {
       "iter": 1,
@@ -468,7 +468,7 @@
     }
   },
   "tests_lock": {
-    "hash": "3ea8f6fadc187d75f66ea96d813ab3e118cfd21f3c83d17784df96e7044916b6",
+    "hash": "a62f34335c3b642667751adfdfd2d72bf4224fd5c6288c27bc59674e723d0d6e",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -511,22 +511,33 @@
       "T70": "PASS",
       "T71": "PASS",
       "T72": "PASS",
-      "T73": "FAIL",
-      "T74": "FAIL",
-      "T75": "FAIL",
-      "T76": "FAIL",
-      "T77": "FAIL",
-      "T78": "FAIL",
-      "T79": "FAIL",
-      "T80": "FAIL",
-      "T81": "FAIL",
-      "T82": "FAIL",
-      "T83": "FAIL",
-      "T84": "FAIL",
-      "T85": "FAIL",
-      "T86": "FAIL",
-      "T87": "FAIL",
-      "T88": "FAIL"
+      "T89": "FAIL",
+      "T90": "FAIL",
+      "T91": "FAIL",
+      "T92": "FAIL",
+      "T93": "FAIL",
+      "T94": "FAIL",
+      "T95": "FAIL",
+      "T96": "FAIL",
+      "T97": "FAIL",
+      "T98": "FAIL",
+      "T99": "FAIL",
+      "T73": "PASS",
+      "T74": "PASS",
+      "T75": "PASS",
+      "T76": "PASS",
+      "T77": "PASS",
+      "T78": "PASS",
+      "T79": "PASS",
+      "T80": "PASS",
+      "T81": "PASS",
+      "T82": "PASS",
+      "T83": "PASS",
+      "T84": "PASS",
+      "T85": "PASS",
+      "T86": "PASS",
+      "T87": "PASS",
+      "T88": "PASS"
     },
     "known": [
       "T1",
@@ -612,7 +623,18 @@
       "T85",
       "T86",
       "T87",
-      "T88"
+      "T88",
+      "T89",
+      "T90",
+      "T91",
+      "T92",
+      "T93",
+      "T94",
+      "T95",
+      "T96",
+      "T97",
+      "T98",
+      "T99"
     ],
     "prev_known": [
       "T1",
@@ -682,7 +704,23 @@
       "T69",
       "T70",
       "T71",
-      "T72"
+      "T72",
+      "T73",
+      "T74",
+      "T75",
+      "T76",
+      "T77",
+      "T78",
+      "T79",
+      "T80",
+      "T81",
+      "T82",
+      "T83",
+      "T84",
+      "T85",
+      "T86",
+      "T87",
+      "T88"
     ]
   },
   "round": 18,

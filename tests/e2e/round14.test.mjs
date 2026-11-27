@@ -373,10 +373,14 @@ test('T56 하위 가지 포함에서 누른 결과는 그 자손 노드에만 �
   assert.equal(await flagged(kp, '손자 질문', true), true);
   assert.equal(await flagged(kp, '뿌리 질문1', false), false);
   assert.deepEqual(await weak(page, ['손자 지식']), ['손자 지식']);
+  await page.click('#searchOpen');
   await page.fill('#mapSearch', '손자');
+  await page.press('#mapSearch', 'Enter');
   assert.deepEqual(await texts(page.locator('.react-flow__node.hit b'), ['손자 지식']), ['손자 지식']);
   assert.deepEqual(await weak(page, ['손자 지식']), ['손자 지식']);
+  await page.click('#searchOpen');
   await page.fill('#mapSearch', '남남');
+  await page.press('#mapSearch', 'Enter');
   assert.deepEqual(await texts(page.locator('.react-flow__node.hit b'), ['남남 지식']), ['남남 지식']);
   assert.deepEqual(await weak(page, ['손자 지식']), ['손자 지식']);
 }));

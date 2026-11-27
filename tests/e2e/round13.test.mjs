@@ -174,64 +174,80 @@ async function shows(page, hits, rest = 'dim') {
   assert.deepEqual(got, want);
 }
 
-test('T39 지도 검색: 제목·질문·답·덧붙인 문답에 든 노드만 강조, 비우면 원래대로', O, () => withApp(async ({ page }) => {
+/** 검색 상자를 열고(닫혀 있으면) 말을 넣어 Enter */
+async function find(page, word) {
+  if (!await page.locator('#searchDlg').count()) await page.click('#searchOpen');
+  await page.fill('#mapSearch', word);
+  await page.press('#mapSearch', 'Enter');
+}
+const closed = (page) => page.locator('#searchDlg').waitFor({ state: 'detached' });
+const noMatch = (page) => page.getByText('제목에 맞는 지식이 없어요.').waitFor();
+const hitTitles = async (page) => (await page.locator('.react-flow__node.hit b').allInnerTexts()).sort();
+
+test('T39 지도 검색: 제목에 든 노드만 강조, 본문의 말은 찾지 않고, 빈 검색은 원래대로', O, () => withApp(async ({ page }) => {
   await seed(page, MAP);
   await openMap(page);
   await shows(page, [], 'normal');
-  for (const [word, hits] of [
-    ['발효', ['김치 발효']], // 제목
-    ['식으면', ['커피 쓴맛']], // 질문
-    ['유산균', ['김치 발효']], // 답
-    ['받침', ['몬스테라 물주기']], // 덧붙인 질문
-    ['뿌리 썩음', ['몬스테라 물주기']], // 덧붙인 답
-    ['느', ['김치 발효', '커피 쓴맛']],
-  ]) {
-    await page.fill('#mapSearch', word);
-    await shows(page, hits);
+  for (const [word, title] of [['발효', '김치 발효'], ['몬스테라', '몬스테라 물주기'], ['쓴맛', '커피 쓴맛']]) {
+    await find(page, word);
+    await closed(page);
+    await shows(page, [title]);
   }
-  await page.fill('#mapSearch', '');
+  for (const word of ['식으면', '유산균', '받침', '뿌리 썩음']) { // 질문·답·덧붙인 문답에만 있는 말
+    await find(page, word);
+    await noMatch(page);
+    assert.deepEqual(await hitTitles(page), ['커피 쓴맛'], `직전 강조가 바뀌었다: ${word}`);
+  }
+  await find(page, '');
+  await closed(page);
   await shows(page, [], 'normal');
 }));
 
-test('T40 지도 검색에서 Enter: 첫 결과를 가운데로 옮기고 지식 창을 연다', O, () => withApp(async ({ app, page }) => {
-  await seed(page, MAP);
+test('T40 지도 검색에서 Enter: 맞는 노드를 모두 강조하고 첫 결과를 가운데로 옮겨 지식 창을 연다', O, () => withApp(async ({ app, page }) => {
+  await seed(page, [...MAP, ['김치 담그기', [['배추는 얼마나 절여요?', '여덟 시간쯤 절여요.']]]]);
   await openMap(page);
   const off = async () => {
     const [m, n] = [await page.locator('#map').boundingBox(), await node(page, '김치 발효').boundingBox()];
     return Math.max(Math.abs(n.x + n.width / 2 - m.x - m.width / 2), Math.abs(n.y + n.height / 2 - m.y - m.height / 2));
   };
-  await page.fill('#mapSearch', '느');
+  await page.click('#searchOpen');
+  await page.fill('#mapSearch', '김치');
   assert.ok(await off() > 100, '시작부터 가운데면 검사가 안 된다');
   const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), page.press('#mapSearch', 'Enter')]);
   await kp.locator('#kpTitle').waitFor({ timeout: 5000 });
   assert.equal(await kp.locator('#kpTitle').innerText(), '김치 발효');
   await until(async () => (await off()) < 5, '첫 결과가 지도 가운데로 오지 않았다', 3000);
+  await closed(page);
+  assert.deepEqual(await hitTitles(page), ['김치 담그기', '김치 발효']);
   assert.equal(app.windows().length, 2);
 }));
 
-test('T41 지도 검색 결과 0건: 모두 흐리게, Enter는 아무것도 열거나 옮기지 않는다', O, () => withApp(async ({ app, page }) => {
+test('T41 지도 검색 결과 0건: 상자에 안내만 띄우고 흐리게·열기·옮기기를 하지 않는다', O, () => withApp(async ({ app, page }) => {
   await seed(page, MAP);
   await openMap(page);
-  await page.fill('#mapSearch', '어디에도 없는 말');
-  await shows(page, []);
   const view = () => page.locator('.react-flow__viewport').evaluate((el) => el.style.transform);
   const before = await view();
-  await page.press('#mapSearch', 'Enter');
+  await find(page, '어디에도 없는 말');
+  await noMatch(page);
   await sleep(1000);
+  await shows(page, [], 'normal');
   assert.equal(app.windows().length, 1);
   assert.equal(await view(), before);
-  await page.fill('#mapSearch', '');
+  await page.press('#mapSearch', 'Escape');
+  await closed(page);
   await shows(page, [], 'normal');
 }));
 
-test('T42 search(text): 지식 id를 중복 없이, 특수문자는 글자 그대로, 빈 값·잘못된 값·지운 지식은 빈 목록', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [...MAP, ['실내 습도', [['습도는 얼마가 좋아요?', '50% 이상이 좋아요.']]]]);
+test('T42 search(text): 제목이 맞는 지식 id만, 특수문자는 글자 그대로, 본문의 말·빈 값·잘못된 값·지운 지식은 빈 목록', O, () => withApp(async ({ page }) => {
+  const ids = await seed(page, [...MAP, ['실내 습도 50%', [['습도는 얼마가 좋아요?', '50% 이상이 좋아요.']]]]);
   const search = (text) => page.evaluate((t) => window.api.search(t), text);
   assert.deepEqual(await search('몬스테라'), [ids['몬스테라 물주기']]); // 제목·질문 둘 다 맞아도 한 번
-  assert.deepEqual(await search('%'), [ids['실내 습도']]);
+  assert.deepEqual(await search('%'), [ids['실내 습도 50%']]);
+  assert.deepEqual(await search('유산균'), []); // 답에만 있는 말
   for (const bad of ['_', "' or 1=1 --", '', '   ', undefined, 7, 'x'.repeat(100000)]) assert.deepEqual(await search(bad), [], `입력: ${String(bad).slice(0, 20)}`);
+  assert.deepEqual(await search('커피'), [ids['커피 쓴맛']]);
   await page.evaluate((nodeId) => window.api.remove({ nodeId, chats: false, spread: false }), ids['커피 쓴맛']);
-  assert.deepEqual(await search('식으면'), []);
+  assert.deepEqual(await search('커피'), []);
 }));
 
 // ---- 항목 4: 지식 창 점검 토글

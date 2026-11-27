@@ -5,7 +5,7 @@ html: `proposal-18.html`·`wargame-18.html`은 삭제(2026-11-27 승인) · 승�
 
 ## 순서
 1. 브레인스토밍 배치 (목업 승인, 구현 대기 · 최종시안: `docs/analyst/approved.md` 개선 회차 18)
-2. 지도에서 떠올리기 (확정)
+2. 지도에서 떠올리기 (목업 승인 2026-11-27 · 최종시안: `docs/analyst/approved.md` 회차 18 작업 3 + `mockup-18-3.html`)
 3. 정리 손보기
 4. 오늘 복습
 5. 구조 보기(나머지)

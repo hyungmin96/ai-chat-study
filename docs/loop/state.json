@@ -433,9 +433,13 @@
         "tdd"
       ],
       "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "회차 밖 테스트 변경"
     }
   ],
-  "updated": 1795761332,
+  "updated": 1795762059,
   "gates": {
     "dev": {
       "iter": 18,
@@ -451,7 +455,7 @@
     }
   },
   "tests_lock": {
-    "hash": "e56694195385c6dbcbf57fddc7b2105b3015a6261a91ae3321c2a4111ae15a39",
+    "hash": "99b767f41bdfd6be4a558f823b716606c290bf11e5b1a2f64ec5dfdf64e61238",
     "red": {
       "T32": "PASS",
       "T33": "PASS",

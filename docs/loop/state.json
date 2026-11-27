@@ -437,13 +437,26 @@
     {
       "event": "tests-unlock",
       "reason": "회차 밖 테스트 변경"
+    },
+    {
+      "event": "skip",
+      "round": 18,
+      "stages": [
+        "analyst",
+        "review"
+      ],
+      "reason": "update: 테스트 같이 진행 (테스트 작성+e2e 실행, 직접 화면 확인은 계속 생략)"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "round18: T75 심는 순서(대상이 화면 밖)와 entries 도우미(비친 문답 제외) 테스트 오류 수정"
     }
   ],
-  "updated": 1795762334,
+  "updated": 1795765754,
   "gates": {
     "dev": {
       "iter": 18,
-      "sid": "1ec89ce4-8f4c-4cd0-b4f0-ba31f225a888"
+      "sid": "10887b6a-90ff-4014-86ca-7312e6a6acdf"
     },
     "tester": {
       "iter": 1,
@@ -455,7 +468,7 @@
     }
   },
   "tests_lock": {
-    "hash": "99b767f41bdfd6be4a558f823b716606c290bf11e5b1a2f64ec5dfdf64e61238",
+    "hash": "3ea8f6fadc187d75f66ea96d813ab3e118cfd21f3c83d17784df96e7044916b6",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -478,26 +491,42 @@
       "T50": "PASS",
       "T51": "PASS",
       "T52": "PASS",
-      "T53": "PASS",
+      "T53": "FAIL",
       "T54": "PASS",
       "T55": "PASS",
       "T56": "PASS",
       "T57": "PASS",
       "T58": "PASS",
       "T59": "PASS",
-      "T60": "FAIL",
-      "T61": "FAIL",
-      "T62": "FAIL",
-      "T63": "FAIL",
-      "T64": "FAIL",
-      "T65": "FAIL",
-      "T66": "FAIL",
-      "T67": "FAIL",
-      "T68": "FAIL",
-      "T69": "FAIL",
-      "T70": "FAIL",
-      "T71": "FAIL",
-      "T72": "FAIL"
+      "T60": "PASS",
+      "T61": "PASS",
+      "T62": "PASS",
+      "T63": "PASS",
+      "T64": "PASS",
+      "T65": "PASS",
+      "T66": "PASS",
+      "T67": "PASS",
+      "T68": "PASS",
+      "T69": "PASS",
+      "T70": "PASS",
+      "T71": "PASS",
+      "T72": "PASS",
+      "T73": "FAIL",
+      "T74": "FAIL",
+      "T75": "FAIL",
+      "T76": "FAIL",
+      "T77": "FAIL",
+      "T78": "FAIL",
+      "T79": "FAIL",
+      "T80": "FAIL",
+      "T81": "FAIL",
+      "T82": "FAIL",
+      "T83": "FAIL",
+      "T84": "FAIL",
+      "T85": "FAIL",
+      "T86": "FAIL",
+      "T87": "FAIL",
+      "T88": "FAIL"
     },
     "known": [
       "T1",
@@ -567,7 +596,23 @@
       "T69",
       "T70",
       "T71",
-      "T72"
+      "T72",
+      "T73",
+      "T74",
+      "T75",
+      "T76",
+      "T77",
+      "T78",
+      "T79",
+      "T80",
+      "T81",
+      "T82",
+      "T83",
+      "T84",
+      "T85",
+      "T86",
+      "T87",
+      "T88"
     ],
     "prev_known": [
       "T1",
@@ -644,7 +689,6 @@
   "round_start": 18,
   "skip": [
     "analyst",
-    "review",
-    "tdd"
+    "review"
   ]
 }

@@ -43,6 +43,8 @@ function open(file) {
   db.pragma('foreign_keys = ON');
   db.pragma('secure_delete = ON'); // 지운 내용이 파일의 빈 공간에 남지 않게
   db.exec(SCHEMA);
+  // 선의 관계 이름(회차 18). 있던 선은 이름 없이 남는다
+  if (!db.prepare('pragma table_info(links)').all().some((c) => c.name === 'name')) db.exec('alter table links add column name text');
 
   const getNode = (nodeId) => db.prepare('select id, title, parent_id as parentId from current_nodes where id = ?').get(String(nodeId));
   const hasNode = (id) => !!getNode(id);
@@ -55,7 +57,7 @@ function open(file) {
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
       from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, weak: !!weak, summary: excerpt(first || '') }));
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
-    const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle from links
+    const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes)`).all();
     return { nodes, edges, links };
   }
@@ -94,6 +96,13 @@ function open(file) {
   const reparent = (id, parentId, now) =>
     db.prepare('insert into reparents(node_id, parent_id, created_at) values (?, ?, ?)').run(id, parentId, now);
 
+  const labelOf = (id) => (id && db.prepare('select label from looks where node_id = ?').get(id)?.label) || null;
+  const setLabel = (id, text) => db.prepare('insert into looks(node_id, label) values (?, ?) on conflict(node_id) do update set label = excluded.label')
+    .run(id, String(text || '').trim().slice(0, 30) || null);
+  const inherit = (id, parentId) => { const l = labelOf(parentId); if (l) setLabel(id, l); };
+  // 두 지식을 잇는 선(방향 무관)
+  const joined = (a, b) => !!db.prepare('select 1 from links where (source = ? and target = ?) or (source = ? and target = ?)').get(a, b, b, a);
+
   const save = db.transaction(({ mode, targetId, title, question, answer, situation, children }) => {
     if (!['new', 'branch', 'append'].includes(mode)) throw new Error(`unknown mode: ${mode}`);
     if (mode !== 'new') mustNode(targetId);
@@ -101,6 +110,8 @@ function open(file) {
     const id = mode === 'append' ? String(targetId) : addNode(title, mode === 'branch' ? String(targetId) : null, now);
     db.prepare('insert into entries(node_id, question, answer, situation, created_at) values (?, ?, ?, ?, ?)')
       .run(id, question, answer, situation, now);
+    // 그룹에 있는 지식 아래의 새 가지는 같은 그룹
+    if (mode === 'branch') inherit(id, String(targetId));
     // 새 지식 아래로 모으기: 지금 최상위이고 순환이 안 되는 지식만 옮긴다
     if (mode !== 'append' && Array.isArray(children)) {
       const above = new Set(lineage(id));
@@ -166,7 +177,8 @@ function open(file) {
     // 이어 둔 선은 target으로 옮긴다(자기 자신과 잇게 되는 선은 버린다)
     db.prepare('select * from links where source = ? or target = ?').all(s.id, s.id).forEach((l) => {
       const [a, b] = [l.source, l.target].map((id) => (id === s.id ? t.id : id));
-      if (a !== b) db.prepare('insert or ignore into links values (?, ?, ?, ?)').run(a, b, l.source_side, l.target_side);
+      // 이미 이어져 있으면 target의 선을 남긴다
+      if (a !== b && !joined(a, b)) db.prepare('insert into links(source, target, source_side, target_side, name) values (?, ?, ?, ?, ?)').run(a, b, l.source_side, l.target_side, l.name);
     });
     db.prepare('delete from links where source = ? or target = ?').run(s.id, s.id);
     db.prepare('insert into merges(from_node, into_node, created_at) values (?, ?, ?)').run(s.id, t.id, now);
@@ -198,17 +210,20 @@ function open(file) {
     db.prepare('insert into deletions(node_id, created_at) values (?, ?)').run(id, now);
   };
 
+  // 지우기 전에, 선으로 비추던 내용을 받는 지식(skip 제외)에 복사본으로 남긴다
+  const keepMirrored = (id, mine, now, skip = new Set()) => {
+    const has = db.prepare('select 1 from current_entries where node_id = ? and question = ? and answer = ?');
+    db.prepare('select target from links where source = ?').all(id).filter(({ target }) => !skip.has(target)).forEach(({ target }) =>
+      mine.filter((e) => !has.get(target, e.question, e.answer)).forEach((e) => copyEntry(e.id, target, now)));
+  };
+
   // 지식과 그 문답을 완전히 지운다. spread면 다른 지식에 간 복사본(질문·답이 같고 나중에 생긴 문답)도 지우고,
   // 아니면 선으로 비추던 내용을 받는 지식에 복사본으로 남긴다. 지운 문답의 질문·답을 돌려준다.
   const remove = db.transaction(({ nodeId, spread }) => {
     const node = mustNode(nodeId);
     const now = new Date().toISOString();
     const mine = own(node.id);
-    if (!spread) {
-      const has = db.prepare('select 1 from current_entries where node_id = ? and question = ? and answer = ?');
-      db.prepare('select target from links where source = ?').all(node.id).forEach(({ target }) =>
-        mine.filter((e) => !has.get(target, e.question, e.answer)).forEach((e) => copyEntry(e.id, target, now)));
-    }
+    if (!spread) keepMirrored(node.id, mine, now);
     const gone = new Map(mine.map((e) => [e.id, e]));
     if (spread) {
       // 이 지식이 받은 복사본의 원본(먼저 생긴 문답)은 남는다
@@ -220,6 +235,19 @@ function open(file) {
       bury(node.id, now);
     });
     return [...gone.values()].map(({ question, answer }) => ({ question, answer }));
+  });
+
+  // 고른 지식을 한 번에 지운다(채팅·복사본은 남긴다). 남는 하위 가지는 위로 올라간다
+  const removeMany = db.transaction((nodeIds) => {
+    const doomed = new Set(nodeIds.map((id) => mustNode(id).id));
+    if (!doomed.size) throw new Error('nothing to remove');
+    const now = new Date().toISOString();
+    const gone = [...doomed].flatMap((id) => { const mine = own(id); keepMirrored(id, mine, now, doomed); return mine; });
+    unlocked(() => {
+      gone.forEach((e) => erase(e.id));
+      doomed.forEach((id) => bury(id, now));
+    });
+    return gone.map(({ question, answer }) => ({ question, answer }));
   });
 
   // 채팅에서 지운 문답: 같은 질문·답을 모든 지식에서 빼고, 문답이 남지 않은 지식은 지운다. 지운 지식 id를 돌려준다.
@@ -259,6 +287,55 @@ function open(file) {
     db.prepare('insert into node_grades(node_id, result, created_at) values (?, ?, ?)').run(mustNode(nodeId).id, result, new Date().toISOString());
   };
 
+  // 저장 위치 바꾸기. whole이면 그 답이 만든 지식을 통째로, 아니면 덧붙인 문답 하나만 옮긴다. 옮겨 간 지식 id를 돌려준다.
+  // 옮긴 지식은 새 상위의 그룹에 들어가고 직접 옮긴 위치는 비운다
+  const relocate = db.transaction(({ nodeId, entryId, whole, mode, targetId, title }) => {
+    if (!['branch', 'append'].includes(mode)) throw new Error(`unknown mode: ${mode}`);
+    const from = mustNode(nodeId).id;
+    const to = mode === 'branch' && targetId === null ? null : mustNode(targetId).id;
+    if (whole && mode === 'append') return merge(from, to);
+    const now = new Date().toISOString();
+    if (whole) {
+      setParent(from, to);
+      setLabel(from, labelOf(to));
+      db.prepare('update looks set x = null, y = null where node_id = ?').run(from);
+      return from;
+    }
+    if (from === to) throw new Error('same node');
+    mustAdded(from, entryId);
+    if (mode === 'append') { move(entryId, from, to, now); return to; }
+    if (!String(title || '').trim()) throw new Error('missing title');
+    const id = addNode(title.trim(), to, now);
+    move(entryId, from, id, now);
+    inherit(id, to);
+    return id;
+  });
+
+  // 그룹 묶기·되돌리기: 자리(x, y 둘 다 없으면 자동 배치)와 그룹을 한 번에 놓는다. 사라진 지식은 건너뛴다
+  const arrange = db.transaction((items) => items.forEach(({ id, x, y, label: text }) => {
+    const auto = x == null && y == null;
+    if (!auto && (!Number.isFinite(x) || !Number.isFinite(y))) throw new Error('bad position');
+    if (!hasNode(id)) return;
+    setLabel(String(id), text);
+    db.prepare('update looks set x = ?, y = ? where node_id = ?').run(auto ? null : x, auto ? null : y, String(id));
+  }));
+
+  // 제목·문답·상위하위 모양만 따로 된 사본으로 만든다. items는 상위가 하위보다 앞. 새 id를 같은 순서로 돌려준다
+  const copyNodes = db.transaction((items, group) => {
+    if (!String(group || '').trim()) throw new Error('missing group');
+    const now = new Date().toISOString();
+    const made = new Map();
+    items.forEach(({ id, x, y }) => {
+      const n = mustNode(id);
+      const copy = addNode(n.title, made.get(n.parentId) || null, now);
+      made.set(n.id, copy);
+      own(n.id).forEach((e) => copyEntry(e.id, copy, now));
+      setLabel(copy, group);
+      place([{ id: copy, x, y }]);
+    });
+    return [...made.values()];
+  });
+
   // 끌어 놓은 위치
   const place = db.transaction((items) => items.forEach(({ id, x, y }) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('bad position');
@@ -270,20 +347,21 @@ function open(file) {
     db.prepare('update looks set x = null, y = null').run();
     place(items.filter((i) => hasNode(i.id)));
   });
-  // 상위 카테고리 라벨. 빈 값이면 뗀다
-  const label = db.transaction((ids, text) => ids.forEach((id) =>
-    db.prepare('insert into looks(node_id, label) values (?, ?) on conflict(node_id) do update set label = excluded.label')
-      .run(mustNode(id).id, String(text || '').trim().slice(0, 30) || null)));
+  // 그룹 이름. 빈 값이면 뺀다
+  const label = db.transaction((ids, text) => ids.forEach((id) => setLabel(mustNode(id).id, text)));
 
   const link = ({ source, target, sourceHandle, targetHandle }) => {
     const a = mustNode(source).id, b = mustNode(target).id;
     if (a === b) throw new Error('cannot link to itself');
     if (!SIDES.includes(sourceHandle) || !SIDES.includes(targetHandle)) throw new Error('bad side');
-    db.prepare('insert or replace into links values (?, ?, ?, ?)').run(a, b, sourceHandle, targetHandle);
+    db.prepare(`insert into links(source, target, source_side, target_side) values (?, ?, ?, ?)
+      on conflict(source, target) do update set source_side = excluded.source_side, target_side = excluded.target_side`).run(a, b, sourceHandle, targetHandle);
   };
+  const nameLink = (source, target, name) => { db.prepare('update links set name = ? where source = ? and target = ?')
+    .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, copyNodes, removeMany };
 }
 
 module.exports = { open };

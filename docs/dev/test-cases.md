@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -116,6 +116,29 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - 항목 2: META JSON 형식에 `"children"`을 적고 지시문에 `새 지식이 기존 최상위 지식들의 상위 개념이면 그 id를 children에`를 글자 그대로 넣는다. 회차 13·14의 규칙 문장(T36·T47)은 그대로 둔다. new·branch 저장(자동·카드)에서만, 저장 시점에 최상위이고 순환이 안 되는 지식만 옮긴다.
 - `.savedAt`: 기존 글 + ` · 「제목」을 아래로 모음`(1개) 또는 ` · 「첫 제목」 등 n개를 아래로 모음`. 옮긴 것이 0개면 기존 글 그대로.
 - 항목 3: `#kpUnsure`(button, 글 `헷갈린 것만`, `aria-pressed`)는 점검이 켜졌을 때만 DOM에 있다. 이 버튼에 `know`·`unsure`·`reveal` 클래스를 쓰지 않는다(T52). 안내 글 `헷갈린 문답이 없어요`. 걸러진 문답·머리는 렌더하지 않거나 숨긴다.
+
+## 개선 회차 18
+
+선택자: `.moveBtn` `#pickBar` `#pickMenu` `#titleForm input[name=title]` `#selBar` `#dropDlg` `#askDlg` `#groupBox input[name=text]` `.grp[data-group] i.b` `#groupUndo` `#lonely` `#linkName input` `#nodeMenu` `#copyTo` `#copyForm`(`[aria-label="대상 그룹"]`, `input[name=group]`) `#toast` `.mini circle.dot`. API: `window.api.nameLink(source, target, name)`.
+
+| ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
+|---|---|---|---|---|---|---|---|
+| T73 | 바꾸기: 새 가지 | 항목14 | 네트워크(그룹 기초)·TCP, AI가 TCP 아래 새 가지 저장 | `.moveBtn` → `#pickBar` → 네트워크 → `#pickMenu` 새 가지 | 상위=네트워크, 그룹 기초, 글 `「네트워크」 아래 새 가지`, 자기는 흐림 (필수) | 자동 | tests/e2e/round18.test.mjs::T73 |
+| T74 | 바꾸기: 덧붙인 답 | 항목14 | TCP·UDP, TCP에 덧붙인 답 | 바꾸기 → UDP 덧붙임 → 다시 바꾸기 → TCP 새 가지 | 문답 하나만 이동, 제목 칸에 질문 앞 40자, 새 가지에 그 문답 1개 | 자동 | tests/e2e/round18.test.mjs::T74 |
+| T75 | 바꾸기: 취소·합치기 | 항목14 | 새 지식과 연결선 3개(이름 있음) | Esc → 바꾸기 → 대상에 덧붙임 | Esc는 변화 없음. 합치면 선이 이름과 함께 대상으로, 겹치면 대상의 선만 | 자동 | tests/e2e/round18.test.mjs::T75 |
+| T76 | 선택 삭제 | 항목15 | 뿌리-가운데-잎 | 입력 중 ⌘A, 지도 ⌘A, Esc, 영역 선택 → 삭제 | 입력 중 `#selBar` 0, 3개 선택, `#dropDlg` 체크박스 0·`취소` 초점, 삭제 뒤 잎의 상위=뿌리 | 자동 | tests/e2e/round18.test.mjs::T76 |
+| T77 | 떠올리는 중 차단 | 항목14·15·18·19 | 떠올리기 중 | ⌘A, 영역 선택, 우클릭 | `.moveBtn`·`#lonely`·`#copyTo` 비활성, `#selBar` 0 | 자동 | tests/e2e/round18.test.mjs::T77 |
+| T78 | 묶기·되돌리기 | 항목16 | 부모-자식, 남남 | 부모 선택 → 그룹 `망` → 자식까지 → `#groupUndo` | 2개 선택지, 두 지식 그룹 `망`, `.grp` 보임·`.cat` 0, 되돌리면 자리·소속 원래대로 (필수) | 자동 | tests/e2e/round18.test.mjs::T78 |
+| T79 | 모으기·테두리·상속·빼기 | 항목16 | 최상위 3개 | ⌘A 묶기 → 테두리 끌기 → 새 하위 저장 → 빈 이름 | 겹침 없음, 구성원이 같은 거리 이동·위치 저장, 새 하위 같은 그룹, 빼면 자리 유지 | 자동 | tests/e2e/round18.test.mjs::T79 |
+| T80 | 다른 그룹 하위 | 항목16 | 상위-하위(그룹 둘째) | 상위만 `첫째`로 → 상위 끌기 | 물음 없음, 하위 그룹·위치 그대로 | 자동 | tests/e2e/round18.test.mjs::T80 |
+| T81 | 관계 이름 | 항목17 | 두 지식 | 선 긋기 → 이름 → 우클릭 `이름 바꾸기` → 재시작 | `.react-flow__edge-text`에 이름, 바꾼 이름 유지 (필수) | 자동 | tests/e2e/round18.test.mjs::T81 |
+| T82 | 관계 이름 예외 | 항목17 | 두 지식 | 선 긋기 → Esc → 다시 긋기 → 40자 | 이름 없는 선 1개, `#toast` 이미 이어짐·입력창 0, 30자 | 자동 | tests/e2e/round18.test.mjs::T82 |
+| T83 | 연결 없음 | 항목18 | 상위-하위, 선, 혼자 2개 | `#lonely` → Esc | `연결 없음 2`, hit 2·miss 3, 해제 | 자동 | tests/e2e/round18.test.mjs::T83 |
+| T84 | 연결 없음 0 | 항목18 | 상위-하위 | 지도 열기 | `연결 없음 0` 비활성 | 자동 | tests/e2e/round18.test.mjs::T84 |
+| T85 | 복사 | 항목19 | 원본-딸림(갑), 저쪽(을), 점검·연결선 | `#copyTo` → 을 → 자식까지 | 사본 2개(그룹 을, 모양 유지, 점검·선 없음), 대상 오른쪽 (필수) | 자동 | tests/e2e/round18.test.mjs::T85 |
+| T86 | 복사 예외 | 항목19 | 같은 DB 구성 | 대상 목록 → 새 그룹 빈 이름 → `병` → 이 지식만 → 원본에 덧붙임 | 자기 그룹 없음, 거절 글, 사본 1개, 사본 문답 불변 | 자동 | tests/e2e/round18.test.mjs::T86 |
+| T87 | 원형 노드 | 항목20 | 긴 제목 포함 3개 | 지도 → 떠올리기 → `?` | 104×104 원, 3줄 생략, 반지름 182·덩어리 224, 채점 버튼 원 아래 | 자동 | tests/e2e/round18.test.mjs::T87 |
+| T88 | 미니맵 원 | 항목21 | 3개 | 지도 열기 | `.mini circle.dot` 3개, r=52, 중심=지식 중심, rect 점 0 (필수) | 자동 | tests/e2e/round18.test.mjs::T88 |
 
 ## 제외
 - T17: 개선 회차 9 항목 6으로 대체

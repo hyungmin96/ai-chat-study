@@ -69,6 +69,17 @@ ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
   if (nodeId === detailNode) detail?.close(); else detail?.reload();
   return { chats: chats ? talks.remove(turns) : [], turns: turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })) };
 });
+// 지운 지식을 보던 지식 창은 닫고, 아니면 다시 읽게 한다
+const refresh = () => { if (detailNode && !db.hasNode(detailNode)) detail?.close(); else detail?.reload(); };
+ipcMain.handle('removeMany', (_e, ids) => {
+  const turns = db.removeMany(ids);
+  refresh();
+  return turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) }));
+});
+ipcMain.handle('relocate', (_e, item) => { const id = db.relocate(item); refresh(); return id; });
+ipcMain.handle('arrange', (_e, items) => db.arrange(items));
+ipcMain.handle('copyNodes', (_e, items, group) => db.copyNodes(items, group));
+ipcMain.handle('nameLink', (_e, source, target, name) => db.nameLink(source, target, name));
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); detail?.reload(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
 ipcMain.handle('resetPlaces', (_e, items) => db.resetPlaces(items));

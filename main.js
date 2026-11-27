@@ -17,6 +17,10 @@ const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowled
 const db = store.open(dbFile);
 const talks = chats.open(path.join(path.dirname(dbFile), 'chats'));
 
+// 화면 테스트는 창을 띄우지 않고 돈다. 가짜 CLI(FAKE_CLI_DIR)로 켜면 기본이고, APP_HIDDEN=0이면 보인다
+const hidden = process.env.APP_HIDDEN ? process.env.APP_HIDDEN === '1' : !!process.env.FAKE_CLI_DIR;
+if (hidden) app.dock?.hide();
+
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
@@ -107,7 +111,8 @@ const page = path.join(__dirname, 'src/renderer/index.html');
 const createWindow = (options) => {
   const win = new BrowserWindow({
     backgroundColor: '#191919', titleBarStyle: 'hidden', trafficLightPosition: { x: 10, y: 16 }, // 제목 줄 없이 본문 색이 위까지(macOS)
-    webPreferences: { preload: path.join(__dirname, 'preload.js') }, ...options,
+    show: !hidden, ...options,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: !hidden }, // 숨긴 창도 그리기·타이머가 돌게
   });
   // AI 답의 링크가 앱 창을 바꾸지 못하게 하고 https만 기본 브라우저로 연다
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -135,7 +140,7 @@ ipcMain.handle('openNode', (_e, id, practice) => {
   }
   detailNode = String(id);
   detail.loadFile(page, { query: { node: detailNode, ...(practice && { practice: '1' }), ...(turn?.ids.includes(detailNode) && { review: '1' }) } });
-  detail.show();
+  if (!hidden) detail.show();
 });
 app.whenReady().then(() => {
   main = createWindow({ width: 1280, height: 800, title: '지식 지도' });

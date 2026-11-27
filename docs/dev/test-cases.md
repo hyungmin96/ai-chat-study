@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -95,9 +95,6 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 
 | ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
 |---|---|---|---|---|---|---|---|
-| T60 | 상위 바꾸기 | 항목1 | `부모 지식` 아래 `자식 지식`, `다른 지식` | 자식 우클릭 → `상위 바꾸기` → `최상위로`, 다시 → `다른 지식` 고르고 `바꾸기` → 앱 재시작 | 메뉴 `#reparent` 글 `상위 바꾸기`. 최상위로 뒤 자식의 parentId 없음·가지 선 0개. 바꾸기 뒤 상위 `다른 지식`·선 1개. `reparents` 행 1→2, `nodes.parent_id`는 처음 값, 문답 3개. 재시작 뒤 같음. CLI 0회 (필수) | 자동 | tests/e2e/round15.test.mjs::T60 |
-| T61 | 후보 제외·취소 | 항목1 | 뿌리-가지-잎, 뿌리-형제, 남남 | 가지의 폼에서 목록 열기 → 취소, 남남 삭제 후 뿌리의 폼 | 후보 = `남남·뿌리·형제`(자기·자손 없음). 취소하면 행 0개. 후보가 없으면 `바꾸기` 비활성·`최상위로` 보임, 화면 오류 0건, 상위 그대로 (필수) (가정: 지금 상위는 후보에 남음, 다른 해석=제외. 후보 0개면 비활성, 다른 해석=폼에서 숨김) | 자동 | tests/e2e/round15.test.mjs::T61 |
-| T62 | 열린 지식 창 갱신 | 항목1 | 뿌리-자식-손자, 새 상위. 뿌리 창 `#kpTree` 켬 | 자식을 `새 상위` 아래로 → 다시 뿌리 아래로 | 창을 손대지 않아도 `h2.sub`가 자식·손자 → 0개(질문 1개) → 자식·손자, `#kpTree`는 계속 `aria-pressed=true` (가정: 토글 상태 유지, 다른 해석=창을 새로 읽어 토글이 꺼짐) | 자동 | tests/e2e/round15.test.mjs::T62 |
 | T63 | reparent IPC | 항목1 | 뿌리-가지-잎, 남남, 지운 지식 | `window.api.reparent`에 자기·자손·손자·없는 상위·없는 지식·빠진 인자·빈 값·SQL 조각·숫자·지운 지식 → 올바른 호출 2번 | 잘못된 12건 모두 reject·`reparents` 0행·상위 그대로. 올바른 호출(null, 남남) 뒤 상위 `남남`·2행 (필수) (가정: parentId는 `null`만 최상위, `undefined`·빈 값은 오류) | 자동 | tests/e2e/round15.test.mjs::T63 |
 | T64 | 새 주제로 모으기 | 항목2 | 뿌리 `TCP 연결`·`혼잡 제어`, `TCP 연결` 아래 `타임 대기` | 가짜 CLI new `TCP 개념`, children=[뿌리 둘] → 재시작 | 프롬프트에 `"children"`과 `새 지식이 기존 최상위 지식들의 상위 개념이면 그 id를 children에`. 두 뿌리의 상위 = 새 지식, `타임 대기`는 그대로, 선 3개, `reparents` 2행, `.savedAt` = `새 주제 · 「TCP 연결」 등 2개를 아래로 모음`, 재시작 뒤 같음 (필수) (가정: 기존 글 뒤에 ` · `로 잇고 제목은 children 중 첫 지식, 다른 해석=다른 구분·글 대체) | 자동 | tests/e2e/round15.test.mjs::T64 |
 | T65 | 새 가지로 모으기 | 항목2 | 뿌리 `네트워크`·`혼잡 제어` | branch(네트워크 아래 `TCP 개념`), children=[혼잡 제어] | `.savedAt` = `「네트워크」 아래 새 가지 · 「혼잡 제어」을 아래로 모음`, 혼잡 제어 → TCP 개념 → 네트워크, 1행 | 자동 | tests/e2e/round15.test.mjs::T65 |
@@ -150,10 +147,31 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 | T97 | 남은 대상 창 | 항목27 | 대상 2, 대상 아님 1 | hover·클릭 | 남은 대상은 풍선 없음·점검 켬·`다음`은 차례만, 대상 아니면 평소대로 (필수) | 자동 | tests/e2e/round18-review.test.mjs::T97 |
 | T98 | 복습 중 삭제 | 항목27 | 대상 3개 | 넘긴 것·차례·마지막 삭제 | `1/2` → `1/1`, `.cur` 이동, 창의 `다음 (1/1)` | 자동 | tests/e2e/round18-review.test.mjs::T98 |
 | T99 | 복습 종료·겹침 | 항목24·27 | 대상 2, 하위 1 | ⌘A → 지도 닫기 → 다시 시작 → 떠올리기 | 선택 줄과 상태 줄 안 겹침, 종료되고 창 닫힘 | 자동 | tests/e2e/round18-review.test.mjs::T99 |
+| T100 | 배율 단계 | 항목28 | 그룹 갑(3단)·을(1) | 100·70·69·40·39% | 70% 이상 전부, 40~70% 맨 위와 `아래 2`, 40% 아래 `.fold.group`(이름·지식 n) (필수) | 자동 | tests/e2e/round18-fold.test.mjs::T100 |
+| T101 | 헷갈림 표시 | 항목28 | 갑 끝 지식이 헷갈림 | 50·30% | 맨 위 원에는 없음, 상자에 `헷갈림 1` | 자동 | tests/e2e/round18-fold.test.mjs::T101 |
+| T102 | 그룹 없는 가지 | 항목29 | 그룹 아래 풀린 가지, 혼자 | 30·50% | `.fold.pill`(지식 1개면 지식 줄 없음), 50%는 맨 위 원과 `아래 1` | 자동 | tests/e2e/round18-fold.test.mjs::T102 |
+| T103 | 상자 클릭 | 항목30 | 30% | 상자·이름표 클릭 | 70%, 그 덩어리가 지도 가운데 | 자동 | tests/e2e/round18-fold.test.mjs::T103 |
+| T104 | 상자 끌기 | 항목30 | 30% | 상자·이름표 끌기 | 안의 지식이 같은 거리 이동·저장, 배율 유지 | 자동 | tests/e2e/round18-fold.test.mjs::T104 |
+| T105 | 대상 이동 | 항목30 | 30·50% | 검색·복습, 창 닫기·복습 끝 | 보이면 배율 유지, 접혔으면 70%, 되돌리지 않음 (필수) | 자동 | tests/e2e/round18-fold.test.mjs::T105 |
+| T106 | 찾음 n | 항목31 | 검색 결과 2개가 갑의 하위 | 30·50% | 상자·원에 `찾음 2`, 대상 없는 것 흐림 | 자동 | tests/e2e/round18-fold.test.mjs::T106 |
+| T107 | 연결 없음 접힘 | 항목31 | 혼자 14개와 가지 1 | `#lonely` | 40% 아래로 맞춤, 이름표 `찾음 1` 14개, 나머지 흐림 | 자동 | tests/e2e/round18-fold.test.mjs::T107 |
+| T108 | 떠올리기 예외 | 항목31·33 | 두 그룹과 연관선 | 떠올리기 중 30% → 끝내기 | 가지의 덩어리는 펼침·합친 선 0, 끝내면 접힘 | 자동 | tests/e2e/round18-fold.test.mjs::T108 |
+| T109 | 보이는 것만 선택 | 항목31 | 두 그룹 | 50·30%에서 ⌘A | `2개 선택`, 30%는 선택 줄 없음 | 자동 | tests/e2e/round18-fold.test.mjs::T109 |
+| T110 | 선 흐림·진하게 | 항목32 | 연관선 1 | hover·클릭 | 평소 투명도 0.3, 올리거나 창을 연 지식의 선 1 | 자동 | tests/e2e/round18-fold.test.mjs::T110 |
+| T111 | 합친 선 | 항목33 | 그룹 사이 선 2·안쪽 선 1 | 100·50·30%, hover | `.merged line` 1·`.count` `2`, 우클릭 메뉴 없음, 올리면 `.strong` (필수) | 자동 | tests/e2e/round18-fold.test.mjs::T111 |
+| T112 | 선 모양 | 항목34 | 연관선·그룹 | 100% | 선·연결점 rgb(111,179,217) round, 그룹 테두리는 주황 점선 | 자동 | tests/e2e/round18-fold.test.mjs::T112 |
+| T113 | 상위 바꾸기 | T60 대체 | 부모-자식, 다른 지식 | 70%에서 T60 절차 | T60의 기대 결과와 같음 (필수) (특성) | 자동 | tests/e2e/round18-fold.test.mjs::T113 |
+| T114 | 후보 제외·취소 | T61 대체 | 뿌리-가지-잎, 형제, 남남 | 70%에서 T61 절차 | T61의 기대 결과와 같음 (필수) (특성) | 자동 | tests/e2e/round18-fold.test.mjs::T114 |
+| T115 | 열린 지식 창 갱신 | T62 대체 | 뿌리-자식-손자, 새 상위 | 70%에서 T62 절차 | T62의 기대 결과와 같음 (특성) | 자동 | tests/e2e/round18-fold.test.mjs::T115 |
 
 선택자(항목 22~27): `#reviewStart` `#reviewChoose`(버튼 `5개`·`10개`·`전부 n개`, 마지막에 고른 값 `aria-pressed`) `#review`(`이어서`·`끝내기`·`닫기`) `.react-flow__node.cur`, 지식 창 `#reviewNext` `#titleRow`.
 
+선택자(항목 28~34): `.fold.group[data-group]` `.fold.pill` `.merged line`(`.strong`) `.count` `.react-flow__edge.link`(`.strong`), 원의 `아래 n`·`찾음 n`.
+
 ## 제외
+- T60: 개선 회차 18 항목 30으로 대체(40%에서 자식 우클릭 불가, 대체 T113)
+- T61: 개선 회차 18 항목 30으로 대체(40%에서 자식 우클릭 불가, 대체 T114)
+- T62: 개선 회차 18 항목 30으로 대체(40%에서 자식 우클릭 불가, 대체 T115)
 - T17: 개선 회차 9 항목 6으로 대체
 - T23: 개선 회차 9 항목 6으로 대체
 - T3: 개선 회차 7 항목 6로 대체

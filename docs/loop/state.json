@@ -450,13 +450,29 @@
     {
       "event": "tests-unlock",
       "reason": "round18: T75 심는 순서(대상이 화면 밖)와 entries 도우미(비친 문답 제외) 테스트 오류 수정"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T60 T61 T62"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "round18: T105의 창 닫기 테스트 오류 수정(#kpClose 없음, Esc로 닫음)"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "round18: T105에서 Esc로 창이 닫힌 뒤 키 입력 오류가 나는 테스트 오류 수정"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "round18: T105에서 새 지식 창이 준비된 뒤 Esc를 누르도록 테스트 경합 수정"
     }
   ],
-  "updated": 1795767187,
+  "updated": 1795769808,
   "gates": {
     "dev": {
       "iter": 18,
-      "sid": "84a2bbe2-0af8-479e-bbce-d9b7841603e2"
+      "sid": "85713ae0-9ba6-4306-9d77-62383122ad63"
     },
     "tester": {
       "iter": 1,
@@ -468,7 +484,7 @@
     }
   },
   "tests_lock": {
-    "hash": "a62f34335c3b642667751adfdfd2d72bf4224fd5c6288c27bc59674e723d0d6e",
+    "hash": "cd0a24d76e46951f5b76530d97aa365c0b8296c30c6dd36037f66131197bfc48",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -511,17 +527,33 @@
       "T70": "PASS",
       "T71": "PASS",
       "T72": "PASS",
-      "T89": "FAIL",
-      "T90": "FAIL",
-      "T91": "FAIL",
-      "T92": "FAIL",
-      "T93": "FAIL",
-      "T94": "FAIL",
-      "T95": "FAIL",
-      "T96": "FAIL",
-      "T97": "FAIL",
-      "T98": "FAIL",
-      "T99": "FAIL",
+      "T100": "FAIL",
+      "T101": "FAIL",
+      "T102": "FAIL",
+      "T103": "FAIL",
+      "T104": "FAIL",
+      "T105": "FAIL",
+      "T106": "FAIL",
+      "T107": "FAIL",
+      "T108": "FAIL",
+      "T109": "FAIL",
+      "T110": "FAIL",
+      "T111": "FAIL",
+      "T112": "FAIL",
+      "T113": "PASS",
+      "T114": "PASS",
+      "T115": "PASS",
+      "T89": "PASS",
+      "T90": "PASS",
+      "T91": "PASS",
+      "T92": "PASS",
+      "T93": "PASS",
+      "T94": "PASS",
+      "T95": "PASS",
+      "T96": "PASS",
+      "T97": "PASS",
+      "T98": "PASS",
+      "T99": "PASS",
       "T73": "PASS",
       "T74": "PASS",
       "T75": "PASS",
@@ -541,7 +573,23 @@
     },
     "known": [
       "T1",
+      "T100",
+      "T101",
+      "T102",
+      "T103",
+      "T104",
+      "T105",
+      "T106",
+      "T107",
+      "T108",
+      "T109",
       "T11",
+      "T110",
+      "T111",
+      "T112",
+      "T113",
+      "T114",
+      "T115",
       "T12",
       "T13",
       "T14",
@@ -720,7 +768,18 @@
       "T85",
       "T86",
       "T87",
-      "T88"
+      "T88",
+      "T89",
+      "T90",
+      "T91",
+      "T92",
+      "T93",
+      "T94",
+      "T95",
+      "T96",
+      "T97",
+      "T98",
+      "T99"
     ]
   },
   "round": 18,

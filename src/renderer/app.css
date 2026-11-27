@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#6fb3d9;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -175,15 +175,40 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .mini .shade{fill:#0004;fill-rule:evenodd}
 .mini .view-rect{fill:none;stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke}
 .mini .grip{position:absolute;top:0;right:0;width:18px;height:18px;padding:0;border:0;background:linear-gradient(225deg,var(--mute) 0 30%,transparent 30%);cursor:nesw-resize;touch-action:none}
-.map .react-flow__handle{width:10px;height:10px;border:1px solid var(--bg);border-radius:50%;background:var(--accent);opacity:0}
+.map .react-flow__handle{width:10px;height:10px;border:1px solid var(--bg);border-radius:50%;background:var(--link);opacity:0}
 .map .react-flow__handle::after{content:"";position:absolute;inset:-4px}
 .map :is(.react-flow__node:hover .react-flow__handle,.react-flow__handle.connectingfrom,.react-flow__handle.connectingto){opacity:1}
 .react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
-.react-flow__edge.link .react-flow__edge-path{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 5;opacity:1}
-.map .react-flow__connection-path{stroke:var(--accent);stroke-width:1.5}
+/* 연관선: 파랑 둥근 점선. --k(화면 1px의 지도 길이)로 굵기·이름을 배율과 상관없게. 평소 흐리게, 고른 지식의 선만 진하게 */
+.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path,.merged line{stroke:var(--link);stroke-linecap:round;stroke-width:calc(3px*var(--k,1));stroke-dasharray:.1px calc(7.2px*var(--k,1))}
+.react-flow__edge.link .react-flow__edge-path{opacity:.3}
+.react-flow__edge.link.strong .react-flow__edge-path{stroke-width:calc(4.5px*var(--k,1));stroke-dasharray:.1px calc(10.8px*var(--k,1));opacity:1}
+.react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
+.react-flow__edge.link.strong .react-flow__edge-textwrapper{opacity:1}
+.react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
+/* 접힌 끝이 있는 연관선: 합친 선(원·상자 뒤)과 개수 */
+.merged{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;z-index:-1;pointer-events:none}
+.merged line{stroke-width:calc(4px*var(--k,1));stroke-dasharray:.1px calc(9.6px*var(--k,1))}
+.merged line.strong{stroke-width:calc(6px*var(--k,1));stroke-dasharray:.1px calc(14.4px*var(--k,1))}
+.count{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:calc(18px*var(--k,1));height:calc(18px*var(--k,1));font-size:calc(12px*var(--k,1));line-height:1;background:var(--bg);border:calc(1.5px*var(--k,1)) solid var(--link);border-radius:50%;pointer-events:none}
+/* 40% 아래에서 접힌 상자(그룹)·이름표(그룹 없는 가지) */
+.fold{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;line-height:1.35;background:var(--box);pointer-events:all;cursor:pointer;touch-action:none}
+.fold span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fold.group{border:calc(1.5px*var(--k,1)) dashed var(--accent);border-radius:14px}
+.fold.group span:not(.name){font-size:.8em}
+.fold.pill{border:calc(1.5px*var(--k,1)) solid var(--mute);border-radius:calc(12px*var(--k,1));font-size:calc(11px*var(--k,1))}
+.fold.pill .name{font-size:calc(13px*var(--k,1));padding:0 calc(6px*var(--k,1))}
+.fold.hit{border-color:var(--accent);border-width:calc(3px*var(--k,1))}
+.fold.dim{opacity:.3}
+.fold.group .name,.fold .found{color:var(--accent)}
+.fold .n{color:var(--mute)}
+.fold .bad{color:var(--err)}
 .node{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:104px;height:104px;padding:10px;word-break:keep-all;overflow-wrap:anywhere;background:var(--box);border:1.5px solid var(--line);border-radius:50%;text-align:center}
 .node b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font-size:13px;font-weight:500;line-height:1.35}
 .node .mark{display:block;font-size:12px;line-height:1.2;color:var(--err)}
+.node .below,.node .found{display:block;font-size:12px;line-height:1.2;color:var(--mute)}
+.node .found{color:var(--accent)}
+.node:has(small~small) b{-webkit-line-clamp:2}
 /* 가리고 떠올리기 */
 .node.hid{border-style:dashed;border-color:var(--accent)}
 .node.hid b{font-size:22px;color:var(--accent)}

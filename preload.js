@@ -31,7 +31,10 @@ contextBridge.exposeInMainWorld('api', {
   label: (ids, text) => ipcRenderer.invoke('label', ids, text),
   link: (item) => ipcRenderer.invoke('link', item),
   unlink: (source, target) => ipcRenderer.invoke('unlink', source, target),
-  openNode: (id) => ipcRenderer.invoke('openNode', id),
+  openNode: (id, practice) => ipcRenderer.invoke('openNode', id, practice),
+  gradeNode: (id, result) => ipcRenderer.invoke('gradeNode', id, result),
+  practice: (live) => ipcRenderer.invoke('practice', live),
+  onPracticeEnd: (cb) => on('practiceEnd', cb),
   askMic: () => ipcRenderer.invoke('askMic'),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', wav),
 });

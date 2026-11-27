@@ -24,6 +24,9 @@ ipcMain.handle('grade', (_e, entryId, result) => {
   db.grade(entryId, result);
   main.webContents.send('mapChanged', true); // true: 지도에서 고른 노드는 그대로 둔다
 });
+ipcMain.handle('gradeNode', (_e, id, result) => db.gradeNode(id, result));
+// '가리고 떠올리기': 시작하면 열린 지식 창을 닫고, 끝나면 연습 중에 연 지식 창의 제한을 푼다
+ipcMain.handle('practice', (_e, on) => { if (on) detail?.close(); else detail?.webContents.send('practiceEnd'); });
 ipcMain.handle('save', (_e, item) => {
   const id = db.save(item);
   detail?.reload(); // 열려 있는 지식 창에 덧붙인 문답을 반영
@@ -104,13 +107,13 @@ let main;
 let detail; // 지식 창은 하나만 두고 다시 쓴다
 let detailNode; // 지식 창이 보여 주는 지식
 
-ipcMain.handle('openNode', (_e, id) => {
+ipcMain.handle('openNode', (_e, id, practice) => {
   if (!detail) {
     detail = createWindow({ width: 960, height: 600 });
     detail.on('closed', () => { detail = null; });
   }
   detailNode = String(id);
-  detail.loadFile(page, { query: { node: detailNode } });
+  detail.loadFile(page, { query: { node: detailNode, ...(practice && { practice: '1' }) } });
   detail.show();
 });
 app.whenReady().then(() => {

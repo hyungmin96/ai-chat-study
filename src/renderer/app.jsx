@@ -106,14 +106,21 @@ function layout(nodes) {
 // 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
 
-function KNode({ data }) {
+const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
+// data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식
+function KNode({ id, data }) {
   const [tip, setTip] = useState(false);
+  useEffect(() => setTip(false), [data.live, data.hid]); // 모양이 바뀌면 남은 풍선을 지운다
+  const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
+  const body = data.hid ? <b>?</b> : <>{data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</>;
   return (<>
-    <button className="node" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}
-      onFocus={() => setTip(true)} onBlur={() => setTip(false)} onMouseDownCapture={noFocus}>
-      {data.label && <small className="cat">{data.label}</small>}<b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</button>
+    {data.open
+      ? <div className="node open" {...hover}><button className="t" onMouseDownCapture={noFocus}>{body}</button>
+        <div className="g">{GRADES.map(([result, text]) => <button key={result} className={'nodrag ' + result} aria-pressed={data.grade === result} onMouseDownCapture={noFocus}
+          onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
+      : <button className={data.hid ? 'node hid' : 'node'} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{body}</button>}
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
-    <NodeToolbar isVisible={tip && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
+    <NodeToolbar isVisible={tip && !data.live && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
     {SIDES.map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />)}
   </>);
 }
@@ -382,7 +389,7 @@ function Pop({ x, y, onClose, children, ...rest }) {
     const el = ref.current, r = el.getBoundingClientRect();
     el.style.left = `${Math.max(8, Math.min(x, window.innerWidth - r.width - 8))}px`;
     el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - r.height - 8))}px`;
-    el.querySelector('input,button').focus();
+    (el.querySelector('input,button:not(:disabled)') || el).focus(); // 모두 비활성이어도 Esc가 먹게
   }, [x, y]);
   useEffect(() => {
     const away = (e) => { if (!ref.current.contains(e.target)) onClose(); };
@@ -394,10 +401,10 @@ function Pop({ x, y, onClose, children, ...rest }) {
     if (e.key === 'Escape') onClose();
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const all = [...ref.current.querySelectorAll('button')];
+    const all = [...ref.current.querySelectorAll('button:not(:disabled)')];
     all[(all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
   };
-  return <div className="pop" ref={ref} onKeyDown={key} {...rest}>{children}</div>;
+  return <div className="pop" ref={ref} tabIndex={-1} onKeyDown={key} {...rest}>{children}</div>;
 }
 
 function DeleteDialog({ node, onDelete, onClose }) {
@@ -492,10 +499,18 @@ function DropDialog({ title, note, ok = '삭제', tone = 'danger', error = ERR_D
 const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.length) all.push([]); all.at(-1).push(x); return all; }, []);
 
 // 노드를 누르면 뜨는 별도 창(index.html?node=<id>)
-function NodePage({ id }) {
+function NodePage({ id, practicing }) {
   const [data, setData] = useState(null);
   const [merging, setMerging] = useState(false);
-  const [quiz, setQuiz] = useState(false); // 점검: 답을 숨기고 질문만
+  const [practice, setPractice] = useState(practicing); // '가리고 떠올리기' 중에 연 창
+  const [quiz, setQuiz] = useState(practicing); // 점검: 답을 숨기고 질문만
+  useEffect(() => api.onPracticeEnd(() => setPractice(false)), []);
+  useEffect(() => {
+    // Esc로 창 닫기. 목록·확대 그림·입력 폼이 열려 있으면 그쪽이 먼저다
+    const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('dialog[open], .page form')) window.close(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
   const [tree, setTree] = useState(false); // 하위 가지 포함
   const [only, setOnly] = useState(null); // 헷갈린 것만: 켤 때 헷갈렸던 문답 id. '알았어'를 눌러도 다시 켜기 전까지 남는다
   const load = async () => {
@@ -517,10 +532,10 @@ function NodePage({ id }) {
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
         <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => { setQuiz(!quiz); setOnly(null); }}>점검</button>
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}
-        <button className="btn" id="kpTree" aria-pressed={tree} onClick={() => setTree(!tree)}>하위 가지 포함</button>
+        <button className="btn" id="kpTree" aria-pressed={tree} disabled={practice} title={practice ? '떠올리는 중에는 켤 수 없어요' : undefined} onClick={() => setTree(!tree)}>하위 가지 포함</button>
         <button className="btn" id="kpMerge" disabled={alone} aria-expanded={merging} onClick={() => setMerging(!merging)}>다른 지식에 덧붙이기</button></div></header>
       {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
-        run={async (to) => api.openNode(await api.merge(id, to))} onClose={() => setMerging(false)} />}
+        run={async (to) => api.openNode(await api.merge(id, to), practice)} onClose={() => setMerging(false)} />}
       {only && ![data, ...subs].some((n) => n.entries.some((e) => only.has(e.id))) && <p className="note" role="status">헷갈린 문답이 없어요</p>}
       <Timeline entries={data.entries} subs={subs} only={only} others={data.others} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
@@ -546,7 +561,11 @@ function App() {
   const [mapOpen, setMapOpen] = useState(false);
   const [chatMin, setChatMin] = useState(false);
   const folded = mapOpen && chatMin; // 채팅은 지도가 열린 동안에만 접힌다
-  useEffect(() => { if (!mapOpen) setChatMin(false); }, [mapOpen]);
+  const [run, setRun] = useState(null); // 가리고 떠올리기: {root, ids, shown, grade: {id: 결과}, ended, fail}
+  const live = !!run && !run.ended && run.ids.some((id) => !run.grade[id]); // 모두 채점하면 저절로 끝난다
+  const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
+  useEffect(() => { api.practice(live); }, [live]);
+  useEffect(() => { if (!mapOpen) { setChatMin(false); setRun(null); } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -588,7 +607,18 @@ function App() {
     return () => { stale = true; };
   }, [find, map]);
   // 노드 표시: 점검에서 헷갈린 지식(weak), 검색 결과(hit·miss)
-  const marked = useMemo(() => nodes.map((n) => ({ ...n, className: [n.data.weak && 'weak', hits && (hits.includes(n.id) ? 'hit' : 'miss')].filter(Boolean).join(' ') })), [nodes, hits]);
+  const gradeNode = async (id, result) => {
+    try {
+      await api.gradeNode(id, result);
+      setRun((r) => r && { ...r, fail: false, grade: { ...r.grade, [id]: result } });
+      await load();
+    } catch { setRun((r) => r && { ...r, fail: true }); }
+  };
+  const marked = useMemo(() => nodes.map((n) => {
+    const hid = hidden(n.id);
+    return { ...n, className: [n.data.weak && !hid && 'weak', hits && (hits.includes(n.id) ? 'hit' : 'miss')].filter(Boolean).join(' '),
+      data: { ...n.data, live, hid, open: live && !hid && run.ids.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+  }), [nodes, hits, run]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
@@ -623,6 +653,16 @@ function App() {
     if (recenter.current) { recenter.current = false; place(); }
   }, [map]);
   const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
+  // 연습 중 채팅 삭제 등으로 사라진 지식은 연습에서 뺀다
+  useEffect(() => {
+    if (!map) return;
+    const has = (id) => map.nodes.some((n) => n.id === id);
+    setRun((r) => (!r || (has(r.root) && r.ids.every(has)) ? r : has(r.root) ? { ...r, ids: r.ids.filter(has) } : null));
+  }, [map]);
+  const begin = (root, ids) => {
+    select(); setFind(''); setSearching(false);
+    setRun({ root, ids, shown: [], grade: {} });
+  };
   useEffect(() => { stick.current = true; }, [view]);
   useEffect(() => { if (logRef.current && stick.current) logRef.current.scrollTop = 1e6; }, [views, view, folded]);
   // 입력창 높이를 내용에 맞춘다(최대 높이는 CSS)
@@ -675,9 +715,12 @@ function App() {
   }
 
   function openNode(id) {
+    if (hidden(id)) return; // 가린 지식은 창을 열지 않는다
     select(id);
-    api.openNode(id);
+    api.openNode(id, live);
   }
+  // 가린 지식의 첫 클릭은 제목만 펼친다
+  const clickNode = (id) => (hidden(id) ? setRun((r) => ({ ...r, shown: [...r.shown, id] })) : openNode(id));
 
   // 지식 창에서 나누기·덧대기를 하면 지도를 다시 읽고 고른 상태를 비운다
   useEffect(() => api.onMapChanged((keep) => { if (!keep) select(); load(); }), []);
@@ -784,7 +827,7 @@ function App() {
       return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
     }).map((el) => el.dataset.id);
     select(...ids);
-    if (!ids.length) return;
+    if (!ids.length || ids.some(hidden)) return; // 입력창에 가린 지식의 카테고리가 보이지 않게
     const labels = new Set(ids.map((id) => map.nodes.find((n) => n.id === id)?.label || ''));
     setGroup({ x: e.clientX, y: e.clientY, ids, text: labels.size === 1 ? [...labels][0] : '' });
   };
@@ -795,7 +838,7 @@ function App() {
   const spot = new Map(nodes.map((n) => [n.id, n.position])); // 끄는 동안에도 선의 변이 따라 바뀌게 화면 위치를 본다
   const sides = (e) => facing(spot.get(e.source) || pos[e.source], spot.get(e.target) || pos[e.target]);
   const rfEdges = (map?.edges || []).map((e) => ({ id: `${e.source}>${e.target}`, source: e.source, target: e.target, ...sides(e) }))
-    .concat((map?.links || []).map((l) => ({ ...l, ...sides(l), id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
+    .concat((map?.links || []).filter((l) => !hidden(l.source) && !hidden(l.target)).map((l) => ({ ...l, ...sides(l), id: `link:${l.source}>${l.target}`, className: 'link', markerEnd: { type: MarkerType.ArrowClosed, color: '#d97757', width: 18, height: 18 } })));
 
   // 저장한 답이 지도 어디에 있는지. 그 지식이 지워졌으면 글을 감춘다
   // shortcut: 이번에 연 화면에서 저장한 답만 안다. 지난 대화에도 보이려면 대화 파일에 지식 id를 남긴다.
@@ -859,7 +902,7 @@ function App() {
           <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
-            <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(_e, n) => openNode(n.id)} onInit={place}
+            <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(_e, n) => clickNode(n.id)} onInit={place}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
@@ -883,10 +926,23 @@ function App() {
             <div className="bar" id="mapbar">
               {has && <button className="btn" id="sortAll" disabled={!pinned.length} onClick={() => setSorting(true)}>전체 새로 정렬</button>}
               {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
-              {has && <button className="x" id="searchOpen" aria-label="지식 검색" title="지식 검색" onClick={() => setSearching(true)}>{FIND}</button>}
+              {has && <button className="x" id="searchOpen" aria-label="지식 검색" title={live ? '떠올리는 중에는 검색할 수 없어요' : '지식 검색'} disabled={live} onClick={() => setSearching(true)}>{FIND}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
+            {run && map && (() => {
+              const graded = run.ids.filter((id) => run.grade[id]).length;
+              const unsure = run.ids.filter((id) => run.grade[id] === 'unsure');
+              return (
+                <div className="practice" id="practice" role="status">
+                  {live
+                    ? <><span>「{titleOf(run.root)}」 떠올리기 · 채점 {graded}/{run.ids.length}</span><button className="btn" onClick={() => setRun({ ...run, ended: true })}>끝내기</button></>
+                    : <><span>{graded ? `채점한 ${graded}개 중 알았어 ${graded - unsure.length}개` : '채점한 지식이 없어요'}</span>
+                      {unsure.length > 0 && <button className="btn" onClick={() => begin(run.root, unsure)}>헷갈린 것 다시</button>}
+                      <button className="btn" onClick={() => setRun(null)}>닫기</button></>}
+                  {run.fail && <span className="err" role="alert">{ERR_GRADE}</span>}
+                </div>);
+            })()}
             {box && <div className="marquee" style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} />}
           </section>
           {!folded && <Divider id="d2" label="지도와 채팅 폭 조절" dir={-1} width={() => width(chatRef) - freed}
@@ -930,9 +986,10 @@ function App() {
             : menu.link
             ? <button role="menuitem" onClick={async () => { setMenu(null); await api.unlink(menu.link.source, menu.link.target); await load(); }}>연결 끊기</button>
             : (<>
-              <button role="menuitem" onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
-              <button role="menuitem" id="reparent" onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>상위 바꾸기</button>
-              <button role="menuitem" onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>
+              <button role="menuitem" id="practiceStart" disabled={live || family(menu.node).length < 2} onClick={() => { begin(menu.node, family(menu.node).slice(1)); setMenu(null); }}>가리고 떠올리기</button>
+              <button role="menuitem" disabled={hidden(menu.node)} onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
+              <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>상위 바꾸기</button>
+              <button role="menuitem" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>
             </>)}
         </Pop>
       )}
@@ -974,5 +1031,6 @@ function App() {
   );
 }
 
-const nodeId = new URLSearchParams(location.search).get('node');
-createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} /> : <ReactFlowProvider><App /></ReactFlowProvider>);
+const params = new URLSearchParams(location.search);
+const nodeId = params.get('node');
+createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} practicing={params.has('practice')} /> : <ReactFlowProvider><App /></ReactFlowProvider>);

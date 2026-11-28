@@ -45,7 +45,7 @@ const facing = (a, b) => {
 const ACTS = [
   ['copy', '복사', '복사: 여기에 남기고 다른 지식에도 덧붙여요', icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>)],
   ['move', '이동', '이동: 여기서 빼서 다른 지식에 붙여요', icon(<path d="M13 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M10 12h10M16 8l4 4-4 4" />)],
-  ['split', '분리', '분리: 새 하위 가지나 새 주제로 나눠요', icon(<path d="M12 21v-7L6 8V4M12 14l6-6V4M3.5 6.5 6 4l2.5 2.5M15.5 6.5 18 4l2.5 2.5" />)],
+  ['split', '분리', '분리: 새 연관 지식이나 새 주제로 나눠요', icon(<path d="M12 21v-7L6 8V4M12 14l6-6V4M3.5 6.5 6 4l2.5 2.5M15.5 6.5 18 4l2.5 2.5" />)],
 ];
 // 마우스로 누른 버튼에 초점이 남으면 Shift를 누를 때 강조 테두리가 생긴다(키보드 초점은 그대로)
 const noFocus = (e) => e.preventDefault();
@@ -210,7 +210,7 @@ function KNode({ id, data }) {
   useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
   const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
   const body = data.hid ? <b>?</b> : <><b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}
-    {data.below > 0 && <small className="below">아래 {data.below}</small>}{data.found > 0 && <small className="found">찾음 {data.found}</small>}</>;
+    {data.below > 0 && <small className="below">연관 {data.below}</small>}{data.found > 0 && <small className="found">찾음 {data.found}</small>}</>;
   return (<>
     {data.open
       ? <div className="node open" {...hover}><button className="t" onMouseDownCapture={noFocus}>{body}</button>
@@ -276,7 +276,7 @@ async function saveAt(item) {
 function SaveCard({ item, nodes, onSaved, onSkip, onFail }) {
   const { r } = item;
   const opts = [{ v: 'new', t: '새 주제' }].concat(...nodes.map((n) => [
-    { v: `branch:${n.id}`, t: `${n.title} 아래 새 가지` }, { v: `append:${n.id}`, t: `${n.title}에 덧붙임` }]));
+    { v: `branch:${n.id}`, t: `${n.title} 연관 새 지식` }, { v: `append:${n.id}`, t: `${n.title}에 덧붙임` }]));
   const [chosen, setPl] = useState(r.placement.mode === 'new' ? 'new' : `${r.placement.mode}:${r.placement.targetId}`);
   const pl = opts.some((o) => o.v === chosen) ? chosen : 'new'; // 고른 지식이 덧대기로 사라졌으면 새 주제
   const [title, setTitle] = useState(r.placement.title || item.q.slice(0, 40));
@@ -453,7 +453,7 @@ function Split({ onSplit, onClose }) {
   };
   return (
     <form className="card entryForm splitForm" onSubmit={submit}>
-      <div className="f">나눌 위치<Combo opts={[{ v: 'branch', t: '하위 가지' }, { v: 'new', t: '새 주제' }]} value={mode} onChange={setMode} label="나눌 위치" field /></div>
+      <div className="f">나눌 위치<Combo opts={[{ v: 'branch', t: '연관 지식' }, { v: 'new', t: '새 주제' }]} value={mode} onChange={setMode} label="나눌 위치" field /></div>
       <label className="f">제목<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       {failed && <div className="err" role="alert">{ERR_MOVE}</div>}
       <div className="row"><button className="btn pri" disabled={busy || !title.trim()}>분리</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
@@ -521,7 +521,7 @@ function DeleteDialog({ node, onDelete, onClose }) {
       {/* 체크박스에서 Enter를 눌러 바로 지워지지 않게 한다 */}
       <form onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Enter' && e.target.type === 'checkbox') e.preventDefault(); }}>
         <h2 id="delTitle">「{node.title}」 지식을 지울까요?</h2>
-        <p className="note">노드와 이 지식의 문답을 완전히 지워요. 되돌릴 수 없어요. 하위 가지는 위로 올라가요.</p>
+        <p className="note">노드와 이 지식의 문답을 완전히 지워요. 되돌릴 수 없어요. 딸린 연관 지식은 앞 지식에 이어져요.</p>
         <label><input type="checkbox" name="chats" />이 문답이 나온 채팅 내용도 지우기</label>
         <label><input type="checkbox" name="spread" />다른 지식에 복사한 내용도 지우기</label>
         {failed && <div className="err" role="alert">{ERR_DEL}</div>}
@@ -728,7 +728,7 @@ function NodePage({ id, practicing, reviewing }) {
       <header><h1 id="kpTitle">{data.title}</h1><div className="acts">
         <button className="btn" id="kpQuiz" aria-pressed={quiz} onClick={() => { setQuiz(!quiz); setOnly(null); }}>점검</button>
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}
-        <button className="btn" id="kpTree" aria-pressed={tree} disabled={practice} title={practice ? '떠올리는 중에는 켤 수 없어요' : undefined} onClick={() => setTree(!tree)}>하위 가지 포함</button>
+        <button className="btn" id="kpTree" aria-pressed={tree} disabled={practice} title={practice ? '떠올리는 중에는 켤 수 없어요' : undefined} onClick={() => setTree(!tree)}>연관 지식 포함</button>
         <button className="btn" id="kpMerge" disabled={alone} aria-expanded={merging} onClick={() => setMerging(!merging)}>다른 지식에 덧붙이기</button></div></header>
       {merging && <PickNode className="card" id="mergeForm" others={data.others} note="문답이 모두 그 지식 뒤로 옮겨 가고, 이 지식은 지도에서 사라져요." ok="덧붙이기" fail={ERR_MOVE}
         run={async (to) => api.openNode(await api.merge(id, to), practice)} onClose={() => setMerging(false)} />}
@@ -987,7 +987,7 @@ function App() {
   }
   // 바꾸기 중에는 붙일 곳을 묻고, 가린 지식의 첫 클릭은 제목만 펼친다
   const clickNode = (id, e) => {
-    if (pick) return banned.has(id) ? say('자기 자신과 그 하위에는 붙일 수 없어요') : setPickAt({ x: e.clientX, y: e.clientY, target: id });
+    if (pick) return banned.has(id) ? say('자기 자신과 딸린 연관 지식에는 붙일 수 없어요') : setPickAt({ x: e.clientX, y: e.clientY, target: id });
     if (hidden(id)) setRun((r) => ({ ...r, shown: [...r.shown, id] })); else openNode(id);
   };
 
@@ -1019,7 +1019,7 @@ function App() {
   // 하위가 있으면 자식까지/이 지식만을 묻는다. 취소면 null
   const withKids = async (ids, extra, title) => {
     if (!extra.length) return ids;
-    const v = await new Promise((done) => setChoice({ title, options: [['all', `자식까지 (${ids.length + extra.length}개)`, 'pri'], ['one', `이 지식만 (${ids.length}개)`]], done: (x) => { setChoice(null); done(x); } }));
+    const v = await new Promise((done) => setChoice({ title, options: [['all', `연관 지식까지 (${ids.length + extra.length}개)`, 'pri'], ['one', `이 지식만 (${ids.length}개)`]], done: (x) => { setChoice(null); done(x); } }));
     return v && (v === 'all' ? [...ids, ...extra] : ids);
   };
   async function regroup(chosen, name) {
@@ -1027,7 +1027,7 @@ function App() {
     let ids = chosen, moved = { pos, pinned: new Set() };
     if (name) {
       const extra = [...new Set(ids.flatMap(family))].filter((i) => !ids.includes(i) && !by.get(i).label);
-      ids = await withKids(ids, extra, `하위 지식 ${extra.length}개도 함께 넣을까요?`);
+      ids = await withKids(ids, extra, `딸린 연관 지식 ${extra.length}개도 함께 넣을까요?`);
       if (!ids) return;
       moved = gather(map.nodes, pos, ids, name);
     }
@@ -1304,11 +1304,11 @@ function App() {
     const node = map?.nodes.find((n) => n.id === id);
     if (!node) return null;
     if (mode === 'append') return `「${node.title}」에 덧붙임`;
-    const where = mode === 'branch' && node.parentId ? `「${titleOf(node.parentId)}」 아래 새 가지` : '새 주제';
+    const where = mode === 'branch' && node.parentId ? `「${titleOf(node.parentId)}」 연관 새 지식` : '새 주제';
     // 그 뒤에 다른 곳으로 옮겼거나 지운 지식은 뺀다
     const under = moved.map((c) => map.nodes.find((n) => n.id === c)).filter((n) => n?.parentId === id);
     if (!under.length) return where;
-    return `${where} · 「${under[0].title}」${under.length > 1 ? ` 등 ${under.length}개를` : '을'} 아래로 모음`;
+    return `${where} · 「${under[0].title}」${under.length > 1 ? ` 등 ${under.length}개를` : '을'} 연관으로 모음`;
   };
 
   function item(v, x) {
@@ -1414,7 +1414,7 @@ function App() {
             </div>}
             <div className="bars">
             {pick && <div className="practice" id="pickBar" role="status"><span>「{pick.label}」 붙일 지식을 누르세요</span>
-              <button className="btn" onClick={(e) => { if (pick.whole) relocate('branch', null); else { const r = e.currentTarget.getBoundingClientRect(); setTitling({ x: r.left, y: r.bottom + 6, target: null }); } }}>최상위로</button>
+              <button className="btn" onClick={(e) => { if (pick.whole) relocate('branch', null); else { const r = e.currentTarget.getBoundingClientRect(); setTitling({ x: r.left, y: r.bottom + 6, target: null }); } }}>연관 없이 두기</button>
               <button className="btn" onClick={() => setPick(null)}>취소 (Esc)</button></div>}
             {picked.length > 0 && !live && !pick && <div className="practice" id="selBar" role="status"><span>{picked.length}개 선택</span>
               <button className="btn pri" onClick={askGroup}>그룹으로 묶기</button><button className="btn danger" onClick={() => setDropping(true)}>삭제</button>
@@ -1492,7 +1492,7 @@ function App() {
             : (<>
               <button role="menuitem" id="practiceStart" disabled={live || family(menu.node).length < 2} onClick={() => { begin(menu.node, family(menu.node).slice(1)); setMenu(null); }}>가리고 떠올리기</button>
               <button role="menuitem" disabled={hidden(menu.node)} onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
-              <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>상위 바꾸기</button>
+              <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>연관 바꾸기</button>
               <button role="menuitem" id="copyTo" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setCopying({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>다른 그룹에 복사</button>
               <button role="menuitem" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>
             </>)}
@@ -1516,7 +1516,7 @@ function App() {
         const title = titleOf(pickAt.target);
         return (
           <Pop x={pickAt.x} y={pickAt.y} onClose={closePickAt} id="pickMenu" role="menu">
-            <button role="menuitem" onClick={() => { if (pick.whole) relocate('branch', pickAt.target); else { setTitling(pickAt); setPickAt(null); } }}>「{title}」 아래 새 가지</button>
+            <button role="menuitem" onClick={() => { if (pick.whole) relocate('branch', pickAt.target); else { setTitling(pickAt); setPickAt(null); } }}>「{title}」 연관 새 지식</button>
             <button role="menuitem" onClick={() => relocate('append', pickAt.target)}>「{title}」에 덧붙임</button>
           </Pop>
         );
@@ -1543,13 +1543,13 @@ function App() {
         </Pop>
       )}
       {choice && <ChoiceDialog {...choice} />}
-      {dropping && <DropDialog title={`지식 ${picked.length}개를 삭제할까요?`} note="되돌릴 수 없어요. 남는 하위 지식은 위로 올라가요. 채팅 내용은 남아요."
+      {dropping && <DropDialog title={`지식 ${picked.length}개를 삭제할까요?`} note="되돌릴 수 없어요. 남는 연관 지식은 앞 지식에 이어져요. 채팅 내용은 남아요."
         onDrop={removePicked} onClose={() => setDropping(false)} />}
       {moving && (() => {
         const mine = new Set(family(moving.node));
         return (
           <Pop key={moving.node} x={moving.x} y={moving.y} onClose={closeMoving}>
-            <PickNode id="reparentForm" others={map.nodes.filter((n) => !mine.has(n.id))} note="고른 지식의 하위 가지로 옮겨요. 이 지식의 하위 가지도 함께 가요." ok="바꾸기" top="최상위로" fail={ERR_MOVE} onClose={closeMoving}
+            <PickNode id="reparentForm" others={map.nodes.filter((n) => !mine.has(n.id))} note="고른 지식의 연관 지식으로 옮겨요. 이 지식에 딸린 연관 지식도 함께 가요." ok="바꾸기" top="연관 없이 두기" fail={ERR_MOVE} onClose={closeMoving}
               run={async (to) => { await api.reparent(moving.node, to); closeMoving(); await load(); }} />
           </Pop>
         );

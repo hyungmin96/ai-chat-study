@@ -15,7 +15,8 @@ const sum = (u, ...keys) => u && keys.reduce((n, k) => n + (u[k] || 0), 0);
 
 // CLI별 [실행 파일, 인자, stdout 한 줄(JSON) → { delta: 이어지는 글 } | { final: 답 전체 } | { tokens: 소모 토큰 합 } | { fail } | 무시]
 const CLI = {
-  claude: (prompt, m) => [process.env.CLAUDE_BIN || 'claude', ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m,
+  // system(답변 지침 등 매번 같은 부분)은 system prompt로 보내 캐시를 다시 쓴다
+  claude: (prompt, m, system) => [process.env.CLAUDE_BIN || 'claude', ['-p', prompt, '--system-prompt', system, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m,
     // 사용자의 CLAUDE.md·hook·plugin이 답에 섞이지 않게 끄고, 도구는 웹 검색만 준다
     '--safe-mode', '--tools', 'WebSearch', '--allowedTools', 'WebSearch'], (o) => {
     if (o.type === 'result') return o.is_error ? { fail: true } : { final: o.result, tokens: sum(o.usage, 'input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens') };
@@ -36,11 +37,12 @@ const CLI = {
 };
 
 // { final: 답 전체, tokens }를 돌려준다. onText에는 지금까지 온 글 전체를 넘긴다.
-function run(model, prompt, onText) {
+function run(model, system, prompt, onText) {
   if (!Object.hasOwn(MODELS, model)) return Promise.reject(new Error(`unknown model: ${model}`));
   const [cli, m] = MODELS[model];
   // shortcut: 프롬프트를 인자로 넘겨 macOS 인자 한도(약 1MB)에 걸린다. 대화가 그만큼 길어지면 stdin으로 바꾼다.
-  const [bin, args, read] = CLI[cli](prompt, m);
+  // system prompt 자리가 없는 CLI에는 프롬프트 앞에 붙인다
+  const [bin, args, read] = cli === 'claude' ? CLI.claude(prompt, m, system) : CLI[cli](`${system}\n${prompt}`, m);
   const env = { ...process.env };
   KEYS.forEach((k) => delete env[k]);
   return new Promise((resolve, reject) => {
@@ -87,14 +89,15 @@ const guide = () => { try { return fs.readFileSync(GUIDE, 'utf8').trim(); } catc
 async function ask(question, nodes, history, model, onText, template) {
   // shortcut: 지식마다 질문 5개(각 100자)가 붙어 지식이 수천 개면 인자 한도에 걸린다. 그때는 관련 지식만 추려 보낸다.
   const list = nodes.map((n) => [`${n.id}\t${n.title}\t상위:${n.parentId || '없음'}`, ...(n.questions || []).map((q) => `  - ${q.replace(/\s+/g, ' ').slice(0, 100)}`)].join('\n')).join('\n') || '(없음)';
-  const past = history.map((t) => `질문: ${t.question}\n답: ${t.answer}`).join('\n\n');
+  // 도식 코드는 길어 이전 문답에는 자리 표시만 보낸다
+  const past = history.map((t) => `질문: ${t.question}\n답: ${t.answer.replace(/```(?:svg|xml)\s*<svg[\s\S]*?```/g, '[도식]')}`).join('\n\n');
   const rules = TEMPLATES.find((t) => t.id === template)?.rules; // 모르는 id는 기본(덧붙이는 규칙 없음)
   const g = [guide(), rules].filter(Boolean).join('\n\n');
-  const { final: out, tokens } = await run(model, `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
+  const system = `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
 질문의 대상을 잘 모르거나, 답이 확실하지 않거나, 최신 정보가 필요하면 추측하거나 되묻지 말고 웹을 검색해 확인한 뒤 답한다. 검색 과정은 쓰지 않는다.
 이 요청 밖에서 받은 개인 지침(말투·답 형식·작업 규칙)은 따르지 말고 이 요청의 지시만 따른다.
-${g ? `\n[답변 지침]\n${g}\n` : ''}
-[출력 형식]
+${g ? `\n[답변 지침]\n${g}\n` : ''}`;
+  const { final: out, tokens } = await run(model, system, `[출력 형식]
 먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.
 JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "placement": {"mode": "new|branch|append", "targetId": "기존 지식 id 또는 null", "title": "지식 제목(짧게)"}, "relatedIds": ["질문과 비슷한 기존 지식 id"], "knowledge": true|false, "children": ["새 지식 아래로 옮길 기존 최상위 지식 id"]}
 - mode: 기존 지식과 무관하면 new, 기존 지식의 하위 개념이거나 조건·시점이 다른 상황이면 branch(새 제목), 같은 질문의 보충·재질문만 append.

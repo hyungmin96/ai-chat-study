@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 19,
+  "iter": 20,
   "approach": 1,
   "status": "done",
   "history": [
@@ -474,13 +474,37 @@
     {
       "event": "review-skipped",
       "iter": 19
+    },
+    {
+      "event": "improve",
+      "round": 19,
+      "items": "1 답 뒤 소크라테스 되묻기 3개, 2 반말 답, 3 템플릿 예시 갱신",
+      "after_iter": 19
+    },
+    {
+      "event": "skip",
+      "round": 19,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "개선 회차 19 항목 7: 옛 문구 케이스 제외"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 20
     }
   ],
-  "updated": 1795771144,
+  "updated": 1795830931,
   "gates": {
     "dev": {
-      "iter": 18,
-      "sid": "b59ae8fb-de10-4483-94f6-678b5e2f2dd5"
+      "iter": 19,
+      "sid": "ecf72465-387c-496f-9c02-b666e58e492f"
     },
     "tester": {
       "iter": 1,
@@ -492,7 +516,7 @@
     }
   },
   "tests_lock": {
-    "hash": "2b6dc69d46a7df667f8f5bef75f9e1ed7f1d6fef2187a2cca66fb8aa97d337a9",
+    "hash": "6cfeb6df09fc7dbc90ec89b554de2dfff2b25785984bdc1385f2734c5df04c5d",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -845,10 +869,11 @@
       "T99"
     ]
   },
-  "round": 18,
-  "round_start": 18,
+  "round": 19,
+  "round_start": 19,
   "skip": [
     "analyst",
-    "review"
+    "review",
+    "tdd"
   ]
 }

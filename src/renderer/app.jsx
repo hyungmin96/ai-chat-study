@@ -9,6 +9,7 @@ import TEMPLATES from '../templates';
 import EXAMPLE_ANSWERS from '../template-examples.json';
 import Md from './md';
 import Mic from './mic';
+import { useAttachments, blockReason, Atts, AttachButtons } from './attach';
 
 const api = window.api;
 const MODEL_NAMES = Object.keys(MODELS);
@@ -39,9 +40,7 @@ const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="
 const FOLDER = icon(<path d="M3 19V6h6l2 2h9v3M3 19l3-8h16l-3 8z" />);
 const FOLDER_SHUT = icon(<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />);
 const REVIEW = icon(<><rect x="5" y="5" width="14" height="16" rx="2" /><path d="M9 5V3h6v2M9 13l2 2 4-5" /></>);
-const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 const SORT = icon(<><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></>);
-const LONELY = icon(<path d="M10 14a4 4 0 0 1 0-6l3-3a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-3 3a4 4 0 0 1-6-6l1-1M4 4l16 16" />);
 // 마우스로 누른 버튼에 초점이 남으면 Shift를 누를 때 강조 테두리가 생긴다(키보드 초점은 그대로)
 const noFocus = (e) => e.preventDefault();
 const clamp = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)));
@@ -243,9 +242,17 @@ const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
 // data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식, data.rest: 복습에 남은 대상,
 // data.r·color: 점의 반지름·그룹 색, data.keep: 축소해도 제목을 남길 지식
 function KNode({ id, data }) {
-  const [tip, setTip] = useState(false);
-  useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
-  const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
+  const [tip, setTip] = useState(null); // 요약 풍선을 띄운 지식(DOM 요소)
+  const [below, setBelow] = useState(0); // 0 = 점 위, 아니면 제목 아래까지의 거리
+  useEffect(() => setTip(null), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
+  const show = (e) => setTip(e.currentTarget);
+  const hover = { onMouseEnter: show, onMouseLeave: () => setTip(null), onFocus: show, onBlur: () => setTip(null) };
+  // 풍선이 그려지면 높이를 재서, 지도 위쪽에 안 들어가면 제목 아래로 내린다
+  const fit = (p) => {
+    if (!p || !tip) return;
+    const dot = tip.getBoundingClientRect(), room = dot.top - tip.closest('.react-flow').getBoundingClientRect().top;
+    setBelow(room < p.parentElement.offsetHeight + 10 ? tip.querySelector('.lbl').getBoundingClientRect().bottom - dot.bottom + 6 : 0);
+  };
   const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small>메모</small>}{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
   const cls = ['node', data.hid && 'hid', data.open && 'open', data.keep && 'keep'].filter(Boolean).join(' ');
   const style = { '--d': `${data.r * 2}px`, '--c': data.color };
@@ -256,7 +263,7 @@ function KNode({ id, data }) {
           onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
       : <button className={cls} style={style} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{label}</button>}
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
-    <NodeToolbar isVisible={tip && !data.live && !data.rest && !!data.summary} position={Position.Top} className="tip"><p>{data.summary}</p></NodeToolbar>
+    <NodeToolbar isVisible={!!tip && !data.live && !data.rest && !!data.summary} position={below ? Position.Bottom : Position.Top} offset={below || 10} className="tip"><p ref={fit}>{data.summary}</p></NodeToolbar>
     {/* c: 선이 닿는 중심, r: 끌어서 선을 긋는 점 */}
     <Handle id="c" type="source" position={Position.Top} />
     <Handle id="r" type="source" position={Position.Right} />
@@ -876,7 +883,6 @@ function Tree({ nodes, up, picked, mask, onPick }) {
   return list(subsOf(up, '').map(group).concat(roots('')));
 }
 
-const NO_FILTER = { q: '', weak: false, lone: false, hide: false };
 const NARROW = window.matchMedia('(max-width:760px)'); // app.css의 좁은 창 기준과 같다
 
 function App() {
@@ -908,7 +914,7 @@ function App() {
   const [count, setCount] = useStored('reviewCount', 10); // 마지막에 고른 개수. 0 = 전부
   const [day, setDay] = useState(today);
   useEffect(() => { const t = setInterval(() => setDay(today()), 60000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (!mapOpen) { if (reviewing) api.closeNode(); setReview(null); setChoosing(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setFilter(NO_FILTER); setFilterOpen(false); setLocal(null); setGsel([]); setEdgeSel(null); setTreeSel(null); } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { if (reviewing) api.closeNode(); setReview(null); setChoosing(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLocal(null); setGsel([]); setEdgeSel(null); setTreeSel(null); } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -917,6 +923,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [noQ, setNoQ] = useState(false);
   const [voice, setVoice] = useState({ text: '' }); // 음성 입력 안내: {text, err}
+  const att = useAttachments();
   const [min, setMin] = useStored('menuMin', false);
   const [sideW, setSideW] = useStored('sideW', 260);
   const [chatW, setChatW] = useStored('chatW', 380);
@@ -939,8 +946,6 @@ function App() {
   const [pick, setPick] = useState(null); // 저장 위치 바꾸기: {v, item, nodeId, entryId, whole, q, label}
   const [pickAt, setPickAt] = useState(null); // 붙일 지식을 눌렀을 때의 두 갈래: {x, y, target}
   const [titling, setTitling] = useState(null); // 새 지식 제목 묻기: {x, y, target}
-  const [filter, setFilter] = useState(NO_FILTER); // 필터: 제목에 든 말·헷갈림만·연결 없음만, hide면 안 맞는 지식을 숨긴다
-  const [filterOpen, setFilterOpen] = useState(false);
   const [local, setLocal] = useState(null); // 주변만 보기: {id, depth}
   const [naming, setNaming] = useState(null); // 선 이름 입력: {x, y, source, target, name}
   const [adding, setAdding] = useState(null); // 직접 만드는 노드: {memo}
@@ -1006,21 +1011,15 @@ function App() {
     (map ? [...map.edges, ...map.links] : []).forEach((e) => { tie(e.source, e.target); tie(e.target, e.source); });
     return out;
   }, [map]);
-  // 상위·하위·연결선이 모두 없는 지식
-  const lone = useMemo(() => (map ? map.nodes.filter((n) => !adj.has(n.id)).map((n) => n.id) : []), [map, adj]);
-  useEffect(() => { if (!lone.length) setFilter((f) => (f.lone ? { ...f, lone: false } : f)); }, [lone]);
   const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
   const [hover, setHover] = useState(null); // 마우스를 올린 지식
   const up = useMemo(() => new Map((map?.groups || []).map((g) => [g.name, g.parent])), [map]);
   const byId = useMemo(() => new Map((map?.nodes || []).map((n) => [n.id, n])), [map]);
-  const word = filter.q.trim().toLowerCase();
-  const matched = map && (word || filter.weak || filter.lone) // 필터에 맞는 지식. null = 필터 안 함
-    ? map.nodes.filter((n) => (!word || n.title.toLowerCase().includes(word)) && (!filter.weak || n.weak) && (!filter.lone || !adj.has(n.id))).map((n) => n.id) : null;
   const around = local && within(adj, local.id, local.depth);
-  const shows = (id) => (!around || around.has(id)) && !(filter.hide && matched && !matched.includes(id));
+  const shows = (id) => !around || around.has(id);
   const sel = treeSel?.slice(2);
   const treeHits = !treeSel || !map ? [] : treeSel[0] === 'n' ? (byId.has(sel) ? [sel] : []) : membersOf(map.nodes, up, sel);
-  const found = matched || (treeHits.length ? treeHits : hits); // 강조할 지식. null = 강조 없음
+  const found = treeHits.length ? treeHits : hits; // 강조할 지식. null = 강조 없음
   // 마우스를 올린 지식과 이어진 지식만 밝게. 떠올리기·바꾸기·끌기 중에는 하지 않는다
   const near = hover && !live && !pick && byId.has(hover) && shows(hover) && !nodes.some((n) => n.dragging) ? new Set([hover, ...(adj.get(hover) || [])]) : null;
   const radiusOf = (id) => dotRadius(adj.get(id)?.size || 0);
@@ -1036,7 +1035,7 @@ function App() {
     const keep = !!(near?.has(n.id) || n.selected || shade === 'hit' || rest[0] === n.id || hid || open || around || (info && !info.parentId && adj.has(n.id)));
     return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur', lodOf(n.id)].filter(Boolean).join(' '),
       data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: (adj.get(n.id)?.size || 0) >= HUB ? 'var(--accent)' : colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
-  }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, filter, local]);
+  }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, local]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
@@ -1074,7 +1073,7 @@ function App() {
   // 선택 줄에 올릴 지식을 고른다(빈 목록이면 해제)
   const choose = (ids) => {
     setPicked(ids); select(...ids); setGsel([]); setTreeSel(null);
-    if (ids.length) { setFilter((f) => ({ ...f, lone: false })); setRun((r) => (r?.ended ? null : r)); }
+    if (ids.length) setRun((r) => (r?.ended ? null : r));
   };
   // 연습 중 채팅 삭제 등으로 사라진 지식은 연습에서 뺀다
   useEffect(() => {
@@ -1089,7 +1088,7 @@ function App() {
     });
   }, [map]);
   const begin = (root, ids) => {
-    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); resetView(); setReview(null); setChoosing(false); setGsel([]); setTreeSel(null);
+    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); setLocal(null); setReview(null); setChoosing(false); setGsel([]); setTreeSel(null);
     setRun({ root, ids, shown: [], grade: {} });
   };
   useEffect(() => { stick.current = true; }, [view]);
@@ -1105,19 +1104,23 @@ function App() {
   async function send(e) {
     e.preventDefault();
     const text = q.trim();
-    if (busy) return;
+    if (busy || att.adding) return;
     if (!text) { setNoQ(true); return; }
+    if (blocked) return;
+    const sending = att.list;
+    att.setList([]); att.setNote(null); att.setPop(null);
     setQ(''); setBusy(true);
     const v = view ?? `new:${++seq.current}`;
     const used = model;
-    const [me, wait] = add({ t: 'me', text }, { t: 'wait' });
+    const [me, wait] = add({ t: 'me', text, files: sending }, { t: 'wait' });
     setView(v);
     stick.current = true;
     push(v, [me, wait]);
     const off = api.onAskText((reqId, part) => { if (reqId === wait.id) swap(v, wait.id, [{ ...wait, model: used, text: part }]); });
     try {
-      const r = await api.ask(text, used, chatIds.current[v] || null, wait.id, tpl.id);
+      const r = await api.ask(text, used, chatIds.current[v] || null, wait.id, tpl.id, sending.map((a) => a.file));
       chatIds.current[v] = r.chatId;
+      patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
       const wanted = auto && r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
       const place = wanted && await saveAt({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
@@ -1125,7 +1128,10 @@ function App() {
       if (kept) await load();
       swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: wanted && !kept }));
       loadRecent();
-    } catch { swap(v, wait.id, add({ t: 'err' })); }
+    } catch {
+      swap(v, wait.id, add({ t: 'err' }));
+      patch(v, me.id, { files: [] }); att.setList((l) => [...sending, ...l]); // 첨부는 입력창으로 돌려 다시 보낼 수 있게
+    }
     off();
     setBusy(false);
   }
@@ -1137,7 +1143,7 @@ function App() {
     const turns = await api.readChat(id);
     chatIds.current[id] = id;
     // 저장 제안이 없는 예전 대화는 새 주제·질문 제목으로 카드를 시작한다
-    const items = turns.flatMap((t) => add({ t: 'me', text: t.question }, { t: 'ai', model: t.model, text: t.answer, q: t.question, saved: t.saved, at: t.at, tokens: t.tokens,
+    const items = turns.flatMap((t) => add({ t: 'me', text: t.question, files: t.files }, { t: 'ai', model: t.model, text: t.answer, q: t.question, saved: t.saved, at: t.at, tokens: t.tokens,
       r: { answer: t.answer, situation: t.situation || '', placement: t.placement || { mode: 'new', title: '' } } }));
     setViews((s) => (s[id] ? s : { ...s, [id]: items }));
     setView(id);
@@ -1158,7 +1164,7 @@ function App() {
 
   function beginPick(v, x) {
     const { id, entryId, mode } = x.place;
-    choose([]); resetView(); setFind(''); setRun((r) => (r?.ended ? null : r));
+    choose([]); setLocal(null); setFind(''); setRun((r) => (r?.ended ? null : r));
     setPick({ v, item: x.id, nodeId: id, entryId, whole: mode !== 'append', q: x.q, label: mode !== 'append' ? titleOf(id) : x.q });
     focus.current = id;
     if (mapOpen) place(); else setMapOpen(true);
@@ -1261,7 +1267,7 @@ function App() {
     return moved;
   };
   const showMade = async (ids, text) => {
-    stay.current = true; selectNext.current = ids; setPicked([]); setTreeSel(null); resetView();
+    stay.current = true; selectNext.current = ids; setPicked([]); setTreeSel(null); setLocal(null);
     await load();
     say(text);
   };
@@ -1283,19 +1289,11 @@ function App() {
     try { await showMade(await api.copyNodes(landing(items, mouseAt.current)), `${items.length}개를 붙여넣었어요`); }
     catch { say('붙여넣지 못했어요. 지도를 확인해 주세요.'); }
   };
-  // 필터와 주변만 보기를 모두 푼다
-  function resetView() { setFilter(NO_FILTER); setFilterOpen(false); setLocal(null); }
-  const refine = (part) => { setFind(''); setTreeSel(null); setFilter((f) => ({ ...f, ...part })); };
   const showLocal = (id, depth) => {
-    choose([]); setFind(''); setFilter(NO_FILTER); setFilterOpen(false); setRun((r) => (r?.ended ? null : r)); setLocal({ id, depth });
+    choose([]); setFind(''); setRun((r) => (r?.ended ? null : r)); setLocal({ id, depth });
     focus.current = [...within(adj, id, depth)]; place(true);
   };
   const exitLocal = () => { setLocal(null); place(true); };
-  function showLonely() {
-    const on = !filter.lone;
-    choose([]); setFind(''); setLocal(null); setFilter((f) => ({ ...f, lone: on }));
-    if (on) { focus.current = lone; place(true); }
-  }
   // 오늘 복습: 예정일이 된 지식(헷갈림, 오래된 예정일, 만든 순). 없으면 점검한 적 없는 지식(만든 순)
   const quizzable = (map?.nodes || []).filter((n) => !n.memo); // 메모는 질문이 없어 복습에서 뺀다
   const due = quizzable.filter((n) => n.due && n.due <= day).sort((a, b) => b.weak - a.weak || a.due.localeCompare(b.due));
@@ -1309,7 +1307,7 @@ function App() {
     focus.current = r.ids[r.i]; place(); openNode(r.ids[r.i]);
   };
   const startReview = (ids) => {
-    setChoosing(false); setRun(null); setPick(null); resetView(); setFind(''); setGsel([]); setTreeSel(null);
+    setChoosing(false); setRun(null); setPick(null); setLocal(null); setFind(''); setGsel([]); setTreeSel(null);
     goReview({ label: reviewLabel, ids, i: 0, seen: [], ended: false });
   };
   const nextReview = (id) => {
@@ -1322,9 +1320,9 @@ function App() {
   useEffect(() => {
     if (!mapOpen) return undefined;
     const key = (e) => {
-      if (document.querySelector('dialog[open], .pop')) return;
+      if (document.querySelector('dialog[open], .pop, .attPop')) return;
       if (e.key === 'Escape' && choosing) { setChoosing(false); return; }
-      if (e.key === 'Escape') { setPick(null); resetView(); setEdgeSel(null); setGsel([]); setTreeSel(null); setPicked([]); select(); if (local) place(true); return; }
+      if (e.key === 'Escape') { setPick(null); setLocal(null); setEdgeSel(null); setGsel([]); setTreeSel(null); setPicked([]); select(); if (local) place(true); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && cutting && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); cut(cutting); return; }
       if (!(e.metaKey || e.ctrlKey) || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (e.code === 'KeyA') {
@@ -1370,7 +1368,7 @@ function App() {
   async function runSearch(text) {
     const ids = await api.search(text);
     if (text.trim() && !ids.length) return false;
-    setSearching(false); resetView(); setTreeSel(null);
+    setSearching(false); setLocal(null); setTreeSel(null);
     setFind(text);
     if (ids.length) focusNode(ids[0], ids);
     return true;
@@ -1378,7 +1376,7 @@ function App() {
 
   function focusNode(id, shown = hits) {
     if (shown && !shown.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
-    focus.current = id; resetView(); setTreeSel(null);
+    focus.current = id; setLocal(null); setTreeSel(null);
     openNode(id);
     if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
   }
@@ -1538,7 +1536,7 @@ function App() {
     if (treeSel === key) { setTreeSel(null); return; }
     const name = key.slice(2), one = key[0] === 'n' && byId.get(name);
     const b = one ? bounds([name], pos) : frame(map.nodes, up, pos, name);
-    choose([]); setFind(''); resetView(); setRun((r) => (r?.ended ? null : r)); setTreeSel(key);
+    choose([]); setFind(''); setLocal(null); setRun((r) => (r?.ended ? null : r)); setTreeSel(key);
     center(b);
   };
   // 옮긴 위치를 모두 비우고 items만 다시 놓는다. 성공한 뒤에만 백업을 바꾼다
@@ -1637,7 +1635,7 @@ function App() {
 
   function item(v, x) {
     switch (x.t) {
-      case 'me': return <div className="me">{x.text}</div>;
+      case 'me': return <div className="me"><Atts items={x.files} />{x.text}</div>;
       case 'wait': if (!x.text) return <div className="wait">답을 기다리는 중…</div>; // 글이 오기 시작하면 답으로 그린다
       case 'ai': return <div><div className="who">{x.model}</div><Md className="ai" text={x.text} />
         {x.t === 'ai' && (<>
@@ -1660,6 +1658,7 @@ function App() {
     }
   }
 
+  const blocked = blockReason(MODELS[model][0], [...(views[view] || []).flatMap((x) => x.files || []), ...att.list], att.list);
   const width = (ref) => ref.current.getBoundingClientRect().width;
   const searchBtn = has && <button className="x" id="searchOpen" aria-label="지식 검색" title={live ? '떠올리는 중에는 검색할 수 없어요' : '지식 검색'} disabled={live} onClick={() => setSearching(true)}>{FIND}</button>;
 
@@ -1739,23 +1738,12 @@ function App() {
                 onClick={() => { if (pool.length <= 5) startReview(pool); else setChoosing(!choosing); }}>{REVIEW}<b>{pool.length}</b></button>}
               {has && <button className="ib" id="sortAll" aria-label="전체 새로 정렬" data-tip="전체 새로 정렬: 직접 옮긴 자리를 비우고 다시 놓아요" disabled={!pinned.length} onClick={() => setSorting(true)}>{SORT}</button>}
               {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
-              {has && <button className="ib" id="lonely" aria-label={`연결 없음 ${lone.length}`} data-tip={`연결 없음 ${lone.length}: 선이 하나도 없는 지식 강조`} aria-pressed={filter.lone} disabled={!lone.length || live || !!pick} onClick={showLonely}>{LONELY}<b>{lone.length}</b></button>}
-              {has && <button className="ib" id="filterBtn" aria-label="필터" data-tip="필터" aria-expanded={filterOpen} aria-pressed={!!matched} disabled={live || !!pick}
-                onClick={() => { setChoosing(false); setFilterOpen(!filterOpen); }}>{FILTER}</button>}
               {narrow && searchBtn}
               {map && <button className="ib" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
                 onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.right - 150, y: r.bottom + 6, add: true }); }}>{PLUS}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
-            {filterOpen && has && !live && !pick && <div className="filter" id="filterPanel" role="group" aria-label="필터">
-              <input id="filterQ" aria-label="필터: 제목에 든 말" placeholder="제목에 든 말" autoComplete="off" value={filter.q} onChange={(e) => refine({ q: e.target.value })} />
-              <div><button className="btn" aria-pressed={filter.weak} onClick={() => refine({ weak: !filter.weak })}>헷갈림만</button>
-                <button className="btn" aria-pressed={filter.lone} disabled={!lone.length} onClick={() => refine({ lone: !filter.lone })}>연결 없음만</button></div>
-              <div><span>안 맞는 것</span>{[['흐리게', false], ['숨기기', true]].map(([text, hide]) => <button key={text} className="btn" aria-pressed={filter.hide === hide} onClick={() => refine({ hide })}>{text}</button>)}</div>
-              <output id="filterCount">{matched ? `맞는 지식 ${matched.length}개` : `전체 ${map.nodes.length}개`}</output>
-              <button className="btn" onClick={() => refine(NO_FILTER)}>필터 지우기</button>
-            </div>}
             {choosing && !live && !pick && !reviewing && <div className="choose" id="reviewChoose">
               {[5, 10].filter((k) => k < pool.length).concat(0).map((k) => <button key={k} className="btn" aria-pressed={count === k}
                 onClick={() => { setCount(k); startReview(k ? pool.slice(0, k) : pool); }}>{k ? `${k}개` : `전부 ${pool.length}개`}</button>)}
@@ -1810,16 +1798,18 @@ function App() {
               <div className="view" key={v} hidden={v !== view}>{items.map((x) => <div key={x.id} className="turn">{item(v, x)}</div>)}</div>))}
           </div>
           <form className="composer" id="composer" onSubmit={send}>
-            <div className="cbox">
+            <div className={'cbox' + (att.over ? ' drop' : '')} {...att.drop}>
+              <Atts items={att.list} onRemove={att.remove} />
               <textarea id="q" ref={qRef} rows={2} placeholder="무엇이 궁금한가요?" aria-label="질문" aria-describedby="qHint" autoComplete="off" value={q}
                 onChange={(e) => { setQ(e.target.value); setNoQ(false); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} />
               <div className="under">
-                <Mic onNote={(text, err) => { setNoQ(false); setVoice({ text, err }); }}
+                <AttachButtons att={att} />
+                <Mic onNote={(text, err) => { setNoQ(false); att.setNote(null); setVoice({ text, err }); }}
                   onText={(t) => { setQ((old) => (old.trim() ? `${old.trimEnd()} ${t}` : t)); qRef.current.focus(); }} />
-                <button className="send" id="send" aria-label="보내기" title="보내기" disabled={busy}>{icon(<path d="M12 19V5M6 11l6-6 6 6" />)}</button></div>
+                <button className="send" id="send" aria-label="보내기" title="보내기" disabled={busy || att.adding}>{icon(<path d="M12 19V5M6 11l6-6 6 6" />)}</button></div>
             </div>
-            <p className={'hint' + (!noQ && !voice.err ? ' info' : '')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : voice.text}</p>
+            <p className={'hint' + (noQ || blocked || (att.note || voice).err ? '' : ' info')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : blocked || (att.note || voice).text}</p>
             <div className="outside">
               <button type="button" className="switch" id="autoSort" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}
                 title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답 아래 카드 버튼으로 직접 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>map에 사진 보내기</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:36px 18px;text-align:center;background:#121212;color:#e7e7e7;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+h1{margin:0;font-size:17px}
+button{min-height:52px;border:1px solid #454545;border-radius:6px;background:#191919;color:inherit;font:inherit}
+button.main{background:#d97757;border-color:#d97757;color:#191919}
+button:disabled{opacity:.5}
+button:focus-visible{outline:2px solid #d97757;outline-offset:2px}
+p{margin:0;color:#a0a0a0;font-size:13px}
+p.err{color:#d99484}
+</style>
+</head>
+<body>
+<h1>map에 사진 보내기</h1>
+<button class="main" id="shoot">사진 찍기</button>
+<button id="album">보관함에서 고르기</button>
+<p id="sent" role="status">보낸 사진은 맥의 입력창에 붙어요.</p>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="photos" accept="image/*" multiple hidden>
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (text, err) => { $('sent').textContent = text; $('sent').className = err ? 'err' : ''; };
+// 긴 변 2000px JPEG로 줄인다(사진의 회전 정보도 반영). 못 읽는 형식은 원본을 보내 맥에서 바꾼다
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((done) => c.toBlob((b) => done(b || file), 'image/jpeg', 0.85));
+  } catch { return file; }
+}
+async function send(input) {
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length) return;
+  $('shoot').disabled = $('album').disabled = true;
+  let error = '';
+  for (const file of files) {
+    say('보내는 중…');
+    if (file.size > 20 * 1024 * 1024) { error = '파일 하나는 20MB까지예요.'; continue; }
+    try {
+      const r = await fetch(`${location.pathname}?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: await shrink(file) });
+      if (!r.ok) error = await r.text() || '보내지 못했어요. QR을 다시 찍어 주세요.';
+    } catch { error = '보내지 못했어요. 맥의 앱이 켜져 있고 같은 네트워크인지 확인해 주세요.'; }
+  }
+  say(error || '보냈어요 ✓', !!error);
+  $('shoot').disabled = $('album').disabled = false;
+}
+$('shoot').onclick = () => $('camera').click();
+$('album').onclick = () => $('photos').click();
+$('camera').onchange = $('photos').onchange = (e) => send(e.target);
+</script>
+</body>
+</html>

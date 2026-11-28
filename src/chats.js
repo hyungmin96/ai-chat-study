@@ -1,4 +1,5 @@
-// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, placement}). 지식 삭제(remove)·채팅 삭제(drop·clear) 말고는 덧붙이기만 한다.
+// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, placement, files?}). 지식 삭제(remove)·채팅 삭제(drop·clear) 말고는 덧붙이기만 한다.
+// 첨부 파일은 <dir>/files에 있다(src/files.js).
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -37,13 +38,19 @@ function open(dir) {
     return chatId;
   }
 
-  // 남길 문답으로 파일을 다시 쓴다. 남는 문답이 없으면 파일을 지우고 true
+  // 남길 문답으로 파일을 다시 쓴다. 지운 문답의 첨부도 지운다. 남는 문답이 없으면 파일을 지우고 true
   function rewrite(id, kept) {
-    if (!kept.length) { fs.unlinkSync(file(id)); return true; }
-    const tmp = `${file(id)}.tmp`; // 쓰다 끊겨도 원본이 남게 바꿔치기한다
-    fs.writeFileSync(tmp, kept.map((t) => JSON.stringify(t) + '\n').join(''));
-    fs.renameSync(tmp, file(id));
-    return false;
+    const names = (turns) => turns.flatMap((t) => (t.files || []).map((f) => path.basename(f.file)));
+    const stay = new Set(names(kept));
+    const gone = names(read(id)).filter((f) => !stay.has(f));
+    if (!kept.length) fs.unlinkSync(file(id));
+    else {
+      const tmp = `${file(id)}.tmp`; // 쓰다 끊겨도 원본이 남게 바꿔치기한다
+      fs.writeFileSync(tmp, kept.map((t) => JSON.stringify(t) + '\n').join(''));
+      fs.renameSync(tmp, file(id));
+    }
+    gone.forEach((f) => fs.rmSync(path.join(dir, 'files', f), { force: true }));
+    return !kept.length;
   }
 
   // 질문·답이 같은 문답 줄을 지운다. 문답이 남지 않아 지운 대화 id들을 돌려준다.

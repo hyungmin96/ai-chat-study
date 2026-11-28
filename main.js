@@ -4,6 +4,9 @@ const esbuild = require('esbuild');
 const store = require('./src/store');
 const ai = require('./src/ai');
 const chats = require('./src/chats');
+const files = require('./src/files');
+const phone = require('./src/phone');
+const qrcode = require('qrcode-generator');
 const speech = require('./src/speech');
 
 // shortcut: 개발 실행 전용 앱이라 시작할 때마다 화면을 번들한다(npm start·테스트 모두 `electron .` 한 경로). 배포하게 되면 빌드 단계로 뺀다.
@@ -15,7 +18,9 @@ esbuild.buildSync({
 
 const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
 const db = store.open(dbFile);
-const talks = chats.open(path.join(path.dirname(dbFile), 'chats'));
+const talkDir = path.join(path.dirname(dbFile), 'chats');
+const talks = chats.open(talkDir);
+const uploads = files.open(talkDir);
 
 // 화면 테스트는 창을 띄우지 않고 돈다. 가짜 CLI(FAKE_CLI_DIR)로 켜면 기본이고, APP_HIDDEN=0이면 보인다
 const hidden = process.env.APP_HIDDEN ? process.env.APP_HIDDEN === '1' : !!process.env.FAKE_CLI_DIR;
@@ -54,7 +59,7 @@ ipcMain.handle('reparent', (_e, nodeId, parentId) => {
   detail?.webContents.send('mapChanged');
 });
 ipcMain.handle('listChats', () => talks.list());
-ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, saved: db.saved(t.question, t.answer) })));
+ipcMain.handle('readChat', (_e, id) => talks.read(id).map((t) => ({ ...t, files: uploads.view(t.files), saved: db.saved(t.question, t.answer) })));
 // 지우는 채팅 문답이 지도에 저장돼 있으면 지식에서도 뺀다
 const forget = (turns) => {
   const gone = turns.flatMap((t) => db.removeTurn(t.question, t.answer));
@@ -108,14 +113,39 @@ ipcMain.handle('undo', () => {
   if (r && !r.failed) refresh();
   main.webContents.send('undone', r);
 });
-ipcMain.handle('ask', async (e, question, model, chatId, reqId, template) => {
+ipcMain.handle('ask', async (e, question, model, chatId, reqId, template, fileIds) => {
   const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
-  const r = await ai.ask(question, nodes, chatId ? talks.read(chatId) : [], model,
-    (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template);
+  const history = (chatId ? talks.read(chatId) : []).map((t) => ({ ...t, files: uploads.saved(t.files) }));
+  const now = uploads.take(fileIds);
+  let r;
+  try {
+    r = await ai.ask(question, nodes, history, model,
+      (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template, now);
+  } catch (err) { uploads.back(now); throw err; } // 첨부는 입력창으로 돌아가 다시 보낼 수 있다
   // 답을 받은 문답만 파일에 남긴다
   const { answer, tokens, situation, placement } = r; // 상황·저장 제안은 지난 대화에서도 카드를 만들 때 쓴다
   const at = new Date().toISOString(); // 문답 하나를 지울 때 이 값으로 찾는다
-  return { ...r, at, chatId: talks.append(chatId, { at, model, question, answer, tokens, situation, placement }) };
+  const kept = uploads.keep(now);
+  const turn = { at, model, question, answer, tokens, situation, placement, ...(kept.length && { files: kept }) };
+  return { ...r, at, files: uploads.view(kept), chatId: talks.append(chatId, turn) };
+});
+// 첨부: 맥에서 고른 파일과 휴대폰이 보낸 사진을 같은 대기 목록에 둔다
+ipcMain.handle('attach', (_e, name, bytes) => uploads.add(name, bytes));
+ipcMain.handle('detach', (_e, file) => uploads.drop(file));
+let phoneUrl; // 업로드 서버는 QR 창을 처음 열 때 켜고 앱이 끝날 때까지 둔다
+ipcMain.handle('phone', async () => {
+  phoneUrl ||= phone.open(async (name, bytes) => {
+    const r = await uploads.add(name, bytes, true);
+    if (r.error) return r.error.startsWith('첨부는') ? { error: '맥의 첨부가 가득 찼어요.' } : r;
+    main.webContents.send('attached', r);
+    return r;
+  });
+  const url = await phoneUrl();
+  if (!url) return { error: '네트워크에 연결되어 있지 않아요. Wi-Fi나 핫스팟에 연결해 주세요.' };
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  return { qr: qr.createDataURL(4, 16) };
 });
 // 음성 입력: macOS 마이크 권한을 묻고, 녹음은 로컬 whisper.cpp로 받아쓴다
 const voiceModel = path.join(app.getPath('userData'), 'models', 'ggml-large-v3-turbo-q5_0.bin');

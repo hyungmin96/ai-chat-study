@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 23,
+  "iter": 24,
   "approach": 1,
   "status": "done",
   "history": [
@@ -570,13 +570,37 @@
     {
       "event": "review-skipped",
       "iter": 23
+    },
+    {
+      "event": "improve",
+      "round": 23,
+      "items": "1 노드 내용 위아래·10px, 2 필터·연결 없음 삭제, 3 이미지·파일 첨부와 휴대폰 업로드",
+      "after_iter": 23
+    },
+    {
+      "event": "skip",
+      "round": 23,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T77·T83·T84·T107"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 24
     }
   ],
-  "updated": 1795859206,
+  "updated": 1795875243,
   "gates": {
     "dev": {
-      "iter": 22,
-      "sid": "447e5ca1-abe0-4e54-a0c4-ec489d43738b"
+      "iter": 23,
+      "sid": "73082649-fd8e-4a05-b039-7f78d0beb2fc"
     },
     "tester": {
       "iter": 1,
@@ -588,7 +612,7 @@
     }
   },
   "tests_lock": {
-    "hash": "bfc17bee24cdf2ccb47c0dabc65938f749fb3caccce103055396056eec1f4085",
+    "hash": "683623b482fbc60287d769b3df91da040b8479301622e50fe20860566ed8b2af",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -941,8 +965,8 @@
       "T99"
     ]
   },
-  "round": 22,
-  "round_start": 22,
+  "round": 23,
+  "round_start": 23,
   "skip": [
     "analyst",
     "review",

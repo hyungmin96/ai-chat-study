@@ -155,8 +155,6 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 | T105 | 대상 이동 | 항목30(graph-view로 대체) | 30·50% | 검색·복습, 창 닫기·복습 끝 | 배율 유지, 대상 강조 (필수) | 자동 | tests/e2e/round18-fold.test.mjs::T105 |
 | T107 | 연결 없음 맞춤 | 항목31 | 혼자 14개와 가지 1 | `#lonely` | 40% 아래로 내려가지 않음, 대상 14개 강조, 나머지 흐림 | 자동 | tests/e2e/round18-fold.test.mjs::T107 |
 | T109 | 보이는 것만 선택 | 항목31(graph-view로 대체) | 두 그룹 | 30% ⌘A → `주변만 보기` ⌘A | `4개 선택`, `2개 선택` | 자동 | tests/e2e/round18-fold.test.mjs::T109 |
-| T110 | 선 흐림·진하게 | 항목32 | 연관선 1 | hover·더블클릭 | 평소 투명도 0.3, 올리거나 창을 연 지식의 선 1 | 자동 | tests/e2e/round18-fold.test.mjs::T110 |
-| T112 | 선·색 | 항목34(graph-view로 대체) | 연관선·그룹 | 100% | 선·파란 점 rgb(111,179,217) round, 그룹 테두리와 점은 같은 그룹 색, 테두리 점선 | 자동 | tests/e2e/round18-fold.test.mjs::T112 |
 | T115 | 열린 지식 창 갱신 | T62 대체 | 뿌리-자식-손자, 새 상위 | 70%에서 T62 절차 | 하위 제목 줄 목록이 상위를 바꾼 대로 바로 갱신 (특성) | 자동 | tests/e2e/round18-fold.test.mjs::T115 |
 
 선택자(항목 22~27): `#reviewStart` `#reviewChoose`(버튼 `5개`·`10개`·`전부 n개`, 마지막에 고른 값 `aria-pressed`) `#review`(`이어서`·`끝내기`·`닫기`) `.react-flow__node.cur`, 지식 창 `#reviewNext` `#titleRow`.
@@ -164,6 +162,8 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 선택자(항목 28~34, graph-view로 갱신): `.node`(`.lbl`·`.keep`·`.hid`) `.react-flow__handle[data-handleid="r"]` `.react-flow__edge.link`(`.strong`) `#localView`.
 
 ## 제외
+- T110: 개선 회차 21 항목 1로 대체
+- T112: 개선 회차 21 항목 1로 대체
 - T49: 개선 회차 19 항목 7로 대체(관계 문구를 `연관`으로 바꿈, 대체 케이스 없음)
 - T57: 개선 회차 19 항목 7로 대체(관계 문구를 `연관`으로 바꿈, 대체 케이스 없음)
 - T64: 개선 회차 19 항목 7로 대체(관계 문구를 `연관`으로 바꿈, 대체 케이스 없음)

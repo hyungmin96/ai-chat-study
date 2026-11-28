@@ -71,7 +71,14 @@ function terms() {
     if (c.type === 'paragraph' && (!item || (i === 0 && !ordered))) lead(c, item);
     walk(c, c.type === 'list' ? c.ordered : ordered);
   });
-  return (tree) => walk(tree);
+  return (tree) => { ask(tree); walk(tree); };
+}
+// 답 끝의 되묻기 질문 목록(`### 함께 알아보면 좋은 내용` 바로 아래)에 .ask를 붙인다
+function ask(tree) {
+  tree.children.forEach((c, i) => {
+    const list = tree.children[i + 1];
+    if (c.type === 'heading' && c.children[0]?.value?.startsWith('함께 알아보면') && list?.type === 'list') list.data = { hProperties: { className: ['ask'] } };
+  });
 }
 
 export default memo(function Md({ text, className }) {

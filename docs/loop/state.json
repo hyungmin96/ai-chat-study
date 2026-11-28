@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 21,
+  "iter": 22,
   "approach": 1,
   "status": "done",
   "history": [
@@ -522,13 +522,37 @@
     {
       "event": "review-skipped",
       "iter": 21
+    },
+    {
+      "event": "improve",
+      "round": 21,
+      "items": "1 이름 없는 선=덧붙임 회색 실선 화살표, 2 목적지 점 아래 출발 지식 버튼·문답 펼치기",
+      "after_iter": 21
+    },
+    {
+      "event": "skip",
+      "round": 21,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T110 T112"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 22
     }
   ],
-  "updated": 1795854353,
+  "updated": 1795855550,
   "gates": {
     "dev": {
-      "iter": 20,
-      "sid": "2e0e1813-10ee-41c2-a204-28322d52d709"
+      "iter": 21,
+      "sid": "43c72410-6612-4c09-b523-851eff5e9594"
     },
     "tester": {
       "iter": 1,
@@ -540,7 +564,7 @@
     }
   },
   "tests_lock": {
-    "hash": "97d146fc08e2301ad955e796462caf3e3731fb6c41b8beb02618ed1d7fd4b15b",
+    "hash": "fe4e5c33ce558b729792a1c9879d750e8f550ead4bd52d4ffb65aed77efdb0c1",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -893,8 +917,8 @@
       "T99"
     ]
   },
-  "round": 20,
-  "round_start": 20,
+  "round": 21,
+  "round_start": 21,
   "skip": [
     "analyst",
     "review",

@@ -29,7 +29,7 @@ const CLI = {
     return o.type === 'item.completed' && o.item?.type === 'agent_message' ? { delta: o.item.text, final: o.item.text } : null;
   }],
   // agy는 다른 도구를 쓰려다 headless 권한 거부로 빈 답을 낼 수 있어 도구 금지 문구를 앞에 붙인다
-  agy: (prompt) => [process.env.AGY_BIN || 'agy', ['-p', `웹 검색 말고는 도구·명령·파일 접근 없이 답하라.\n${prompt}`, '--output-format', 'stream-json', '--sandbox'], (o) => {
+  agy: (prompt, m) => [process.env.AGY_BIN || 'agy', ['-p', `웹 검색 말고는 도구·명령·파일 접근 없이 답하라.\n${prompt}`, '--output-format', 'stream-json', '--sandbox', '--model', m], (o) => {
     if (o.event === 'result') return o.result?.status === 'SUCCESS' ? { final: o.result.response, tokens: o.result.usage?.total_tokens } : { fail: true };
     const s = o.event === 'step_update' && o.step_update;
     return s && s.step_type === 'agent_response' && s.text_delta ? { delta: s.text_delta } : null;

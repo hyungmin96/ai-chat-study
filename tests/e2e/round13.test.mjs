@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright';
-import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep } from './helpers.mjs';
+import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep, useSonnet } from './helpers.mjs';
 
 const O = { timeout: 60000 };
 
@@ -19,6 +19,7 @@ async function withApp(fn) {
     const page = await app.firstWindow();
     page.setDefaultTimeout(5000);
     await page.locator('#q').waitFor();
+    await useSonnet(page);
     await fn({ sb, app, page });
   } finally {
     await app.close().catch(() => {});

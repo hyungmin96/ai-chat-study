@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright';
-import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep } from './helpers.mjs';
+import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep, useSonnet } from './helpers.mjs';
 
 const O = { timeout: 90000 };
 
@@ -21,6 +21,7 @@ async function withApp(fn, sb = sandbox()) {
     const page = await app.firstWindow();
     page.setDefaultTimeout(5000);
     await page.locator('#q').waitFor();
+    await useSonnet(page);
     await fn({ sb, app, page });
   } finally {
     await app.close().catch(() => {});

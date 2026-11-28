@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 25,
+  "iter": 26,
   "approach": 1,
-  "status": "review",
+  "status": "dev",
   "history": [
     {
       "iter": 1,
@@ -637,9 +637,40 @@
         "tdd"
       ],
       "reason": "간단한 수정"
+    },
+    {
+      "iter": 26,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 33,
+      "total": 54,
+      "failed": [
+        "T120",
+        "T32",
+        "T33",
+        "T34",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T45",
+        "T46",
+        "T47",
+        "T48",
+        "T54",
+        "T58",
+        "T75",
+        "T89",
+        "T91",
+        "T98",
+        "T105",
+        "T109",
+        "T115"
+      ],
+      "independence": "declared"
     }
   ],
-  "updated": 1795878480,
+  "updated": 1795879025,
   "gates": {
     "dev": {
       "iter": 25,

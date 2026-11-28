@@ -11,6 +11,14 @@ import { _electron } from 'playwright';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const FAKE = path.join(ROOT, 'tests/fixtures/fake-claude.mjs');
 
+process.env.CODEX_BIN = process.env.AGY_BIN = '/usr/bin/false';
+
+export async function useSonnet(page) {
+  await page.evaluate(() => localStorage.setItem('model', JSON.stringify('Sonnet')));
+  await page.reload();
+  await page.locator('#q').waitFor();
+}
+
 export const Q1 = '몬스테라 물은 얼마나 자주 줘요?';
 export const Q2 = '겨울 베란다에 둔 몬스테라는 물을 얼마나 줘요?';
 export const Q3 = '흙이 축축하면 어떻게 해요?';

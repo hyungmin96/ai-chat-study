@@ -403,8 +403,8 @@ test('T87 점 지식: 지름은 연결 수에 비례, 제목 2줄, 간격, 채�
   const ids = await seed(page, [['첫째'], [long, '첫째'], ['둘째']]);
   await openMap(page);
   const shape = (title) => node(page, title).locator('.node').evaluate((el) => [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius]);
-  assert.deepEqual(await shape('첫째'), [20, 20, '50%']); // 연결 1
-  assert.deepEqual(await shape('둘째'), [14, 14, '50%']); // 연결 0
+  assert.deepEqual(await shape('첫째'), [21, 21, '50%']); // 연결 1
+  assert.deepEqual(await shape('둘째'), [12, 12, '50%']); // 연결 0
   const lines = await node(page, long).locator('b').evaluate((el) => [el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight > el.clientHeight]);
   assert.ok(lines[0] <= 2.1 && lines[1], `2줄 뒤 생략: ${lines}`);
   const at = await centers(page), a = at[ids['첫째']], c = at[ids[long]], b = at[ids['둘째']];

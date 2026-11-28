@@ -102,15 +102,26 @@ const wins = (app) => app.windows().filter((w) => w.url().includes('node='));
 
 const TWO = [['갑뿌리', null, '갑'], ['갑중간', '갑뿌리'], ['갑끝', '갑중간'], ['을뿌리', null, '을']];
 
-test('T100 28 점 표기: 어느 배율에서도 모두 보이고 제목은 75%→45%에서 흐려지며 연결 있는 맨 위는 남는다 (필수)', O, () => withApp(async ({ page }) => {
+/** 숨기지 않은 지식의 제목과 선의 수 */
+const visible = async (page, want, lines, msg) => {
+  await eq(async () => (await page.locator('.react-flow__node b:visible').allInnerTexts()).sort(), [...want].sort(), `${msg} 보이는 점`);
+  await eq(() => page.locator('.react-flow__edge').evaluateAll((els) => els.filter((el) => getComputedStyle(el).visibility !== 'hidden').length), lines, `${msg} 보이는 선`);
+};
+
+test('T100 28 점 표기: 60% 미만은 2개 이상 이어진 점만 남고, 그 위에서는 제목이 75%→60%에서 흐려진다 (필수)', O, () => withApp(async ({ page }) => {
   await seed(page, TWO);
   const all = ['갑뿌리', '갑중간', '갑끝', '을뿌리'];
-  for (const [pct, faded] of [[100, '1'], [75, '1'], [60, '0.5'], [45, '0'], [30, '0']]) {
+  for (const [pct, faded] of [[100, '1'], [75, '1'], [60, '0.5']]) {
     await zoom(page, pct);
-    await shown(page, all, `${pct}%`);
+    await visible(page, all, 2, `${pct}%`);
     await count(page.locator('.grp'), 2, `${pct}% 그룹 테두리`);
-    await count(page.locator('.react-flow__edge'), 2, `${pct}% 가지 선`);
     await labels(page, { '갑뿌리': '1', '갑중간': faded, '갑끝': faded, '을뿌리': faded }, `${pct}% 제목`);
+  }
+  for (const pct of [45, 30, 20]) {
+    await zoom(page, pct);
+    await visible(page, ['갑중간'], 0, `${pct}%`);
+    await count(page.locator('.grp'), 2, `${pct}% 그룹 테두리`);
+    await labels(page, { '갑중간': '1' }, `${pct}% 제목`);
   }
 }));
 
@@ -127,11 +138,15 @@ test('T101 28 헷갈림: 어느 배율에서도 그 점에만 표시한다', O, 
   }
 }));
 
-test('T102 29 그룹 없는 가지: 30%에서도 점이 모두 보이고 연결 있는 맨 위 제목만 남는다', O, () => withApp(async ({ page }) => {
-  await seed(page, [['묶음', null, '갑'], ['풀가지', '묶음', ''], ['풀잎', '풀가지'], ['홀로']]);
+test('T102 29 낮은 배율: 30%는 2개 이상, 30% 미만은 4개 이상 이어진 주황 점만 제목과 함께 남는다', O, () => withApp(async ({ page }) => {
+  await seed(page, [['큰', null, '갑'], ['가지', '큰'], ['잎1', '큰'], ['잎2', '큰'], ['잎3', '큰'], ['끝', '가지'], ['홀로']]);
+  assert.equal(await css(node(page, '큰').locator('.node'), 'backgroundColor'), 'rgb(217, 119, 87)', '주황');
   await zoom(page, 30);
-  await shown(page, ['묶음', '풀가지', '풀잎', '홀로'], '모두');
-  await labels(page, { '묶음': '1', '풀가지': '0', '풀잎': '0', '홀로': '0' }, '제목');
+  await visible(page, ['큰', '가지'], 1, '30%');
+  await labels(page, { '큰': '1', '가지': '1' }, '30% 제목');
+  await zoom(page, 20);
+  await visible(page, ['큰'], 0, '20%');
+  await labels(page, { '큰': '1' }, '20% 제목');
 }));
 
 

@@ -43,7 +43,7 @@ test('T2 상황 라벨 제안값이 카드에 채워지고 고친 값이 노드 
 test('T4 앱 실행 시 창 제목 지식 지도, 지도 영역과 채팅 입력창이 보인다 (후보 14, C14)', O, async () => {
   const sb = sandbox();
   await withApp(sb, async (page) => {
-    assert.equal(await page.title(), '지식 지도');
+    assert.equal(await page.title(), 'map');
     assert.ok(await page.locator('#map').isVisible(), '지도 영역이 안 보인다');
     const q = page.locator('#q');
     assert.ok(await q.isVisible(), '채팅 입력창이 안 보인다');

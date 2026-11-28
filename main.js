@@ -172,7 +172,7 @@ ipcMain.handle('openNode', (_e, id, practice) => {
   if (!hidden) detail.show();
 });
 app.whenReady().then(() => {
-  main = createWindow({ width: 1280, height: 800, title: '지식 지도' });
+  main = createWindow({ width: 1280, height: 800, title: 'map' });
   main.on('closed', () => app.quit());
   main.loadFile(page);
 });

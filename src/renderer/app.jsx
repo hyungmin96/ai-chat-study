@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
-import { BaseEdge, ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
+import { BaseEdge, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
@@ -37,7 +37,8 @@ const EDIT = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
 const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
 const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>);
-const FOLDER = icon(<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />);
+const FOLDER = icon(<path d="M3 19V6h6l2 2h9v3M3 19l3-8h16l-3 8z" />);
+const FOLDER_SHUT = icon(<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />);
 const REVIEW = icon(<><rect x="5" y="5" width="14" height="16" rx="2" /><path d="M9 5V3h6v2M9 13l2 2 4-5" /></>);
 const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 const SORT = icon(<><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></>);
@@ -174,7 +175,10 @@ function lineUp(nodes, start, blocks) {
 
 const MIN_ZOOM = 0.05;
 // 점의 반지름: 이어진 지식(상하위·연결선)이 많을수록 크다
-const dotRadius = (degree) => Math.min(28, 7 + 3.2 * degree);
+const dotRadius = (degree) => Math.min(36, 6 + 4.5 * degree);
+const HUB = 4; // 이 수 이상 이어진 지식은 주황 점이고 가장 낮은 배율에서도 보인다
+// 낮은 배율에서 숨길 순서: low(2개 미만) → mid(HUB 미만). max(가장 많은 연결 수)보다 높은 단계가 없으면 그 단계는 숨기지 않는다
+const tierOf = (degree, max) => (degree >= HUB ? 'hub' : degree >= 2 ? (max >= HUB ? 'mid' : 'top') : max >= 2 ? 'low' : '');
 const GROUP_COLORS = ['#8fbf9f', '#9db4d6', '#c3a6d8', '#d6c38f', '#8ecbcb', '#d6a0b6'];
 // 그룹 색은 이름으로 정해 그룹이 늘거나 줄어도 바뀌지 않는다
 const colorOf = (name) => (name ? GROUP_COLORS[[...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 9973, 0) % GROUP_COLORS.length] : '#b4b4b4');
@@ -200,6 +204,7 @@ function Scale({ target }) {
   const { zoom } = useViewport();
   useEffect(() => {
     const fade = Math.min(1, Math.max(0, (zoom - 0.45) / 0.3)); // clamp()는 반올림해서 쓰지 않는다
+    if (target.current) target.current.dataset.lod = zoom < 0.3 ? 2 : zoom < 0.6 ? 1 : 0;
     target.current?.style.setProperty('--k', 1 / zoom);
     target.current?.style.setProperty('--fade', fade);
     target.current?.style.setProperty('--pe', fade ? 'auto' : 'none'); // 안 보이는 제목은 눌리지 않는다
@@ -327,12 +332,6 @@ function Zoom() {
       <output id="zPct">{pct}%</output>
     </div>
   );
-}
-
-// 모눈 배경. 축소하면 칸을 두 배씩 키워 화면에서 20px보다 촘촘해지지 않게 한다
-function Grid() {
-  const zoom = useViewportStore((s) => s.transform[2]);
-  return <Background variant="lines" gap={40 * 2 ** Math.max(0, Math.ceil(Math.log2(0.5 / zoom)))} />;
 }
 
 // 미니맵. 보는 영역을 가운데 두고 그 3배 범위를 그려, 배율에 따라 노드와 간격이 함께 커지고 작아진다.
@@ -822,6 +821,7 @@ function NodePage({ id, practicing, reviewing }) {
 // 지도 왼쪽의 그룹 트리: 하위 그룹 → 그 그룹의 지식 순, 그룹 없는 지식은 맨 아래. 상위가 같은 그룹이면 들여쓴다
 // mask: 제목을 가릴 지식(떠올리는 중). onPick이 없으면 누를 수 없다
 function Tree({ nodes, up, picked, mask, onPick }) {
+  const [shut, setShut] = useStored('treeShut', []); // 접은 그룹 이름
   const by = new Map(nodes.map((n) => [n.id, n]));
   const row = (key, ic, text, tone = '', style) => (
     <button className={`tn${tone}${picked === key ? ' on' : ''}`} style={style} data-key={key} title={text} aria-pressed={picked === key} disabled={!onPick} onClick={() => onPick(key)}>{ic}<span>{text}</span></button>);
@@ -829,7 +829,13 @@ function Tree({ nodes, up, picked, mask, onPick }) {
   const within = (n, g) => (n?.label || '') === g;
   const leaf = (n) => <li key={n.id}>{row(`n:${n.id}`, NODES, mask(n.id) ? '?' : n.title, ' n')}{list(nodes.filter((c) => c.parentId === n.id && within(c, n.label || '')).map(leaf))}</li>;
   const roots = (g) => nodes.filter((n) => within(n, g) && !(by.has(n.parentId) && within(by.get(n.parentId), g))).map(leaf);
-  const group = (g) => <li key={`g:${g}`}>{row(`g:${g}`, FOLDER, g, ' g', { '--g': colorOf(g) })}{list(subsOf(up, g).map(group).concat(roots(g)))}</li>;
+  const group = (g) => {
+    const open = !shut.includes(g), tip = `${g} ${open ? '접기' : '펴기'}`;
+    return (<li key={`g:${g}`}>
+      <div className="gr" style={{ '--g': colorOf(g) }}><button className="fold" aria-label={tip} title={tip} aria-expanded={open}
+        onClick={() => setShut(open ? [...shut, g] : shut.filter((x) => x !== g))}>{open ? FOLDER : FOLDER_SHUT}</button>{row(`g:${g}`, null, g, ' g')}</div>
+      {open && list(subsOf(up, g).map(group).concat(roots(g)))}</li>);
+  };
   return list(subsOf(up, '').map(group).concat(roots('')));
 }
 
@@ -979,12 +985,18 @@ function App() {
   // 마우스를 올린 지식과 이어진 지식만 밝게. 떠올리기·바꾸기·끌기 중에는 하지 않는다
   const near = hover && !live && !pick && byId.has(hover) && shows(hover) && !nodes.some((n) => n.dragging) ? new Set([hover, ...(adj.get(hover) || [])]) : null;
   const radiusOf = (id) => dotRadius(adj.get(id)?.size || 0);
+  const maxDegree = Math.max(0, ...[...adj.values()].map((s) => s.size));
+  const lodOf = (id) => { // 배율이 낮으면 숨길 수 있는 단계. 고르거나 강조한 지식과 떠올리기·바꾸기 중에는 숨기지 않는다
+    const held = live || pick || near?.has(id) || around || rest.includes(id) || found?.includes(id) || nodes.some((n) => n.id === id && n.selected);
+    const tier = tierOf(adj.get(id)?.size || 0, maxDegree);
+    return !tier || (held && (tier === 'low' || tier === 'mid')) ? '' : `lod-${tier}`;
+  };
   const marked = useMemo(() => nodes.map((n) => {
     const hid = hidden(n.id), info = byId.get(n.id), open = live && !hid && run.ids.includes(n.id);
     const shade = banned ? banned.has(n.id) && 'miss' : near ? !near.has(n.id) && 'far' : found && (found.includes(n.id) ? 'hit' : 'miss');
     const keep = !!(near?.has(n.id) || n.selected || shade === 'hit' || rest[0] === n.id || hid || open || around || (info && !info.parentId && adj.has(n.id)));
-    return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur'].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+    return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur', lodOf(n.id)].filter(Boolean).join(' '),
+      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: (adj.get(n.id)?.size || 0) >= HUB ? 'var(--accent)' : colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
   }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, filter, local]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
@@ -1483,7 +1495,7 @@ function App() {
   const both = (e) => shows(e.source) && shows(e.target);
   const edgeProps = (e, id, base) => ({ id, source: e.source, target: e.target, type: 'dot', sourceHandle: 'c', targetHandle: 'c',
     data: { from: radiusOf(e.source), to: radiusOf(e.target) },
-    className: [base, id === edgeSel && 'sel', near && (e.source === hover || e.target === hover ? 'on' : 'far')].filter(Boolean).join(' ') || undefined });
+    className: [base, ...[e.source, e.target].map(lodOf).filter((c) => c === 'lod-low' || c === 'lod-mid'), id === edgeSel && 'sel', near && (e.source === hover || e.target === hover ? 'on' : 'far')].filter(Boolean).join(' ') || undefined });
   const rfEdges = (map?.edges || []).filter(both).map((e) => edgeProps(e, `${e.source}>${e.target}`))
     .concat(linked.filter(both).map((l) => { const id = `link:${l.source}>${l.target}`; return { ...l,
       ...edgeProps(l, id, chosen.has(l.source) || chosen.has(l.target) ? 'link strong' : 'link'), label: id === edgeSel ? undefined : l.name || undefined,
@@ -1556,8 +1568,8 @@ function App() {
       <nav className="side" ref={sideRef} aria-label="메뉴">
         <div className="shead"><button className="x" id="collapse" aria-label={min ? '메뉴 펴기' : '메뉴 접기'} aria-expanded={!min} onClick={() => setMin(!min)}>{PANEL}</button></div>
         <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{PLUS}<span>새 채팅</span></button>
-        <button className="item" id="mapToggle" aria-label="지식 지도" title={min ? '지식 지도' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
-          {NODES}<span>지식 지도</span></button>
+        <button className="item" id="mapToggle" aria-label="map" title={min ? 'map' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
+          {NODES}<span>map</span></button>
         <div className="cap">최근 대화</div>
         <div id="recent">{recent.map((c) => (
           <div className="rec" key={c.id}>
@@ -1577,7 +1589,7 @@ function App() {
             <Divider id="d3" label="트리 메뉴 폭 조절" dir={1} width={() => width(treeRef)} onWidth={(w) => setTreeW(clamp(w, 200, 420))} />
           </>)}
           {/* 지도를 누르면 입력란 초점을 풀어 Space+끌기가 되게 한다 */}
-          <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
+          <section className="map" id="map" ref={mapRef} aria-label="map"
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
@@ -1597,7 +1609,6 @@ function App() {
               onPaneClick={() => { setFind(''); setPicked([]); setGsel([]); setTreeSel(null); }}
               onEdgeClick={(_e, edge) => { if (!live && !pick) { choose([]); setEdgeSel(edge.id); } }}
               minZoom={MIN_ZOOM} maxZoom={2} proOptions={{ hideAttribution: true }}>
-              <Grid />
               <Scale target={mapRef} />
               <ViewportPortal>{frames.map(({ name, rect, ids }) => {
                 const on = gpicked.includes(name) ? ' on' : '';
@@ -1630,7 +1641,7 @@ function App() {
               {has && <button className="ib" id="filterBtn" aria-label="필터" data-tip="필터" aria-expanded={filterOpen} aria-pressed={!!matched} disabled={live || !!pick}
                 onClick={() => { setChoosing(false); setFilterOpen(!filterOpen); }}>{FILTER}</button>}
               {narrow && searchBtn}
-              {map && <button className="ib on" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
+              {map && <button className="ib" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
                 onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.right - 150, y: r.bottom + 6, add: true }); }}>{PLUS}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>

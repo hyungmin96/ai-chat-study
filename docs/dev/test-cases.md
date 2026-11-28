@@ -90,7 +90,6 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 | T55 | grade IPC | 항목4 | 지식 2개 | `window.api.grade`에 없는 id·문자 id·undefined·`maybe`·결과 없음·숫자·SQL 조각 → 올바른 호출 | 잘못된 7건 모두 reject·`.weak` 0개, 올바른 호출 뒤(다시 읽기) 그 노드 `.weak` (가정: 잘못된 값은 오류, 다른 해석=무시) | 자동 | tests/e2e/round14.test.mjs::T55 |
 | T56 | 자손 표시·검색 | 항목3·4 | T49 DB | 뿌리 점검 창에서 하위 제목 줄 펴기 → 손자 문답 `헷갈려` → 지도 검색 `손자`, `남남` | 손자 meta에만 `헷갈림`, `손자 지식`만 `.weak`(뿌리 아님). 검색 중에도 `.hit`과 `.weak` 함께 유지 (가정: 표시는 문답이 속한 지식에, 다른 해석=창을 연 지식에) | 자동 | tests/e2e/round14.test.mjs::T56 |
 | T58 | 덧붙임·새 주제·카드 | 항목5 | 같은 DB | append 자동, new 자동, 카드 저장(append 제안 그대로 / `새 주제`로 변경), 지도 열고 첫 글 클릭 | 글 `「몬스테라 물주기」에 덧붙임`·`새 주제`, 카드 저장 전 0개, 저장 뒤 고른 위치. 클릭 → 창 제목 `몬스테라 물주기`·가운데 | 자동 | tests/e2e/round14.test.mjs::T58 |
-| T59 | 위치 글 없음 | 항목5 | 빈 DB | `knowledge:false` 답, 자동 분류 끔 답, 저장된 답의 지식을 우클릭 `삭제` | 저장 안 된 답 `.savedAt` 0개, 저장된 답은 `새 주제` → 삭제 뒤 0개(버튼 `카드로 저장`) | 자동 | tests/e2e/round14.test.mjs::T59 |
 
 선택자·계약(/implement는 같은 이름으로 구현):
 - 항목 2: 기존 지식 줄 `id<TAB>제목<TAB>상위:<상위 id 또는 없음>`(한 줄 전체 일치), 그 아래 `  - ` 질문 줄은 유지. 회차 13의 mode 규칙 문장(T36)은 글자 그대로 두고 새 문장을 더한다.
@@ -153,6 +152,7 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 선택자(항목 28~34, graph-view로 갱신): `.node`(`.lbl`·`.keep`·`.hid`) `.react-flow__handle[data-handleid="r"]` `.react-flow__edge.link`(`.strong`) `#localView`.
 
 ## 제외
+- T59: 개선 회차 24 항목 1로 대체
 - T110: 개선 회차 21 항목 1로 대체
 - T112: 개선 회차 21 항목 1로 대체
 - T49: 개선 회차 19 항목 7로 대체(관계 문구를 `연관`으로 바꿈, 대체 케이스 없음)

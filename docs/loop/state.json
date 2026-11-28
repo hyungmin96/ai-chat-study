@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 24,
+  "iter": 25,
   "approach": 1,
   "status": "done",
   "history": [
@@ -594,13 +594,37 @@
     {
       "event": "review-skipped",
       "iter": 24
+    },
+    {
+      "event": "improve",
+      "round": 24,
+      "items": "1 자동 분류 끔도 새 주제 저장, 2 연결선 굵기·색, 3 노드 색·크기, 4 지식 창 제목·질문 색",
+      "after_iter": 24
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T59"
+    },
+    {
+      "event": "skip",
+      "round": 24,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 25
     }
   ],
-  "updated": 1795875243,
+  "updated": 1795876921,
   "gates": {
     "dev": {
-      "iter": 23,
-      "sid": "73082649-fd8e-4a05-b039-7f78d0beb2fc"
+      "iter": 24,
+      "sid": "e60f9ce7-ceb1-4950-8745-70c3bb85664e"
     },
     "tester": {
       "iter": 1,
@@ -612,7 +636,7 @@
     }
   },
   "tests_lock": {
-    "hash": "683623b482fbc60287d769b3df91da040b8479301622e50fe20860566ed8b2af",
+    "hash": "fe036bc7e6b57fae9060aaef0161fb61d689b5328545059c90a484a18d6eb33b",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -965,8 +989,8 @@
       "T99"
     ]
   },
-  "round": 23,
-  "round_start": 23,
+  "round": 24,
+  "round_start": 24,
   "skip": [
     "analyst",
     "review",

@@ -113,6 +113,7 @@ function open(file) {
     const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
       (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
       (exists(select 1 from current_entries e where e.node_id = n.id) and not exists(select 1 from current_entries e where e.node_id = n.id and e.question <> '')) as memo,
+      (select count(*) from current_entries e where e.node_id = n.id) as turns,
       (exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure')
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
       from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }) }));

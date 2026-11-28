@@ -185,9 +185,9 @@ function lineUp(nodes, start, blocks) {
 }
 
 const MIN_ZOOM = 0.05;
-// 점의 반지름: 이어진 지식(상하위·연결선)이 많을수록 크다
-const dotRadius = (degree) => Math.min(36, 6 + 4.5 * degree);
-const HUB = 4; // 이 수 이상 이어진 지식은 주황 점이고 가장 낮은 배율에서도 보인다
+const dotRadius = (count) => Math.min(42, 6 + 4.5 * count);
+const DOT_COLORS = ['#b4b4b4', '#dff2c2', '#c3ea96', '#99dd7c', '#6fcf72', '#43bd86', '#52b2e2', '#478de8', '#3f66e0'];
+const HUB = 4;
 // 낮은 배율에서 숨길 순서: low(2개 미만) → mid(HUB 미만). max(가장 많은 연결 수)보다 높은 단계가 없으면 그 단계는 숨기지 않는다
 const tierOf = (degree, max) => (degree >= HUB ? 'hub' : degree >= 2 ? (max >= HUB ? 'mid' : 'top') : max >= 2 ? 'low' : '');
 const GROUP_COLORS = ['#8fbf9f', '#9db4d6', '#c3a6d8', '#d6c38f', '#8ecbcb', '#d6a0b6'];
@@ -233,14 +233,14 @@ function Scale({ target }) {
   return null;
 }
 const LINK = '#6fb3d9'; // app.css의 --link와 같은 색(화살표 색은 속성으로만 줄 수 있다)
-const MUTE = '#a0a0a0'; // --mute와 같은 색. 덧붙임(이름 없는 연결선)의 화살표
+const WIRE = '#999999';
 
 // 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
 
 const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
 // data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식, data.rest: 복습에 남은 대상,
-// data.r·color: 점의 반지름·그룹 색, data.keep: 축소해도 제목을 남길 지식
+// data.r·color: 점의 반지름·색, data.keep: 축소해도 제목을 남길 지식
 function KNode({ id, data }) {
   const [tip, setTip] = useState(null); // 요약 풍선을 띄운 지식(DOM 요소)
   const [below, setBelow] = useState(0); // 0 = 점 위, 아니면 제목 아래까지의 거리
@@ -563,7 +563,7 @@ function Entry({ e, meta, body, onEdit }) {
   if (editing && onEdit) return <EditEntry e={e} onEdit={onEdit} onClose={() => setEditing(false)} />;
   return (<>
     {onEdit && <span className="tools"><button className="x edit" aria-label="수정" title="수정" onClick={() => setEditing(true)}>{EDIT}</button></span>}
-    <span className="q">{e.question || '메모'}</span> {meta}
+    <span className={e.question ? 'q' : 'q memo'}>{e.question || '메모'}</span> {meta}
     <hr />
     {body}
   </>);
@@ -1022,7 +1022,8 @@ function App() {
   const found = treeHits.length ? treeHits : hits; // 강조할 지식. null = 강조 없음
   // 마우스를 올린 지식과 이어진 지식만 밝게. 떠올리기·바꾸기·끌기 중에는 하지 않는다
   const near = hover && !live && !pick && byId.has(hover) && shows(hover) && !nodes.some((n) => n.dragging) ? new Set([hover, ...(adj.get(hover) || [])]) : null;
-  const radiusOf = (id) => dotRadius(adj.get(id)?.size || 0);
+  const countOf = (id) => (adj.get(id)?.size || 0) + Math.max(0, (byId.get(id)?.turns || 0) - 1);
+  const radiusOf = (id) => dotRadius(countOf(id));
   const maxDegree = Math.max(0, ...[...adj.values()].map((s) => s.size));
   const lodOf = (id) => { // 배율이 낮으면 숨길 수 있는 단계. 고르거나 강조한 지식과 떠올리기·바꾸기 중에는 숨기지 않는다
     const held = live || pick || near?.has(id) || around || rest.includes(id) || found?.includes(id) || nodes.some((n) => n.id === id && n.selected);
@@ -1034,7 +1035,7 @@ function App() {
     const shade = banned ? banned.has(n.id) && 'miss' : near ? !near.has(n.id) && 'far' : found && (found.includes(n.id) ? 'hit' : 'miss');
     const keep = !!(near?.has(n.id) || n.selected || shade === 'hit' || rest[0] === n.id || hid || open || around || (info && !info.parentId && adj.has(n.id)));
     return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur', lodOf(n.id)].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: (adj.get(n.id)?.size || 0) >= HUB ? 'var(--accent)' : colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: DOT_COLORS[Math.min(DOT_COLORS.length - 1, countOf(n.id))], rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
   }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, local]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
@@ -1122,8 +1123,9 @@ function App() {
       chatIds.current[v] = r.chatId;
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const wanted = auto && r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
-      const place = wanted && await saveAt({ ...r.placement, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
+      const wanted = r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
+      const to = auto ? r.placement : { mode: 'new', title: String(r.placement.title).trim() || text.slice(0, 40), children: [] };
+      const place = wanted && await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
       const kept = !!place;
       if (kept) await load();
       swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: wanted && !kept }));
@@ -1598,7 +1600,7 @@ function App() {
   const rfEdges = (map?.edges || []).filter(both).map((e) => edgeProps(e, `${e.source}>${e.target}`))
     .concat(linked.filter(both).map((l) => { const id = `link:${l.source}>${l.target}`; return { ...l,
       ...edgeProps(l, id, ['link', !l.name && 'attach', (chosen.has(l.source) || chosen.has(l.target)) && 'strong'].filter(Boolean).join(' ')), label: id === edgeSel ? undefined : l.name || undefined,
-      markerEnd: { type: MarkerType.ArrowClosed, color: l.name ? LINK : MUTE, width: 27, height: 27, markerUnits: 'userSpaceOnUse' } }; }));
+      markerEnd: { type: MarkerType.ArrowClosed, color: l.name ? LINK : WIRE, width: 20, height: 20, markerUnits: 'userSpaceOnUse' } }; }));
   const cutting = live || pick ? null : rfEdges.find((e) => e.id === edgeSel);
   const at = (id) => spot.get(id) || pos[id];
   const gpicked = gsel.filter((g) => up.has(g));
@@ -1812,7 +1814,7 @@ function App() {
             <p className={'hint' + (noQ || blocked || (att.note || voice).err ? '' : ' info')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : blocked || (att.note || voice).text}</p>
             <div className="outside">
               <button type="button" className="switch" id="autoSort" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}
-                title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답 아래 카드 버튼으로 직접 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>
+                title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답을 받으면 새 주제로 지식 지도에 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>
               <button type="button" className="tplBtn" id="tplBtn" aria-haspopup="dialog" onClick={() => setTplOpen(true)}><span>템플릿: {tpl.name}</span>{DOWN}</button>
               <Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" />
             </div>

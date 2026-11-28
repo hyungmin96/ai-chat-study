@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#6fb3d9;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#999999;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#6fb3d9;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -223,28 +223,25 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 긋는 동안의 파란 점은 끄는 방향을 따라가는 PullLine이 그린다 */
 .map .react-flow__node .react-flow__handle-right.connectingfrom{opacity:0}
 .map .pull{fill:var(--link)}
-.react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
+.react-flow__edge-path{fill:none;stroke:var(--wire);stroke-width:calc(.5px*var(--k,1))}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
 .map .react-flow__edge{cursor:pointer}
 .map .react-flow__edge-interaction{stroke-width:calc(18px*var(--k,1))}
-.map .react-flow__edge:hover .react-flow__edge-path{stroke:var(--ink);stroke-width:2;opacity:1}
-.map .react-flow__edge.link:hover .react-flow__edge-path{stroke:var(--link);stroke-width:calc(4.5px*var(--k,1))}
 /* 연관선: 파랑 둥근 점선. --k(화면 1px의 지도 길이)로 굵기·이름을 배율과 상관없게. 평소 흐리게, 고른 지식의 선만 진하게 */
-.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link);stroke-linecap:round;stroke-width:calc(3px*var(--k,1));stroke-dasharray:.1px calc(7.2px*var(--k,1))}
-.react-flow__edge.link .react-flow__edge-path{opacity:.3}
-.react-flow__edge.link.strong .react-flow__edge-path{stroke-width:calc(4.5px*var(--k,1));stroke-dasharray:.1px calc(10.8px*var(--k,1));opacity:1}
+.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link);stroke-linecap:round;stroke-width:calc(1.5px*var(--k,1));stroke-dasharray:.1px calc(5px*var(--k,1))}
+.react-flow__edge.link .react-flow__edge-path{opacity:.6}
+.react-flow__edge.link:is(.strong,:hover) .react-flow__edge-path{stroke-width:calc(2px*var(--k,1));stroke-dasharray:.1px calc(6px*var(--k,1));opacity:1}
 .react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
 .react-flow__edge.link.strong .react-flow__edge-textwrapper{opacity:1}
 /* 덧붙임(이름 없는 연결선): 회색 실선. 고른 선의 강조색은 그대로 둔다 */
-.map .react-flow__edge.link.attach .react-flow__edge-path{stroke-dasharray:none}
-.map .react-flow__edge.attach:not(.sel) .react-flow__edge-path{stroke:var(--mute);stroke-width:calc(2px*var(--k,1));opacity:.6}
-.map .react-flow__edge.attach:is(.strong,:hover):not(.sel) .react-flow__edge-path{stroke-width:calc(3px*var(--k,1));opacity:1}
+.map .react-flow__edge.link.attach .react-flow__edge-path{stroke-width:calc(.5px*var(--k,1));stroke-dasharray:none;opacity:1}
+.map .react-flow__edge.attach:not(.sel) .react-flow__edge-path{stroke:var(--wire)}
 .react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
-.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent);stroke-width:calc(3px*var(--k,1));opacity:1}
-.map .react-flow__edge.link.sel .react-flow__edge-path{stroke-width:calc(6px*var(--k,1))}
+.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent);opacity:1}
+.map .react-flow__edge.link.sel:not(.attach) .react-flow__edge-path{stroke-width:calc(2px*var(--k,1))}
 .cut{position:absolute;z-index:1001;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--accent);border-radius:50%;background:var(--deep);color:var(--accent);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1))}
 .cut.nopan svg{width:14px;height:14px}
-/* 지식은 점(--d 지름, --c 그룹 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
+/* 지식은 점(--d 지름, --c 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
 .node{position:relative;display:block;width:var(--d);height:var(--d);padding:0;background:var(--c);border:0;border-radius:50%}
 .node::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,calc(32px*var(--k,1)));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
 .node .lbl{position:absolute;top:calc(100% + 3px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;width:max-content;max-width:12em;color:#c4c2be;font-size:max(13px,calc(11px*var(--k,1)));line-height:1.3;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);opacity:var(--fade,1);pointer-events:var(--pe,auto)}
@@ -356,7 +353,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__node.far{opacity:.13}
 .grp.far{opacity:.35}
 .map .react-flow__edge.far{opacity:.1}
-.map .react-flow__edge.on:not(.link) .react-flow__edge-path{stroke:var(--ink);stroke-width:calc(2.5px*var(--k,1));opacity:1}
 /* 주변만 보기 */
 #localBar .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .btn.on:not(:disabled){border-color:var(--accent);color:var(--accent)}
@@ -372,7 +368,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tools{display:flex;flex:none;gap:2px}
 .tools .x{width:30px;height:30px}
 .tl small{color:var(--mute);font-size:var(--fs)}
-.tl .q{white-space:pre-wrap;overflow-wrap:anywhere}
+.tl .q{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--accent)}
+.tl .q.memo{color:var(--ink)}
 /* 질문 • 날짜 한 줄, 아래 옅은 구분선 */
 .tl small.meta{font-size:13px;color:#808080}
 .tl .meta::before{content:"";display:inline-block;width:3px;height:3px;margin:0 8px 0 4px;border-radius:50%;background:currentColor;vertical-align:middle}
@@ -411,8 +408,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .sub i{font-style:normal;color:var(--mute)}
 .sub span{min-width:0;overflow-wrap:anywhere}
 .sub small{margin-left:auto;flex:none}
-/* 지식 창의 제목·소제목은 주황, 답 속 소제목은 채팅보다 2px 작게. 되묻기 소제목(.askh)은 그대로 */
-:is(#kpTitle,.cell .ch h2,.tl .sub span){color:var(--accent)}
+/* 지식 창의 소제목은 주황, 답 속 소제목은 채팅보다 2px 작게. 되묻기 소제목(.askh)은 그대로 */
+#kpTitle{color:#fff}
+:is(.cell .ch h2,.tl .sub span){color:var(--accent)}
 :is(.page,.cell) .md :is(h1,h2,h3,h4):not(.askh){color:var(--accent)}
 :is(.page,.cell) .md h1{font-size:18px}
 :is(.page,.cell) .md h2{font-size:16px}

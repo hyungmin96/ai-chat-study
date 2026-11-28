@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
 import { ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
   useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
@@ -17,6 +17,8 @@ const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '김치는 왜
 const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.';
 const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_COPY = '복사하지 못했어요. 창을 닫고 다시 열어 주세요.';
+const ERR_ADD = '추가하지 못했어요. 앱을 다시 켜고 확인해 주세요.';
+const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
@@ -31,6 +33,8 @@ const FIND = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
 const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
 const CHAT_PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></>);
 const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
+const PLUS = icon(<path d="M12 5v14M5 12h14" />);
+const EDIT = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
 const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
 const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>);
@@ -241,7 +245,7 @@ function KNode({ id, data }) {
   const [tip, setTip] = useState(false);
   useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
   const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
-  const body = data.hid ? <b>?</b> : <><b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}
+  const body = data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small className="below">메모</small>}{data.weak && <small className="mark">헷갈림</small>}
     {data.below > 0 && <small className="below">연관 {data.below}</small>}{data.found > 0 && <small className="found">찾음 {data.found}</small>}</>;
   return (<>
     {data.open
@@ -413,10 +417,10 @@ function Divider({ id, label, dir, width, onWidth }) {
   );
 }
 
-// onSplit·onTransfer가 있으면(지식 창) 덧붙인 문답 오른쪽에 아이콘 버튼을 둔다
+// onEdit가 있으면(지식 창) 문답마다 수정 버튼, onSplit이 있으면 덧붙인 문답에 복사·이동·분리 버튼도 둔다
 // subs: 자손 지식들. 제목 줄을 눌러 펴고 접는다(처음에는 접힘). 자손 문답에는 나누기·옮기기 버튼을 두지 않는다
 // only: '헷갈린 것만'에서 보일 문답 id. 대상이 없는 묶음은 머리도 빼고, 있는 묶음은 펴 둔다
-const Timeline = ({ entries, subs = [], only, others, onSplit, onTransfer, onGrade, quiz, ...rest }) => {
+const Timeline = ({ entries, subs = [], only, others, onSplit, onTransfer, onGrade, onEdit, quiz, ...rest }) => {
   const [open, setOpen] = useState(() => new Set());
   const flip = (id) => setOpen((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
   const shown = (e) => !only || only.has(e.id);
@@ -424,10 +428,9 @@ const Timeline = ({ entries, subs = [], only, others, onSplit, onTransfer, onGra
     const meta = <small className="meta">{i > 0 && <><b className="badge">덧붙임 {i}</b> · </>}{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
     return (
       <li key={e.id} className={i ? 'added' : ''}>
-        {mine && onSplit && i > 0
-          ? <EntryActs meta={meta} others={others} onSplit={(mode, title) => onSplit(e.id, mode, title)} onTransfer={(to, copy) => onTransfer(e.id, to, copy)} />
-          : meta}
-        <p className="q">{e.question}</p>{quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} />}
+        <Entry e={e} meta={meta} others={others} onEdit={onEdit}
+          onSplit={mine && onSplit && i > 0 ? (mode, title) => onSplit(e.id, mode, title) : undefined} onTransfer={(to, copy) => onTransfer(e.id, to, copy)}
+          body={quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} />} />
       </li>);
   };
   return (
@@ -461,15 +464,79 @@ function Hidden({ text, grade, onGrade }) {
   </>);
 }
 
-function EntryActs({ meta, others, onSplit, onTransfer }) {
-  const [open, setOpen] = useState(null); // 열린 폼: copy | move | split
+// 노드 추가·문답 수정의 입력 폼. fields: [이름, 라벨, 태그, class]. 빈 칸은 그 칸 아래에 알리고 입력한 글은 남긴다
+const F_TITLE = ['title', '제목', 'input'];
+const F_QUESTION = ['question', '질문', 'textarea'];
+const F_ANSWER = ['answer', '답', 'textarea', 'tall'];
+const F_MEMO = ['answer', '메모 내용', 'textarea', 'tall'];
+function NoteForm({ fields, initial = {}, ok, fail, onSubmit, onClose, onDraft }) {
+  const [v, setV] = useState(initial);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const base = useId();
+  useEffect(() => { onDraft?.(v); }, [v]);
+  const submit = async (e) => {
+    e.preventDefault();
+    const empty = fields.find(([k]) => !v[k]?.trim());
+    setTried(true);
+    if (empty) { e.currentTarget.elements.namedItem(empty[0]).focus(); return; }
+    setBusy(true); setFailed(false);
+    try { await onSubmit(v); } catch { setFailed(true); setBusy(false); }
+  };
+  return (
+    <form className="nf" onSubmit={submit}>
+      {fields.map(([k, label, Tag, cls], i) => {
+        const id = base + k, bad = tried && !v[k]?.trim();
+        return (
+          <div className="fld" key={k}><label htmlFor={id}>{label}</label>
+            <Tag id={id} name={k} className={cls} value={v[k] || ''} autoFocus={!i} autoComplete="off" maxLength={Tag === 'input' ? 60 : undefined}
+              aria-invalid={bad} aria-describedby={bad ? `${id}e` : undefined} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+            {bad && <p className="err" id={`${id}e`} role="alert">{label} 칸을 채워 주세요.</p>}</div>);
+      })}
+      {failed && <p className="err" role="alert">{fail}</p>}
+      <div className="foot"><button className="btn pri" disabled={busy}>{ok}</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
+    </form>
+  );
+}
+
+// 직접 만드는 노드. memo면 질문 없이 제목·내용만
+function AddDialog({ memo, onAdd, onClose }) {
+  const title = memo ? '메모 노드 추가' : '문답 노드 추가';
+  return (
+    <dialog className="dlg noteDlg" id="addDlg" aria-label={title} ref={(el) => { if (el && !el.open) el.showModal(); }} onClose={onClose}>
+      <h2>{title}</h2>
+      <NoteForm fields={memo ? [F_TITLE, F_MEMO] : [F_TITLE, F_QUESTION, F_ANSWER]} ok="추가" fail={ERR_ADD} onSubmit={onAdd} onClose={onClose} />
+    </dialog>
+  );
+}
+
+// 고치는 중인 글은 창이 다시 읽히거나 다른 지식을 보고 와도 남게 sessionStorage에 둔다(창을 닫으면 사라진다)
+const draftKey = (id) => `draft:${id}`;
+function EditEntry({ e, onEdit, onClose }) {
+  const key = draftKey(e.id);
+  const [initial] = useState(() => JSON.parse(sessionStorage.getItem(key)) || { question: e.question, answer: e.answer });
+  const close = () => { sessionStorage.removeItem(key); onClose(); };
+  return <NoteForm fields={e.question ? [F_QUESTION, F_ANSWER] : [F_MEMO]} initial={initial} ok="저장" fail={ERR_EDIT} onClose={close}
+    onDraft={(v) => sessionStorage.setItem(key, JSON.stringify(v))} onSubmit={async (v) => { await onEdit(e.id, v); close(); }} />;
+}
+
+// 문답 하나: 질문 • 날짜 줄과 답(body). .q와 .meta는 li의 바로 아래 자식이다
+function Entry({ e, meta, body, others, onSplit, onTransfer, onEdit }) {
+  const [open, setOpen] = useState(() => (onEdit && sessionStorage.getItem(draftKey(e.id)) ? 'edit' : null)); // 열린 폼: edit | copy | move | split
   const [done, setDone] = useState(''); // 복사는 이 창이 안 바뀌어서 결과를 글로 알린다
   const close = () => setOpen(null);
+  const toggle = (k) => { setDone(''); setOpen(open === k ? null : k); };
+  if (open === 'edit' && onEdit) return <EditEntry e={e} onEdit={onEdit} onClose={close} />;
   const copy = open === 'copy';
   return (<>
-    <div className="ehead">{meta}<span className="tools">{ACTS.map(([k, name, tip, ic]) => (
-      <button key={k} className={'x ' + k} aria-label={name} title={tip} aria-expanded={open === k} disabled={k !== 'split' && !others.length}
-        onClick={() => { setDone(''); setOpen(open === k ? null : k); }}>{ic}</button>))}</span></div>
+    {(onEdit || onSplit) && <span className="tools">
+      {onEdit && <button className="x edit" aria-label="수정" title="수정" onClick={() => toggle('edit')}>{EDIT}</button>}
+      {onSplit && ACTS.map(([k, name, tip, ic]) => (
+        <button key={k} className={'x ' + k} aria-label={name} title={tip} aria-expanded={open === k} disabled={k !== 'split' && !others.length} onClick={() => toggle(k)}>{ic}</button>))}
+    </span>}
+    <span className="q">{e.question || '메모'}</span> {meta}
+    <hr />
     {open === 'split' && <Split onSplit={onSplit} onClose={close} />}
     {(copy || open === 'move') && <PickNode key={open} className="card entryForm" others={others}
       note={copy ? '여기에 남기고, 고른 지식 뒤에도 덧붙여요.' : '여기에서 빼서 고른 지식 뒤에 붙여요.'} ok={copy ? '복사' : '이동'} fail={copy ? ERR_COPY : ERR_MOVE} onClose={close}
@@ -479,6 +546,7 @@ function EntryActs({ meta, others, onSplit, onTransfer }) {
         close();
       }} />}
     {done && <p className="done" role="status">{done}</p>}
+    {body}
   </>);
 }
 
@@ -580,19 +648,6 @@ function ChoiceDialog({ title, options, done }) {
       <div className="row"><button className="btn" onClick={() => done(null)}>취소</button>
         {options.map(([value, text, tone = '']) => <button key={value} className={`btn ${tone}`} onClick={() => done(value)}>{text}</button>)}</div>
     </dialog>
-  );
-}
-
-// 다른 그룹에 복사: 대상 그룹(자기 그룹 제외) 또는 새 이름
-function CopyForm({ groups, onCopy, onClose }) {
-  const [to, setTo] = useState(groups[0] ?? '');
-  const [name, setName] = useState('');
-  return (
-    <form id="copyForm" onSubmit={(e) => { e.preventDefault(); onCopy(to || name.trim()); }}>
-      <div className="f">대상 그룹<Combo opts={[...groups.map((g) => ({ v: g, t: g })), { v: '', t: '새 그룹' }]} value={to} onChange={setTo} label="대상 그룹" field /></div>
-      {!to && <label className="f">새 그룹 이름<input name="group" value={name} maxLength={30} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>}
-      <div className="row"><button className="btn pri">복사</button><button type="button" className="btn" onClick={onClose}>취소</button></div>
-    </form>
   );
 }
 
@@ -773,7 +828,8 @@ function NodePage({ id, practicing, reviewing }) {
       <Timeline entries={data.entries} subs={subs} only={only} others={data.others} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
         onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
-        onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }} />
+        onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }}
+        onEdit={quiz ? undefined : async (entryId, value) => { await api.editEntry(entryId, value); await load(); }} />
       {turn?.ids[0] === id && <div className="reviewFoot" style={wide ? { right: 'auto', width: side.base } : undefined}><button className="btn on" id="reviewNext" onClick={() => api.reviewNext(id)}>다음 ({turn.step})</button></div>}
     </main>
     {wide && <aside id="kpSide" style={{ left: side.base }}>
@@ -794,7 +850,7 @@ function Tree({ nodes, up, picked, mask, onPick }) {
     <button className={`tn${tone}${picked === key ? ' on' : ''}`} data-key={key} title={text} aria-pressed={picked === key} disabled={!onPick} onClick={() => onPick(key)}>{ic}<span>{text}</span></button>);
   const list = (items) => items.length > 0 && <ul>{items}</ul>;
   const within = (n, g) => (n?.label || '') === g;
-  const leaf = (n) => <li key={n.id}>{row(`n:${n.id}`, NODES, mask(n.id) ? '?' : n.title)}{list(nodes.filter((c) => c.parentId === n.id && within(c, n.label || '')).map(leaf))}</li>;
+  const leaf = (n) => <li key={n.id}>{row(`n:${n.id}`, NODES, mask(n.id) ? '?' : n.title, ' n')}{list(nodes.filter((c) => c.parentId === n.id && within(c, n.label || '')).map(leaf))}</li>;
   const roots = (g) => nodes.filter((n) => within(n, g) && !(by.has(n.parentId) && within(by.get(n.parentId), g))).map(leaf);
   const group = (g) => <li key={`g:${g}`}>{row(`g:${g}`, FOLDER, g, ' g')}{list(subsOf(up, g).map(group).concat(roots(g)))}</li>;
   return list(subsOf(up, '').map(group).concat(roots('')));
@@ -865,7 +921,11 @@ function App() {
   const [titling, setTitling] = useState(null); // 새 지식 제목 묻기: {x, y, target}
   const [lonely, setLonely] = useState(false); // '연결 없음' 강조
   const [naming, setNaming] = useState(null); // 선 이름 입력: {x, y, source, target, name}
-  const [copying, setCopying] = useState(null); // 다른 그룹에 복사: {x, y, node}
+  const [adding, setAdding] = useState(null); // 직접 만드는 노드: {memo}
+  const clip = useRef([]); // 복사한 지식 [{id, x, y}]. 내용은 붙여넣을 때 읽는다
+  const mouseAt = useRef(null); // 지도 위의 마우스(화면 좌표). 밖이면 null
+  const stay = useRef(false); // 직접 만들거나 붙여넣은 뒤에는 화면을 옮기지 않는다
+  const selectNext = useRef(null); // 다음에 지도를 읽으면 선택할 지식
   const [choice, setChoice] = useState(null);
   const [dropping, setDropping] = useState(false); // 선택 삭제 확인창
   const [groupBack, setGroupBack] = useStored('groupBackup', null); // 마지막 묶기(빼기) 전의 자리·소속
@@ -877,7 +937,6 @@ function App() {
   const closePickAt = useCallback(() => setPickAt(null), []);
   const closeTitling = useCallback(() => setTitling(null), []);
   const closeNaming = useCallback(() => setNaming(null), []);
-  const closeCopying = useCallback(() => setCopying(null), []);
   const [box, setBox] = useState(null); // 오른쪽 끌기로 고르는 영역(화면 좌표)
   const boxFrom = useRef(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -968,13 +1027,15 @@ function App() {
     rf.setViewport({ x: el.clientWidth / 2 - (b.l + b.r) / 2 * z, y: el.clientHeight / 2 - (b.t + b.b) / 2 * z, zoom: z });
   };
   // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
-  useEffect(() => { if (!recenter.current) place(); }, [map?.nodes.map((n) => n.id).join()]);
+  useEffect(() => { if (!recenter.current && !stay.current) place(); stay.current = false; }, [map?.nodes.map((n) => n.id).join()]);
   useEffect(() => { const on = () => place(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, [map]);
   useEffect(() => {
     if (!map) return;
+    const made = selectNext.current;
+    selectNext.current = null;
     setNodes((old) => stacked(map.nodes).map((n, z) => {
       const was = old.find((o) => o.id === n.id);
-      return { ...was, id: n.id, type: 'k', position: pos[n.id], zIndex: z, data: { title: n.title, summary: n.summary, weak: n.weak } };
+      return { ...was, id: n.id, type: 'k', position: pos[n.id], zIndex: z, data: { title: n.title, summary: n.summary, weak: n.weak, memo: n.memo }, ...(made && { selected: made.includes(n.id) }) };
     }));
     if (recenter.current) { recenter.current = false; place(); }
   }, [map]);
@@ -1059,7 +1120,9 @@ function App() {
   // 바꾸기 중에는 붙일 곳을 묻고, 가린 지식의 첫 클릭은 제목만 펼친다
   const clickNode = (id, e) => {
     if (pick) return banned.has(id) ? say('자기 자신과 딸린 연관 지식에는 붙일 수 없어요') : setPickAt({ x: e.clientX, y: e.clientY, target: id });
-    if (hidden(id)) setRun((r) => ({ ...r, shown: [...r.shown, id] })); else openNode(id);
+    if (hidden(id)) setRun((r) => ({ ...r, shown: [...r.shown, id] }));
+    else if (!e.detail) openNode(id); // 키보드(Enter)는 연다
+    else { window.getSelection().removeAllRanges(); setPicked([]); } // 마우스 클릭은 선택만(React Flow가 한다)
   };
 
   function beginPick(v, x) {
@@ -1171,31 +1234,48 @@ function App() {
     } catch { say('선을 지우지 못했어요. 지도를 확인해 주세요.'); }
     await load();
   }
-  async function copyTo(nodeId, name) {
-    const source = map.nodes.find((n) => n.id === nodeId);
-    if (!name) return say('그룹 이름을 적어 주세요');
-    if (name === source.label) return say('같은 그룹에는 복사하지 않아요');
-    setCopying(null);
-    const ids = await withKids([nodeId], family(nodeId).slice(1), `「${source.title}」을(를) 「${name}」에 복사`);
-    if (!ids) return;
-    // 사본은 대상 그룹(새 그룹이면 지도 전체)의 오른쪽에, 원본의 모양대로
-    const members = membersOf(map.nodes, up, name);
-    const to = bounds(members.length ? members : Object.keys(pos), pos), from = bounds(ids, pos);
-    const dx = to.r + D + 80 - from.l, dy = to.t - from.t;
-    // family는 상위가 하위보다 앞이다
-    const made = await api.copyNodes(ids.map((id) => ({ id, x: pos[id].x + dx, y: pos[id].y + dy })), name);
-    setGroupBack(null); focus.current = made;
+  // 새로 놓을 지식들의 가운데를 화면의 점(없으면 지도 가운데)에 맞춘다. 있는 지식과 겹치면 오른쪽으로 민다
+  const landing = (items, client) => {
+    const r = mapRef.current.getBoundingClientRect();
+    const to = rf.screenToFlowPosition(client || { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    const xs = items.map((i) => i.x), ys = items.map((i) => i.y);
+    const dx = to.x - (Math.min(...xs) + Math.max(...xs)) / 2, dy = to.y - (Math.min(...ys) + Math.max(...ys)) / 2;
+    let moved = items.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
+    while (moved.some((m) => map.nodes.some((o) => Math.hypot(pos[o.id].x - m.x, pos[o.id].y - m.y) < D + 16))) moved = moved.map((m) => ({ ...m, x: m.x + D + 24 }));
+    return moved;
+  };
+  const showMade = async (ids, text) => {
+    stay.current = true; selectNext.current = ids; setPicked([]); setTreeSel(null); setGroupBack(null);
     await load();
-    say(`${made.length}개를 복사했어요 (문답만, 점검 결과·연결선 없음)`);
-  }
+    say(text);
+  };
+  const addNote = async (memo, value) => {
+    const [at] = landing([{ x: 0, y: 0 }]);
+    const id = await api.addNode({ ...value, ...at, memo });
+    setAdding(null);
+    await showMade([id], '노드를 추가했어요');
+  };
+  // 복사 대상: 지도에서 선택한 지식, 없으면 트리에서 고른 지식
+  const selection = () => {
+    const ids = nodes.filter((n) => n.selected).map((n) => n.id);
+    return ids.length || treeSel?.[0] !== 'n' ? ids : treeHits;
+  };
+  const copyNodes = (ids) => { clip.current = ids.map((id) => ({ id, ...at(id) })); say(`${ids.length}개를 복사했어요. ⌘/Ctrl+V로 붙여넣기`); };
+  const pasteNodes = async () => {
+    const items = clip.current.filter((c) => byId.has(c.id));
+    if (!items.length) return say('복사한 노드가 지워졌어요');
+    try { await showMade(await api.copyNodes(landing(items, mouseAt.current)), `${items.length}개를 붙여넣었어요`); }
+    catch { say('붙여넣지 못했어요. 지도를 확인해 주세요.'); }
+  };
   function showLonely() {
     const on = !lonely;
     choose([]); setFind(''); setLonely(on);
     if (on) { focus.current = lone; place(true); }
   }
   // 오늘 복습: 예정일이 된 지식(헷갈림, 오래된 예정일, 만든 순). 없으면 점검한 적 없는 지식(만든 순)
-  const due = (map?.nodes || []).filter((n) => n.due && n.due <= day).sort((a, b) => b.weak - a.weak || a.due.localeCompare(b.due));
-  const fresh = (map?.nodes || []).filter((n) => !n.checked);
+  const quizzable = (map?.nodes || []).filter((n) => !n.memo); // 메모는 질문이 없어 복습에서 뺀다
+  const due = quizzable.filter((n) => n.due && n.due <= day).sort((a, b) => b.weak - a.weak || a.due.localeCompare(b.due));
+  const fresh = quizzable.filter((n) => !n.checked);
   const pool = (due.length ? due : fresh).map((n) => n.id);
   const reviewLabel = !due.length && fresh.length ? '새 지식 점검' : '오늘 복습';
   // 지금 차례를 가운데에 두고 지식 창을 연다. 끝났으면 창을 닫는다. 창이 열리기 전에 남은 대상을 먼저 알린다
@@ -1220,11 +1300,21 @@ function App() {
     const key = (e) => {
       if (document.querySelector('dialog[open], .pop')) return;
       if (e.key === 'Escape' && choosing) { setChoosing(false); return; }
-      if (e.key === 'Escape') { setPick(null); setLonely(false); setEdgeSel(null); setGsel([]); setTreeSel(null); if (picked.length) choose([]); return; }
+      if (e.key === 'Escape') { setPick(null); setLonely(false); setEdgeSel(null); setGsel([]); setTreeSel(null); setPicked([]); select(); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && cutting && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); cut(cutting); return; }
-      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyA' || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-      e.preventDefault();
-      if (!live && !pick && map) choose(map.nodes.map((n) => n.id).filter((id) => shows(id))); // 보이는 원만
+      if (!(e.metaKey || e.ctrlKey) || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (e.code === 'KeyA') {
+        e.preventDefault();
+        if (!live && !pick && map) choose(map.nodes.map((n) => n.id).filter((id) => shows(id))); // 보이는 원만
+        return;
+      }
+      if (e.shiftKey || e.altKey || e.repeat || live || pick || !map) return;
+      if (e.code === 'KeyC') {
+        const ids = selection();
+        if (!ids.length || String(window.getSelection())) return; // 글을 골랐으면 원래의 글 복사
+        e.preventDefault(); copyNodes(ids);
+      }
+      if (e.code === 'KeyV' && clip.current.length) { e.preventDefault(); pasteNodes(); }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -1496,7 +1586,7 @@ function App() {
       <div className="drag" />
       <nav className="side" ref={sideRef} aria-label="메뉴">
         <div className="shead"><button className="x" id="collapse" aria-label={min ? '메뉴 펴기' : '메뉴 접기'} aria-expanded={!min} onClick={() => setMin(!min)}>{PANEL}</button></div>
-        <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{icon(<path d="M12 5v14M5 12h14" />)}<span>새 채팅</span></button>
+        <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{PLUS}<span>새 채팅</span></button>
         <button className="item" id="mapToggle" aria-label="지식 지도" title={min ? '지식 지도' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => setMapOpen(!mapOpen)}>
           {NODES}<span>지식 지도</span></button>
         <div className="cap">최근 대화</div>
@@ -1520,8 +1610,10 @@ function App() {
           {/* 지도를 누르면 입력란 초점을 풀어 Space+끌기가 되게 한다 */}
           <section className="map" id="map" ref={mapRef} aria-label="지식 지도"
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
+            onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
             <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => place()}
+              onNodeDoubleClick={(e, n) => { if (!pick && !hidden(n.id) && !e.target.closest('.g')) openNode(n.id); }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
@@ -1568,6 +1660,8 @@ function App() {
               {has && groupBack && <button className="btn" id="groupUndo" disabled={live || !!pick} onClick={undoGroup}>묶기 되돌리기</button>}
               {has && <button className="ib" id="lonely" aria-label={`연결 없음 ${lone.length}`} data-tip={`연결 없음 ${lone.length}: 선이 하나도 없는 지식 강조`} aria-pressed={lonely} disabled={!lone.length || live || !!pick} onClick={showLonely}>{LONELY}<b>{lone.length}</b></button>}
               {narrow && searchBtn}
+              {map && <button className="ib on" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
+                onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.right - 150, y: r.bottom + 6, add: true }); }}>{PLUS}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
@@ -1650,6 +1744,8 @@ function App() {
         <Pop x={menu.x} y={menu.y} onClose={closeMenu} id="nodeMenu" role="menu">
           {menu.group
             ? <button role="menuitem" id="ungroup" onClick={async () => { const name = menu.group; setMenu(null); await ungroup(name); }}>그룹 풀기</button>
+            : menu.add
+            ? [['문답 노드', false], ['메모 노드', true]].map(([text, memo]) => <button key={text} role="menuitem" onClick={() => { setMenu(null); setAdding({ memo }); }}>{text}</button>)
             : menu.chat
             ? <button role="menuitem" className="danger" disabled={waiting(menu.chat.id)} onClick={() => { setDrop({ chat: menu.chat }); setMenu(null); }}>삭제하기</button>
             : menu.link
@@ -1661,7 +1757,10 @@ function App() {
               <button role="menuitem" id="practiceStart" disabled={live || family(menu.node).length < 2} onClick={() => { begin(menu.node, family(menu.node).slice(1)); setMenu(null); }}>가리고 떠올리기</button>
               <button role="menuitem" disabled={hidden(menu.node)} onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
               <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>연관 바꾸기</button>
-              <button role="menuitem" id="copyTo" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setCopying({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>다른 그룹에 복사</button>
+              <button role="menuitem" id="copyNode" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => {
+                const ids = selection().includes(menu.node) ? selection() : [menu.node];
+                select(...ids); copyNodes(ids); setMenu(null);
+              }}>복사<kbd>⌘C</kbd></button>
               <button role="menuitem" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setDel(map.nodes.find((n) => n.id === menu.node)); setMenu(null); }}>삭제</button>
             </>)}
         </Pop>
@@ -1705,11 +1804,7 @@ function App() {
           </form>
         </Pop>
       )}
-      {copying && (
-        <Pop x={copying.x} y={copying.y} onClose={closeCopying}>
-          <CopyForm groups={groups.filter((g) => g !== map.nodes.find((n) => n.id === copying.node)?.label)} onCopy={(name) => copyTo(copying.node, name)} onClose={closeCopying} />
-        </Pop>
-      )}
+      {adding && <AddDialog memo={adding.memo} onAdd={(value) => addNote(adding.memo, value)} onClose={() => setAdding(null)} />}
       {choice && <ChoiceDialog {...choice} />}
       {dropping && <DropDialog title={`지식 ${picked.length}개를 삭제할까요?`} note="되돌릴 수 없어요. 남는 연관 지식은 앞 지식에 이어져요. 채팅 내용은 남아요."
         onDrop={removePicked} onClose={() => setDropping(false)} />}

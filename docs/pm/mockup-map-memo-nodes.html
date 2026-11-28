@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>목업: 지식 지도 트리·지식 창·노드 추가·복사</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--link:#6fb3d9}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:1240px;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"Apple SD Gothic Neo",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.note{border:1px solid var(--accent);border-radius:12px;padding:10px 14px;margin-bottom:12px;background:#242424}
+.note b{color:var(--accent);font-weight:600}
+#app{position:relative;display:flex;height:640px;border:1px solid var(--line);border-radius:12px;overflow:hidden;user-select:none}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.x{width:36px;height:36px;flex:none;border:0;background:none;border-radius:6px;color:var(--mute);display:grid;place-items:center;padding:0}
+.x:hover{background:var(--hover);color:var(--ink)}
+.lights{position:absolute;left:10px;top:12px;display:flex;gap:8px;z-index:5}
+.lights i{width:12px;height:12px;border-radius:50%;background:#666}
+#side{width:200px;flex:none;background:var(--side);padding:4px 8px;display:flex;flex-direction:column;gap:4px}
+#side .head{display:flex;justify-content:flex-end}
+#side .item{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border:0;background:none;border-radius:6px;white-space:nowrap}
+#side.min{width:68px}
+#side.min .head{justify-content:center;padding-top:44px}
+#side.min .item{justify-content:center;padding:0}
+#side.min .item span{display:none}
+#tree{width:200px;flex:none;background:#202020;padding:4px 0;border-right:1px solid var(--divider);display:flex;flex-direction:column;overflow:hidden}
+.thead{display:flex;justify-content:space-between;padding:0 8px;flex:none}
+#tree.min{width:48px}
+#tree.min .thead{flex-direction:column-reverse;justify-content:flex-end;align-items:center;gap:4px;padding:0}
+#tree.min #tbody{display:none}
+#tbody{padding:8px 10px;overflow:auto}
+.tn{display:flex;align-items:center;gap:7px;width:100%;min-height:30px;padding:2px 6px;border:0;background:none;border-radius:6px;text-align:left}
+.tn:hover{background:var(--hover)}
+.tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn.n{font-size:12px;color:#b4b4b4;padding-left:20px}
+.tn.on{background:var(--line);color:var(--accent)}
+.tn.n.on,.tn.n.on:hover{background:none;color:var(--accent)}
+.tn svg{width:15px!important;height:15px!important;color:var(--mute)}
+.tn.g svg{color:var(--accent)}
+#map{position:relative;flex:1;overflow:hidden;outline:0}
+#bar{position:absolute;top:4px;right:14px;display:flex;gap:8px;z-index:4}
+#add{color:var(--accent);border:1px solid var(--accent)}
+.node{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;width:104px;height:104px;padding:10px;transform:translate(-50%,-50%);word-break:keep-all;overflow-wrap:anywhere;background:var(--box);border:1.5px solid var(--line);border-radius:50%;text-align:center;font-size:13px;line-height:1.35}
+.node small{font-size:11px;color:var(--mute)}
+.node.sel{border:2px solid var(--accent)}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#marq{position:absolute;border:1px solid var(--accent);background:#d9775722}
+#toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:7px 14px;white-space:nowrap;z-index:6}
+#chat{width:240px;flex:none;border-left:1px solid var(--divider);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;color:var(--mute)}
+#chat div{background:var(--box);border-radius:12px;padding:14px;min-height:80px}
+.pop{position:fixed;z-index:20;min-width:180px;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 10px 30px #0008}
+.pop button{display:flex;justify-content:space-between;gap:16px;width:100%;padding:8px 10px;border:0;background:none;border-radius:6px;text-align:left}
+.pop button:hover:not(:disabled){background:var(--hover)}
+.pop button:disabled{opacity:.4;cursor:default}
+.pop kbd{color:var(--mute);font:inherit;font-size:12px}
+.shade{position:absolute;inset:0;z-index:10;background:#0008;display:grid;place-items:center}
+#win{width:min(720px,92%);height:88%;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:auto;padding:14px 28px 24px;user-select:text;box-shadow:0 20px 60px #000a}
+#win header{display:flex;justify-content:space-between;align-items:center}
+#win h1{margin:0;font-size:20px;font-weight:400}
+.entry{padding-top:18px}
+.qrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:9px;border-bottom:1px solid #2b2b2b}
+.qtext{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:3px}
+.dot{display:inline-block;width:3px;height:3px;border-radius:50%;background:#808080;vertical-align:middle;margin:0 8px}
+.meta{font-size:13px;color:#808080;white-space:nowrap}
+.meta em{font-style:normal;color:var(--accent)}
+.tools{display:flex;flex:none}
+.tools .x{width:30px;height:30px}
+.a{padding:10px 0 0 4px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+form{display:flex;flex-direction:column;gap:10px}
+form label{display:flex;flex-direction:column;gap:6px;color:#b4b4b4;font-size:13px}
+input,textarea{background:var(--deep);color:var(--ink);border:1px solid var(--divider);border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.65;outline:0;caret-color:var(--accent);resize:none}
+textarea{field-sizing:content;min-height:68px;max-height:280px}
+textarea[rows="6"]{min-height:150px}
+textarea::-webkit-scrollbar{width:10px}textarea::-webkit-scrollbar-thumb{background:var(--line);border:3px solid var(--deep);border-radius:5px}textarea::-webkit-scrollbar-track{margin:8px 0}
+:is(input,textarea):hover{border-color:var(--line)}
+:is(input,textarea):focus{border-color:var(--accent);box-shadow:0 0 0 3px #d9775738}
+.row{display:flex;flex-direction:row-reverse;gap:8px;padding-top:12px;border-top:1px solid var(--divider)}
+.row .btn{min-width:84px}
+.btn{padding:6px 14px;border:1px solid var(--line);background:var(--box);border-radius:6px}
+.btn.pri{background:#b4b4b4;color:#191919;border-color:#b4b4b4}
+.err{color:#d99484;font-size:13px}
+#dlg{width:min(440px,92%);max-height:92%;overflow:auto;background:#242424;border:1px solid var(--line);border-radius:12px;padding:18px;user-select:text}
+#dlg h2{margin:0 0 12px;font-size:16px;font-weight:600}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.card{background:#242424;border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.card h3{margin:0 0 6px;font-size:14px;color:var(--accent)}
+.card ol{margin:0;padding-left:20px}
+.card li{margin:4px 0}
+@media(max-width:900px){.cards{grid-template-columns:1fr}#chat{display:none}}
+</style>
+</head>
+<body>
+<div class="note"><b>목업: 여기서는 AI 호출·저장이 일어나지 않는다.</b> 지식·날짜는 모두 <b>예시</b>다.<br>
+해 볼 것: 트리·왼쪽 메뉴 접기 → 노드 <b>클릭(선택)</b>·<b>더블클릭(열기)</b> → <b>⌘/Ctrl+C, 마우스를 옮기고 ⌘/Ctrl+V</b> → 지도 오른쪽 위 <b>＋</b> → 지식 창의 연필(수정). 오른쪽 끌기는 여러 개 고르기.</div>
+
+<div id="app">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <nav id="side">
+    <div class="head"><button class="x" id="sideFold" title="메뉴 접기"></button></div>
+    <button class="item" id="newChat"><span>새 채팅</span></button>
+    <button class="item" id="mapBtn" style="background:var(--line)"><span>지식 지도</span></button>
+  </nav>
+  <aside id="tree">
+    <div class="thead"><button class="x" id="find" title="지식 검색 (목업에서는 동작 없음)"></button><button class="x" id="treeFold" title="트리 메뉴 접기"></button></div>
+    <div id="tbody"></div>
+  </aside>
+  <section id="map" tabindex="0">
+    <svg id="lines"></svg>
+    <div id="nodes"></div>
+    <div id="marq" hidden></div>
+    <div id="bar"><button class="x" id="add" title="노드 추가"></button><button class="x" title="지도 닫기" id="close"></button></div>
+    <div id="toast" hidden></div>
+  </section>
+  <section id="chat"><div>무엇이 궁금한가요?</div></section>
+  <div class="shade" id="winShade" hidden><div id="win"></div></div>
+  <div class="shade" id="dlgShade" hidden><div id="dlg"></div></div>
+</div>
+
+<div class="cards">
+  <div class="card"><h3>화면</h3><ol>
+    <li>트리의 지식 항목: 14px 흰색 → <b>12px 회색</b>. 선택하면 배경 변화 없이 글자만 주황. 그룹(폴더) 항목은 그대로.</li>
+    <li>트리 머리: [검색] 왼쪽, [접기] 오른쪽. 접으면 접기 버튼이 같은 높이에 남고 검색이 그 아래.</li>
+    <li>왼쪽 주 메뉴를 접어도 트리 버튼은 내려오지 않아.</li>
+    <li>지식 창: 질문의 주황 선·배경 상자 삭제. <b>질문 • 날짜</b> 한 줄(날짜 13px, 더 어두운 회색) 아래 옅은 구분선. 덧붙임·옮김·헷갈림은 날짜 뒤. 옆 칸에도 같이 적용.</li>
+  </ol></div>
+  <div class="card"><h3>노드 추가·수정</h3><ol start="5">
+    <li>＋ → 문답 노드(제목·질문·답) / 메모 노드(제목·내용). 모두 필수, AI 호출 없음. 연결·그룹 없이 화면 가운데에 생겨.</li>
+    <li>메모 노드는 원에 `메모` 표시. 오늘 복습·새 지식 점검에서 빠져.</li>
+    <li>지식 창 본문의 모든 문답(AI가 답한 것 포함)에 <b>수정</b> 버튼. 옆 칸은 보기만, 답을 가린 복습·떠올리기 중에는 없어. 제목은 지금처럼 `주제 수정`.</li>
+    <li>수정 전 내용은 화면에 안 보이지만 저장소에 남고, 지식을 지우면 함께 완전히 지워져.</li>
+    <li>채팅 기록은 원본 그대로. <b>수정한 문답은 채팅에서 지워도 지도에 남아.</b></li>
+  </ol></div>
+  <div class="card"><h3>선택·열기</h3><ol start="10">
+    <li>클릭 = 선택(주황 테두리, 선택 줄 없음), 더블클릭 또는 Enter = 지식 창. 바탕 클릭 = 해제.</li>
+    <li>떠올리기에서 가린 노드 보기와 `붙일 지식 고르기`는 지금처럼 한 번 클릭.</li>
+  </ol></div>
+  <div class="card"><h3>복사·붙여넣기</h3><ol start="12">
+    <li>우클릭 메뉴: `다른 그룹에 복사` 삭제, <b>`복사`</b> 추가(담기만 하고, 붙여넣기는 ⌘/Ctrl+V).</li>
+    <li>사본은 제목·문답(수정한 내용)만. 상위·연결선·그룹·점검 결과·하위 노드는 없어. 여러 개는 서로의 위치를 유지해 마우스 자리에 붙어.</li>
+    <li>입력란이나 글을 선택한 상태에서는 원래의 글 복사·붙여넣기. 앱을 끄면 담은 노드는 사라져. 우클릭 `붙여넣기` 메뉴는 안 만들어.</li>
+  </ol></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const icon = (d) => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+const PANEL = icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>');
+const NODES = icon('<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5"/>');
+const FOLDER = icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
+const XI = icon('<path d="M6 6l12 12M18 6 6 18"/>');
+const EDIT = icon('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>');
+const COPY = icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>');
+const MOVE = icon('<path d="M13 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M10 12h10M16 8l4 4-4 4"/>');
+const SPLIT = icon('<path d="M12 21v-7L6 8V4M12 14l6-6V4M3.5 6.5 6 4l2.5 2.5M15.5 6.5 18 4l2.5 2.5"/>');
+$('#sideFold').innerHTML = $('#treeFold').innerHTML = PANEL;
+$('#find').innerHTML = icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>');
+$('#newChat').insertAdjacentHTML('afterbegin', icon('<path d="M12 5v14M5 12h14"/>'));
+$('#mapBtn').insertAdjacentHTML('afterbegin', NODES);
+$('#add').innerHTML = icon('<path d="M12 5v14M5 12h14"/>');
+$('#close').innerHTML = XI;
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let seq = 10;
+let nodes = [
+  { id: 1, title: '트랜잭션 격리 수준', x: 190, y: 220, group: '데이터베이스', e: [
+    { q: '트랜잭션 격리 수준이 뭐야?', a: '동시에 실행되는 트랜잭션이 서로의 변경을 얼마나 볼 수 있는지 정하는 단계야.', d: '2026. 11. 26.' },
+    { q: 'REPEATABLE READ에서도 팬텀 리드가 생겨?', a: '표준 정의로는 생길 수 있어. 구현에 따라 다르게 막기도 해.', d: '2026. 11. 27.' }] },
+  { id: 2, title: 'MVCC', x: 380, y: 340, group: '데이터베이스', parent: 1, e: [{ q: 'MVCC는 어떻게 동작해?', a: '행의 여러 버전을 두고, 각 트랜잭션은 자기 시점의 버전을 읽어.', d: '2026. 11. 27.' }] },
+  { id: 3, title: '인덱스 설계', x: 150, y: 440, group: '데이터베이스', e: [{ q: '복합 인덱스의 컬럼 순서는 어떻게 정해?', a: '등호 조건에 자주 쓰는 컬럼을 앞에 두는 게 기본이야.', d: '2026. 11. 28.' }] },
+];
+let sel = [], clip = [], mouse = { x: 300, y: 300 }, open = null, editing = null;
+const byId = (id) => nodes.find((n) => n.id === id);
+const memo = (n) => n.e.every((e) => !e.q);
+const say = (t) => { $('#toast').textContent = t; $('#toast').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('#toast').hidden = true; }, 2600); };
+
+function draw() {
+  $('#nodes').innerHTML = nodes.map((n) => `<button class="node${sel.includes(n.id) ? ' sel' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px">${esc(n.title)}${memo(n) ? '<small>메모</small>' : ''}</button>`).join('');
+  $('#lines').innerHTML = nodes.filter((n) => n.parent && byId(n.parent)).map((n) => { const p = byId(n.parent); return `<line x1="${p.x}" y1="${p.y}" x2="${n.x}" y2="${n.y}" stroke="#777" stroke-width="1.5"/>`; }).join('');
+  const row = (n) => `<button class="tn n${sel.includes(n.id) ? ' on' : ''}" data-id="${n.id}">${NODES}<span>${esc(n.title)}</span></button>`;
+  const groups = [...new Set(nodes.map((n) => n.group).filter(Boolean))];
+  $('#tbody').innerHTML = groups.map((g) => `<button class="tn g">${FOLDER}<span>${esc(g)}</span></button>${nodes.filter((n) => n.group === g).map(row).join('')}`).join('')
+    + nodes.filter((n) => !n.group).map(row).join('');
+}
+
+function drawWin() {
+  const n = byId(open);
+  $('#winShade').hidden = !n;
+  if (!n) return;
+  $('#win').innerHTML = `<header><h1>${esc(n.title)}</h1><button class="x" data-act="close">${XI}</button></header>` + n.e.map((e, i) => `<div class="entry">${editing === i
+    ? `<form id="editForm" data-i="${i}">${e.q ? `<label>질문<textarea name="q" rows="2">${esc(e.q)}</textarea></label>` : ''}<label>${e.q ? '답' : '메모 내용'}<textarea name="a" rows="6">${esc(e.a)}</textarea></label><div class="err" hidden>내용을 모두 적어 줘.</div><div class="row"><button class="btn pri">저장</button><button type="button" class="btn" data-act="cancel">취소</button></div></form>`
+    : `<div class="qrow"><div class="qtext">${esc(e.q || '메모')}<i class="dot"></i><span class="meta">${i ? `<em>덧붙임 ${i}</em> · ` : ''}${e.d}</span></div>
+       <div class="tools"><button class="x" data-act="edit" data-i="${i}" title="수정">${EDIT}</button>${i ? `<button class="x" title="복사 (지금 기능 그대로)">${COPY}</button><button class="x" title="이동 (지금 기능 그대로)">${MOVE}</button><button class="x" title="분리 (지금 기능 그대로)">${SPLIT}</button>` : ''}</div></div>
+       <div class="a">${esc(e.a)}</div>`}</div>`).join('');
+}
+
+function closePop() { document.querySelector('.pop')?.remove(); }
+function pop(x, y, items) {
+  closePop();
+  const el = document.createElement('div');
+  el.className = 'pop'; el.style.left = x + 'px'; el.style.top = y + 'px';
+  items.forEach(([text, fn, key]) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<span>${text}</span>${key ? `<kbd>${key}</kbd>` : ''}`;
+    if (fn) b.onclick = () => { closePop(); fn(); }; else b.disabled = true;
+    el.append(b);
+  });
+  document.body.append(el);
+  el.style.left = Math.min(x, innerWidth - el.offsetWidth - 8) + 'px';
+}
+
+const copy = (ids) => { clip = ids.map(byId).filter(Boolean).map((n) => structuredClone(n)); say(`${clip.length}개를 복사했어요. ⌘/Ctrl+V로 붙여넣기`); };
+function paste() {
+  if (!clip.length) return say('복사한 노드가 없어요');
+  const cx = clip.reduce((s, n) => s + n.x, 0) / clip.length, cy = clip.reduce((s, n) => s + n.y, 0) / clip.length;
+  const made = clip.map((n) => ({ id: ++seq, title: n.title, e: structuredClone(n.e), x: mouse.x + n.x - cx, y: mouse.y + n.y - cy }));
+  nodes.push(...made); sel = made.map((n) => n.id); draw(); say(`${made.length}개를 붙여넣었어요`);
+}
+
+function form(isMemo) {
+  $('#dlgShade').hidden = false;
+  $('#dlg').innerHTML = `<h2>${isMemo ? '메모 노드 추가' : '문답 노드 추가'}</h2><form id="addForm" data-memo="${isMemo ? 1 : ''}"><label>제목<input name="title" maxlength="60" autocomplete="off"></label>${isMemo ? '' : '<label>질문<textarea name="q" rows="2"></textarea></label>'}<label>${isMemo ? '메모 내용' : '답'}<textarea name="a" rows="6"></textarea></label><div class="err" hidden>내용을 모두 적어 줘.</div><div class="row"><button class="btn pri">추가</button><button type="button" class="btn" data-act="dlgClose">취소</button></div></form>`;
+  $('#dlg input').focus();
+}
+
+$('#sideFold').onclick = () => $('#side').classList.toggle('min');
+$('#treeFold').onclick = () => $('#tree').classList.toggle('min');
+$('#add').onclick = (ev) => { ev.stopPropagation(); const r = $('#add').getBoundingClientRect(); pop(r.right - 190, r.bottom + 6, [['문답 노드', () => form(false)], ['메모 노드', () => form(true)]]); };
+$('#tbody').onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (b) { sel = [+b.dataset.id]; draw(); } };
+
+const at = (ev) => { const r = $('#map').getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+// 노드를 다시 그리면 dblclick이 끊기므로 선택은 class만 바꾼다
+const mark = () => { document.querySelectorAll('[data-id]').forEach((b) => { const on = sel.includes(+b.dataset.id); b.classList.toggle(b.classList.contains('node') ? 'sel' : 'on', on); }); };
+$('#map').addEventListener('click', (ev) => {
+  if (ev.target.closest('#bar')) return;
+  const b = ev.target.closest('.node');
+  sel = b ? [+b.dataset.id] : []; mark(); $('#map').focus({ preventScroll: true });
+});
+const openNode = (id) => { open = id; editing = null; drawWin(); };
+$('#map').addEventListener('dblclick', (ev) => { const b = ev.target.closest('.node'); if (b) openNode(+b.dataset.id); });
+$('#map').addEventListener('keydown', (ev) => { const b = ev.target.closest('.node'); if (b && ev.key === 'Enter') { ev.preventDefault(); openNode(+b.dataset.id); } });
+let drag = null, boxed = false;
+$('#map').addEventListener('mousedown', (ev) => { if (ev.button === 2 && !ev.target.closest('.node,#bar')) { drag = at(ev); boxed = false; } });
+$('#map').addEventListener('mousemove', (ev) => {
+  mouse = at(ev);
+  if (!drag) return;
+  const l = Math.min(drag.x, mouse.x), t = Math.min(drag.y, mouse.y), w = Math.abs(drag.x - mouse.x), h = Math.abs(drag.y - mouse.y);
+  boxed = w + h > 6;
+  Object.assign($('#marq').style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' });
+  $('#marq').hidden = false;
+  sel = nodes.filter((n) => n.x >= l && n.x <= l + w && n.y >= t && n.y <= t + h).map((n) => n.id); mark();
+});
+document.addEventListener('mouseup', () => { drag = null; $('#marq').hidden = true; });
+$('#map').addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  const b = ev.target.closest('.node');
+  if (!b) return;
+  const id = +b.dataset.id;
+  if (!sel.includes(id)) { sel = [id]; mark(); }
+  pop(ev.clientX, ev.clientY, [['가리고 떠올리기'], ['주제 수정'], ['연관 바꾸기'], ['복사', () => copy(sel), '⌘C'], ['삭제']]);
+});
+
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('.pop')) closePop();
+  const act = ev.target.closest('[data-act]');
+  if (!act) return;
+  const a = act.dataset.act;
+  if (a === 'close') { open = null; drawWin(); }
+  if (a === 'edit') { editing = +act.dataset.i; drawWin(); }
+  if (a === 'cancel') { editing = null; drawWin(); }
+  if (a === 'dlgClose') $('#dlgShade').hidden = true;
+});
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const f = ev.target, v = Object.fromEntries([...new FormData(f)].map(([k, x]) => [k, x.trim()]));
+  if (Object.values(v).some((x) => !x)) { f.querySelector('.err').hidden = false; return; }
+  if (f.id === 'editForm') { Object.assign(byId(open).e[+f.dataset.i], v); editing = null; drawWin(); return; }
+  const n = { id: ++seq, title: v.title, x: $('#map').clientWidth / 2, y: $('#map').clientHeight / 2, e: [{ q: f.dataset.memo ? '' : v.q, a: v.a, d: new Date().toLocaleDateString('ko-KR') }] };
+  nodes.push(n); sel = [n.id]; $('#dlgShade').hidden = true; draw(); say('노드를 추가했어요');
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { closePop(); if (!$('#dlgShade').hidden) $('#dlgShade').hidden = true; else if (editing !== null) { editing = null; drawWin(); } else if (open) { open = null; drawWin(); } else { sel = []; mark(); } return; }
+  if (!(ev.metaKey || ev.ctrlKey) || open || !$('#dlgShade').hidden || ev.target.closest('input,textarea')) return;
+  if (ev.code === 'KeyC' && sel.length && !String(getSelection())) { ev.preventDefault(); copy(sel); }
+  if (ev.code === 'KeyV' && clip.length) { ev.preventDefault(); paste(); }
+});
+draw();
+</script>
+</body>
+</html>

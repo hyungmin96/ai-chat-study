@@ -86,7 +86,12 @@ ipcMain.handle('relocate', (_e, item) => { const id = db.relocate(item); refresh
 ipcMain.handle('arrange', (_e, items, groups) => db.arrange(items, groups));
 ipcMain.handle('nest', (_e, names, target) => db.nest(names, target));
 ipcMain.handle('ungroup', (_e, name) => db.ungroup(name));
-ipcMain.handle('copyNodes', (_e, items, group) => db.copyNodes(items, group));
+ipcMain.handle('copyNodes', (_e, items) => db.copyNodes(items));
+ipcMain.handle('addNode', (_e, item) => db.createNode(item));
+ipcMain.handle('editEntry', (_e, entryId, value) => {
+  db.editEntry(entryId, value);
+  main.webContents.send('mapChanged', true); // 고친 지식 창은 스스로 다시 읽는다
+});
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
 ipcMain.handle('resetPlaces', (_e, items) => db.resetPlaces(items));

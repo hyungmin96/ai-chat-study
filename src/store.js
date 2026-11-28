@@ -1,9 +1,9 @@
-// 지식 저장소: 문답 기록은 추가 전용(UPDATE·DELETE는 트리거가 거부한다). 나누기·덧대기도 원본 행은 두고 이동 기록만 더한다.
+// 지식 저장소: 문답 기록은 추가 전용(UPDATE·DELETE는 트리거가 거부한다). 나누기·덧대기·수정도 원본 행은 두고 이동·수정 기록만 더한다.
 // 예외는 사용자가 확인한 삭제(지식 remove, 채팅 문답 removeTurn)와 사용자가 고친 지식 제목(rename)뿐이다. 지도 모양(looks)과 연결선(links)은 고칠 수 있는 값이다.
 const Database = require('better-sqlite3');
 const { randomUUID } = require('node:crypto');
 
-const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'grades', 'node_grades'];
+const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'grades', 'node_grades', 'edits'];
 const TRIGGERS = TABLES.map((t) => ['update', 'delete'].map((op) =>
   `create trigger if not exists ${t}_no_${op} before ${op} on ${t} begin select raise(abort, 'append-only'); end;`).join('\n')).join('\n');
 const SIDES = ['t', 'r', 'b', 'l'];
@@ -15,6 +15,7 @@ create table if not exists reparents(id integer primary key autoincrement, node_
 create table if not exists merges(from_node text primary key references nodes(id), into_node text not null references nodes(id), created_at text not null);
 create table if not exists grades(id integer primary key autoincrement, entry_id integer not null references entries(id), result text not null, created_at text not null);
 create table if not exists node_grades(id integer primary key autoincrement, node_id text not null references nodes(id), result text not null, created_at text not null);
+create table if not exists edits(id integer primary key autoincrement, entry_id integer not null references entries(id), question text not null, answer text not null, created_at text not null);
 create table if not exists deletions(node_id text primary key references nodes(id), created_at text not null);
 create table if not exists looks(node_id text primary key references nodes(id), x real, y real, z integer, label text);
 create table if not exists group_parents(name text primary key, parent text not null);
@@ -25,9 +26,12 @@ create view current_nodes as select n.rowid as ord, n.id, n.title,
   case when exists(select 1 from reparents r where r.node_id = n.id)
     then (select r.parent_id from reparents r where r.node_id = n.id order by r.id desc limit 1) else n.parent_id end as parent_id
   from nodes n where n.id not in (select from_node from merges) and n.id not in (select node_id from deletions);
-create view if not exists current_entries as select e.id, coalesce(m.to_node, e.node_id) as node_id, e.question, e.answer, e.situation, e.created_at,
+drop view if exists current_entries;
+create view current_entries as select e.id, coalesce(m.to_node, e.node_id) as node_id,
+  coalesce(d.question, e.question) as question, coalesce(d.answer, e.answer) as answer, e.situation, e.created_at,
   m.from_node, coalesce(m.created_at, e.created_at) as placed_at, coalesce(m.id, 0) as move_id
-  from entries e left join moves m on m.id = (select max(id) from moves where entry_id = e.id);
+  from entries e left join moves m on m.id = (select max(id) from moves where entry_id = e.id)
+  left join edits d on d.id = (select max(id) from edits where entry_id = e.id);
 `;
 const ORDER = 'placed_at, move_id, e.id'; // 노드 안 순서: 그 노드에 붙은 순
 // 문답의 마지막 점검 결과(know | unsure | null)
@@ -77,6 +81,7 @@ function open(file) {
     return by;
   }
 
+  // memo: 질문 없는 문답만 가진 지식(직접 만든 메모)
   // due: 복습 예정일, checked: 마지막 점검일, titleUnsure: 제목의 마지막 점검이 헷갈려면 그 날
   function listMap() {
     const by = checks();
@@ -87,9 +92,10 @@ function open(file) {
     };
     const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
       (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
+      (exists(select 1 from current_entries e where e.node_id = n.id) and not exists(select 1 from current_entries e where e.node_id = n.id and e.question <> '')) as memo,
       (exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure')
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
-      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || '') }));
+      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }) }));
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
@@ -117,7 +123,7 @@ function open(file) {
       from current_entries e left join nodes f on f.id = e.from_node where e.node_id = ? order by ${ORDER}`).all(String(nodeId));
 
   // 분류를 돕도록 AI에 보내는 지식별 최근 질문
-  const recentQuestions = (nodeId) => getTimeline(nodeId).slice(-5).map((e) => e.question);
+  const recentQuestions = (nodeId) => getTimeline(nodeId).map((e) => e.question).filter(Boolean).slice(-5);
 
   // 제목에 그 말이 든 지식 id(만든 순). instr라서 %·_도 글자 그대로, 영문 대소문자는 무시
   const search = (text) => {
@@ -131,6 +137,26 @@ function open(file) {
     db.prepare('insert into nodes(id, title, parent_id, created_at) values (?, ?, ?, ?)').run(id, title, parentId, now);
     return id;
   };
+  // 사용자가 직접 만드는 문답 지식, memo면 질문 없는 메모. 상위·그룹 없이 놓은 자리에 둔다
+  const text = (v) => (typeof v === 'string' && v.trim() ? v.trimEnd() : '');
+  const createNode = db.transaction(({ memo, title, question, answer, x, y }) => {
+    const t = text(title).trim(), q = memo ? '' : text(question), a = text(answer);
+    if (!t || !a || (!memo && !q)) throw new Error('missing text');
+    const now = new Date().toISOString();
+    const id = addNode(t, null, now);
+    db.prepare("insert into entries(node_id, question, answer, situation, created_at) values (?, ?, ?, '', ?)").run(id, q, a, now);
+    place([{ id, x, y }]);
+    return id;
+  });
+  // 문답 고치기: 원본 행은 두고 수정 기록을 더한다. 메모는 질문 없이 남는다. 달라진 게 없으면 기록하지 않는다
+  const editEntry = db.transaction((entryId, { question, answer }) => {
+    const old = Number.isInteger(entryId) && db.prepare('select question, answer from current_entries where id = ?').get(entryId);
+    if (!old) throw new Error(`no such entry: ${entryId}`);
+    const q = old.question ? text(question) : '', a = text(answer);
+    if (!a || (old.question && !q)) throw new Error('missing text');
+    if (q === old.question.trimEnd() && a === old.answer.trimEnd()) return;
+    db.prepare('insert into edits(entry_id, question, answer, created_at) values (?, ?, ?, ?)').run(entryId, q, a, new Date().toISOString());
+  });
   // 자기부터 뿌리까지의 id
   const lineage = (id) => { const ids = []; for (let p = id; p; p = getNode(p)?.parentId) ids.push(p); return ids; };
   const move = (entryId, from, to, now) =>
@@ -193,7 +219,7 @@ function open(file) {
   });
 
   const copyEntry = (entryId, to, now) =>
-    db.prepare('insert into entries(node_id, question, answer, situation, created_at) select ?, question, answer, situation, ? from entries where id = ?')
+    db.prepare('insert into entries(node_id, question, answer, situation, created_at) select ?, question, answer, situation, ? from current_entries where id = ?')
       .run(to, now, entryId);
 
   // 덧붙인 문답 하나를 다른 지식 뒤에 옮기거나, copy면 여기 남기고 같은 내용을 새 행으로 덧붙인다
@@ -230,15 +256,18 @@ function open(file) {
 
   // 추가 전용 트리거를 풀고 지운 뒤 다시 건다(트랜잭션 안에서만 부른다)
   const unlocked = (fn) => {
-    db.exec('drop trigger nodes_no_update; drop trigger entries_no_delete; drop trigger moves_no_delete; drop trigger grades_no_delete; drop trigger node_grades_no_delete;');
+    db.exec('drop trigger nodes_no_update; drop trigger entries_no_delete; drop trigger moves_no_delete; drop trigger grades_no_delete; drop trigger node_grades_no_delete; drop trigger edits_no_delete;');
     fn();
     db.exec(TRIGGERS);
   };
   const erase = (entryId) => {
     db.prepare('delete from grades where entry_id = ?').run(entryId);
     db.prepare('delete from moves where entry_id = ?').run(entryId);
+    db.prepare('delete from edits where entry_id = ?').run(entryId);
     db.prepare('delete from entries where id = ?').run(entryId);
   };
+  // 문답의 지금 내용과 처음 내용(고치지 않았으면 하나). 채팅 기록에는 처음 내용이 남아 있다
+  const contents = (id) => db.prepare('select question, answer from current_entries where id = @id union select question, answer from entries where id = @id').all({ id });
   // 지식을 지도에서 없애고 하위 가지는 위로 올린다(unlocked 안에서만 부른다)
   const bury = (nodeId, now) => {
     const { id, parentId } = mustNode(nodeId);
@@ -259,18 +288,20 @@ function open(file) {
   const remove = db.transaction(({ nodeId, spread }) => {
     const node = mustNode(nodeId);
     const now = new Date().toISOString();
-    const mine = getTimeline(node.id);
-    const gone = new Map(mine.map((e) => [e.id, e]));
+    const mine = getTimeline(node.id).map((e) => e.id);
+    const gone = new Set(mine);
     if (spread) {
-      // 이 지식이 받은 복사본의 원본(먼저 생긴 문답)은 남는다
-      const later = db.prepare('select id, question, answer from entries where question = ? and answer = ? and id > ?');
-      mine.forEach((e) => later.all(e.question, e.answer, e.id).forEach((c) => gone.set(c.id, c)));
+      // 이 지식이 받은 복사본의 원본(먼저 생긴 문답)은 남는다. 고치기 전·후 어느 내용이 같아도 복사본이다
+      const later = db.prepare(`select c.id from current_entries c join entries r on r.id = c.id
+        where c.id > @id and ((c.question = @question and c.answer = @answer) or (r.question = @question and r.answer = @answer))`);
+      mine.forEach((id) => contents(id).forEach((c) => later.all({ id, ...c }).forEach((copy) => gone.add(copy.id))));
     }
+    const turns = [...gone].flatMap(contents);
     unlocked(() => {
-      gone.forEach((_e, id) => erase(id));
+      gone.forEach(erase);
       bury(node.id, now);
     });
-    return [...gone.values()].map(({ question, answer }) => ({ question, answer }));
+    return turns;
   });
 
   // 고른 지식을 한 번에 지운다(채팅·복사본은 남긴다). 남는 하위 가지는 위로 올라간다
@@ -278,12 +309,13 @@ function open(file) {
     const doomed = new Set(nodeIds.map((id) => mustNode(id).id));
     if (!doomed.size) throw new Error('nothing to remove');
     const now = new Date().toISOString();
-    const gone = [...doomed].flatMap(getTimeline);
+    const gone = [...doomed].flatMap(getTimeline).map((e) => e.id);
+    const turns = gone.flatMap(contents);
     unlocked(() => {
-      gone.forEach((e) => erase(e.id));
+      gone.forEach(erase);
       doomed.forEach((id) => bury(id, now));
     });
-    return gone.map(({ question, answer }) => ({ question, answer }));
+    return turns;
   });
 
   // 채팅에서 지운 문답: 같은 질문·답을 모든 지식에서 빼고, 문답이 남지 않은 지식은 지운다. 지운 지식 id를 돌려준다.
@@ -394,21 +426,15 @@ function open(file) {
     setAbove(name, '');
   });
 
-  // 제목·문답·상위하위 모양만 따로 된 사본으로 만든다. items는 상위가 하위보다 앞. 새 id를 같은 순서로 돌려준다
-  const copyNodes = db.transaction((items, group) => {
-    if (!String(group || '').trim()) throw new Error('missing group');
+  // 제목·문답만 따로 된 사본(상위·그룹·연결선·점검 결과 없음). 새 id를 같은 순서로 돌려준다
+  const copyNodes = db.transaction((items) => items.map(({ id, x, y }) => {
+    const n = mustNode(id);
     const now = new Date().toISOString();
-    const made = new Map();
-    items.forEach(({ id, x, y }) => {
-      const n = mustNode(id);
-      const copy = addNode(n.title, made.get(n.parentId) || null, now);
-      made.set(n.id, copy);
-      getTimeline(n.id).forEach((e) => copyEntry(e.id, copy, now));
-      setLabel(copy, group);
-      place([{ id: copy, x, y }]);
-    });
-    return [...made.values()];
-  });
+    const copy = addNode(n.title, null, now);
+    getTimeline(n.id).forEach((e) => copyEntry(e.id, copy, now));
+    place([{ id: copy, x, y }]);
+    return copy;
+  }));
 
   // 끌어 놓은 위치
   const place = db.transaction((items) => items.forEach(({ id, x, y }) => {
@@ -435,7 +461,7 @@ function open(file) {
     .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, nest, ungroup, copyNodes, removeMany };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, nest, ungroup, copyNodes, removeMany, createNode, editEntry };
 }
 
 module.exports = { open };

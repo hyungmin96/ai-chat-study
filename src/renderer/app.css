@@ -164,8 +164,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tree{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin-top:calc(-1 * var(--title));padding:4px 0 8px;background:#202020}
 .thead{position:relative;z-index:10;display:flex;flex:none;justify-content:space-between;align-items:center;padding:0 8px}
 .thead>*{-webkit-app-region:no-drag}
-.app.min .thead{padding-top:48px}
-.tree.min .thead{flex-direction:column;justify-content:flex-start;gap:4px;padding-inline:0}
+/* 접기 버튼은 검색 오른쪽. 접으면 접기 버튼이 같은 높이에 남고 검색이 그 아래 */
+.tree:not(.min) #treeFold{margin-left:auto}
+.tree.min .thead{flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding-inline:0}
 .tbody{flex:1;min-height:0;overflow:auto;padding:8px 10px}
 .tbody ul{list-style:none;margin:0;padding:0}
 .tbody ul ul{margin-left:7px;padding-left:10px;border-left:1px solid var(--line)}
@@ -173,6 +174,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tn:hover:not(:disabled){background:var(--hover)}
 .tn:disabled{cursor:default}
 .tn.on{background:var(--line);color:var(--accent)}
+.tn.n{font-size:12px;color:var(--pri)}
+.tn.n.on,.tn.n.on:hover:not(:disabled){background:none;color:var(--accent)}
 .tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tree .tn svg{width:15px;height:15px;color:var(--mute)}
 .tree .tn.g svg{color:var(--accent)}
@@ -267,10 +270,11 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .pop>button:hover,.pop>button:focus-visible{background:var(--hover)}
 .pop>.danger{color:var(--danger)}
 .pop>button:disabled{background:none;opacity:.4}
+.pop kbd{float:right;margin-left:16px;font:inherit;font-size:12px;color:var(--mute)}
 .pop form{display:flex;align-items:flex-end;gap:6px;padding:4px}
 .pop .f input{height:36px;width:180px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--ctl);padding:0 10px}
 .pop .btn{min-height:36px}
-.pop :is(#linkName form,#copyForm,#titleForm){flex-direction:column;align-items:stretch;gap:8px;min-width:220px}
+.pop :is(#linkName form,#titleForm){flex-direction:column;align-items:stretch;gap:8px;min-width:220px}
 .dlg{width:min(380px,calc(100% - 32px));padding:20px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--r)}
 .dlg::backdrop{background:#000a}
 .dlg form{display:flex;flex-direction:column;gap:12px}
@@ -332,13 +336,17 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .x:hover{background:var(--hover)}
 .x:disabled{background:none;opacity:.4}
 .tl{list-style:none;margin:0;padding:16px 14px;overflow:auto;display:flex;flex-direction:column;gap:16px}
-.ehead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tools{display:flex;flex:none;gap:2px}
 .tools .x{width:30px;height:30px}
 .badge{color:var(--accent)}
 .tl small{color:var(--mute);font-size:var(--fs)}
-.tl .q{margin:4px 0 8px;padding:10px 16px;background:var(--box);border-left:3px solid var(--accent);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tl .a{margin-top:6px;padding-left:19px}
+.tl .q{white-space:pre-wrap;overflow-wrap:anywhere}
+/* 질문 • 날짜 한 줄, 아래 옅은 구분선 */
+.tl small.meta{font-size:13px;color:#808080}
+.tl .meta::before{content:"";display:inline-block;width:3px;height:3px;margin:0 8px 0 4px;border-radius:50%;background:currentColor;vertical-align:middle}
+.tl .tools{float:right;margin:-4px 0 0 8px}
+.tl hr{clear:both;border:0;border-top:1px solid #2b2b2b;margin:9px 0 0}
+.tl .a{margin-top:10px;padding-left:4px}
 /* 답 속 목록 기호: 1단계 •, 2단계 -, 3단계부터 · */
 .tl .md ul{list-style-type:disc}
 .tl .md :is(ul,ol) ul{list-style-type:"- "}
@@ -393,6 +401,26 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .pop #reparentForm{flex-direction:column;align-items:stretch;gap:10px;width:280px;padding:8px}
 .note{margin:0;font-size:var(--fs);color:var(--mute)}
 .entryForm{margin:8px 0;background:var(--bg)}
+#addNode{border:1px solid var(--accent)}
+/* 노드 추가·문답 수정의 입력란(playbook/design.md 입력란 마감) */
+.nf{display:flex;flex-direction:column;gap:14px}
+.tl>li>.nf{padding:4px 0}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-size:13px;color:var(--pri)}
+.fld :is(input,textarea){width:100%;background:var(--deep);color:var(--ink);border:1px solid var(--divider);border-radius:10px;padding:10px 14px;font-size:var(--fs);line-height:1.65;outline:0;caret-color:var(--accent)}
+.fld textarea{field-sizing:content;min-height:68px;max-height:320px;resize:none}
+.fld textarea.tall{min-height:150px}
+.fld textarea::-webkit-scrollbar-track{margin:8px 0}
+.fld :is(input,textarea):hover{border-color:var(--line)}
+.fld :is(input,textarea):focus{border-color:var(--accent);box-shadow:0 0 0 3px #d9775738}
+.fld [aria-invalid=true],.fld [aria-invalid=true]:is(:hover,:focus){border-color:var(--err)}
+.fld [aria-invalid=true]:focus{box-shadow:0 0 0 3px #d9948438}
+.fld p{margin:0;font-size:13px}
+.nf>p{margin:0}
+.nf .foot{display:flex;flex-direction:row-reverse;gap:8px;padding-top:12px;border-top:1px solid var(--divider)}
+.nf .foot .btn{min-width:84px}
+.dlg.noteDlg{width:min(520px,calc(100% - 32px));padding:22px 24px;background:#242424;border-radius:14px}
+.noteDlg h2{margin-bottom:14px}
 dialog{-webkit-app-region:no-drag}
 @media(max-width:760px){
  .app,.app.min{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -413,4 +441,4 @@ dialog{-webkit-app-region:no-drag}
  .zoom button,.send,.mic,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,.tplBtn,.savedAt{min-height:44px}
  .tplDlg .tplBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 }
-@media(prefers-reduced-motion:no-preference){.node,.item{transition:background .15s,border-color .15s}}
+@media(prefers-reduced-motion:no-preference){.node,.item,.fld :is(input,textarea){transition:background .15s,border-color .15s}}

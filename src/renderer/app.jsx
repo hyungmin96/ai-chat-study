@@ -14,8 +14,6 @@ const api = window.api;
 const MODEL_NAMES = Object.keys(MODELS);
 const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '김치는 왜 겨울에 더 천천히 익어요?', '커피는 왜 식으면 더 써요?'];
 const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.';
-const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
-const ERR_COPY = '복사하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_ADD = '추가하지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
@@ -33,6 +31,7 @@ const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="
 const CHAT_PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></>);
 const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
 const PLUS = icon(<path d="M12 5v14M5 12h14" />);
+const UP = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 const EDIT = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
 const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
 const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
@@ -43,12 +42,6 @@ const REVIEW = icon(<><rect x="5" y="5" width="14" height="16" rx="2" /><path d=
 const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 const SORT = icon(<><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></>);
 const LONELY = icon(<path d="M10 14a4 4 0 0 1 0-6l3-3a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-3 3a4 4 0 0 1-6-6l1-1M4 4l16 16" />);
-// 덧붙인 문답의 아이콘 버튼: [종류, 이름, 마우스를 올리면 보이는 설명, 아이콘]
-const ACTS = [
-  ['copy', '복사', '복사: 여기에 남기고 다른 지식에도 덧붙여요', icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>)],
-  ['move', '이동', '이동: 여기서 빼서 다른 지식에 붙여요', icon(<path d="M13 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7M10 12h10M16 8l4 4-4 4" />)],
-  ['split', '분리', '분리: 새 연관 지식이나 새 주제로 나눠요', icon(<path d="M12 21v-7L6 8V4M12 14l6-6V4M3.5 6.5 6 4l2.5 2.5M15.5 6.5 18 4l2.5 2.5" />)],
-];
 // 마우스로 누른 버튼에 초점이 남으면 Shift를 누를 때 강조 테두리가 생긴다(키보드 초점은 그대로)
 const noFocus = (e) => e.preventDefault();
 const clamp = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)));
@@ -249,13 +242,11 @@ const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ??
 const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
 // data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식, data.rest: 복습에 남은 대상,
 // data.r·color: 점의 반지름·그룹 색, data.keep: 축소해도 제목을 남길 지식
-// data.attach: 이 지식에 덧붙인 지식(이름 없는 연결선의 출발) [{ id, title }]
 function KNode({ id, data }) {
   const [tip, setTip] = useState(false);
   useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
   const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
-  const Label = data.attach ? 'div' : 'span';
-  const label = <Label className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small>메모</small>}{data.weak && <small className="mark">헷갈림</small>}</>}{data.attach && <Attach items={data.attach} />}</Label>;
+  const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small>메모</small>}{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
   const cls = ['node', data.hid && 'hid', data.open && 'open', data.keep && 'keep'].filter(Boolean).join(' ');
   const style = { '--d': `${data.r * 2}px`, '--c': data.color };
   return (<>
@@ -263,8 +254,6 @@ function KNode({ id, data }) {
       ? <div className={cls} style={style} {...hover}><button className="t" aria-label={data.title} onMouseDownCapture={noFocus} />{label}
         <div className="g">{GRADES.map(([result, text]) => <button key={result} className={'nodrag ' + result} aria-pressed={data.grade === result} onMouseDownCapture={noFocus}
           onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
-      : data.attach // 버튼 안에는 버튼을 넣을 수 없어 점을 덮는 버튼을 따로 둔다
-      ? <div className={cls} style={style}><button className="t" aria-label={data.title} {...hover} onMouseDownCapture={noFocus} />{label}</div>
       : <button className={cls} style={style} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{label}</button>}
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
     <NodeToolbar isVisible={tip && !data.live && !data.rest && !!data.summary} position={Position.Top} className="tip"><p>{data.summary}</p></NodeToolbar>
@@ -275,20 +264,25 @@ function KNode({ id, data }) {
 }
 const nodeTypes = { k: KNode };
 
-// 덧붙인 지식의 버튼. 누르면 그 문답을 아래에 펼친다(읽기만). 여러 개를 함께 펼치며 펼침은 저장하지 않는다
+// 지식 창 맨 아래: 이 지식에 덧붙인 지식(이름 없는 연결선의 출발)의 버튼. 누르면 버튼 위에 그 문답을 펼친다(읽기만).
+// 여러 개를 함께 펼치며 펼침은 저장하지 않는다
 function Attach({ items }) {
   const [open, setOpen] = useState([]);
-  const flip = (id) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
-  const stop = (e) => e.stopPropagation(); // 지식 창 열기·노드 메뉴로 번지지 않게
+  const row = useRef(null);
+  const down = () => { const box = row.current.closest('.page, .cellBody'); box.scrollTop = box.scrollHeight; };
+  const flip = (id) => { flushSync(() => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))); down(); };
+  if (!items.length) return null;
   return (
-    <div className="att nodrag nopan" onClick={stop} onDoubleClick={stop} onContextMenu={stop}>
-      <div className="attBtns">{items.map((n) => <button key={n.id} title={n.title} aria-expanded={open.includes(n.id)} onClick={() => flip(n.id)}>{n.title}</button>)}</div>
-      {items.filter((n) => open.includes(n.id)).map((n) => <AttachBox key={n.id} {...n} />)}
+    <div className="att">
+      {items.filter((n) => open.includes(n.id)).map((n) => <AttachBox key={n.id} {...n} onLoad={down} />)}
+      <div className="attBtns" ref={row}>{items.map((n) => <button key={n.id} title={n.title} aria-expanded={open.includes(n.id)} onClick={() => flip(n.id)}>{n.title}</button>)}</div>
     </div>
   );
 }
-function AttachBox({ id, title }) {
+function AttachBox({ id, title, onLoad }) {
   const entries = useTimeline(id);
+  // 문답은 늦게 도착하므로 처음 채워질 때 한 번 더 맨 아래로
+  useLayoutEffect(() => { if (entries.length) onLoad(); }, [entries.length > 0]);
   return <section className="attBox nowheel" aria-label={title}><h3>{title}</h3><Timeline entries={entries} /></section>;
 }
 // 한 지식의 문답. 지도가 바뀌면 다시 읽는다
@@ -453,31 +447,30 @@ function Divider({ id, label, dir, width, onWidth }) {
   );
 }
 
-// onEdit가 있으면(지식 창) 문답마다 수정 버튼, onSplit이 있으면 덧붙인 문답에 복사·이동·분리 버튼도 둔다
-// subs: 자손 지식들. 제목 줄을 눌러 펴고 접는다(처음에는 접힘). 자손 문답에는 나누기·옮기기 버튼을 두지 않는다
+// onEdit가 있으면(지식 창) 문답마다 수정 버튼
+// subs: 자손 지식들. 제목 줄을 눌러 펴고 접는다(처음에는 접힘)
 // only: '헷갈린 것만'에서 보일 문답 id. 대상이 없는 묶음은 머리도 빼고, 있는 묶음은 펴 둔다
-const Timeline = ({ entries, subs = [], only, others, onSplit, onTransfer, onGrade, onEdit, quiz, ...rest }) => {
+const Timeline = ({ entries, subs = [], only, onGrade, onEdit, quiz, ...rest }) => {
   const [open, setOpen] = useState(() => new Set());
   const flip = (id) => setOpen((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
   const shown = (e) => !only || only.has(e.id);
-  const row = (e, i, mine) => {
-    const meta = <small className="meta">{i > 0 && <><b className="badge">덧붙임 {i}</b> · </>}{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
+  const row = (e, i) => {
+    const meta = <small className="meta">{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
     return (
       <li key={e.id} className={i ? 'added' : ''}>
-        <Entry e={e} meta={meta} others={others} onEdit={onEdit}
-          onSplit={mine && onSplit && i > 0 ? (mode, title) => onSplit(e.id, mode, title) : undefined} onTransfer={(to, copy) => onTransfer(e.id, to, copy)}
+        <Entry e={e} meta={meta} onEdit={onEdit}
           body={quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} />} />
       </li>);
   };
   return (
     <ol className="tl" {...rest}>
-      {entries.map((e, i) => shown(e) && row(e, i, true))}
+      {entries.map((e, i) => shown(e) && row(e, i))}
       {subs.map((n) => {
         if (only && !n.entries.some(shown)) return null;
         const on = !!only || open.has(n.id);
         return (<Fragment key={n.id}>
           <li className="subhead"><h2 className="sub"><button aria-expanded={on} disabled={!!only} onClick={() => flip(n.id)}><i aria-hidden="true">{on ? '▾' : '▸'}</i><span>{n.title}</span><small>문답 {n.entries.length}</small></button></h2></li>
-          {on && n.entries.map((e, i) => shown(e) && row(e, i, false))}
+          {on && n.entries.map((e, i) => shown(e) && row(e, i))}
         </Fragment>);
       })}
     </ol>
@@ -558,55 +551,18 @@ function EditEntry({ e, onEdit, onClose }) {
 }
 
 // 문답 하나: 질문 • 날짜 줄과 답(body). .q와 .meta는 li의 바로 아래 자식이다
-function Entry({ e, meta, body, others, onSplit, onTransfer, onEdit }) {
-  const [open, setOpen] = useState(() => (onEdit && sessionStorage.getItem(draftKey(e.id)) ? 'edit' : null)); // 열린 폼: edit | copy | move | split
-  const [done, setDone] = useState(''); // 복사는 이 창이 안 바뀌어서 결과를 글로 알린다
-  const close = () => setOpen(null);
-  const toggle = (k) => { setDone(''); setOpen(open === k ? null : k); };
-  if (open === 'edit' && onEdit) return <EditEntry e={e} onEdit={onEdit} onClose={close} />;
-  const copy = open === 'copy';
+function Entry({ e, meta, body, onEdit }) {
+  const [editing, setEditing] = useState(() => !!(onEdit && sessionStorage.getItem(draftKey(e.id))));
+  if (editing && onEdit) return <EditEntry e={e} onEdit={onEdit} onClose={() => setEditing(false)} />;
   return (<>
-    {(onEdit || onSplit) && <span className="tools">
-      {onEdit && <button className="x edit" aria-label="수정" title="수정" onClick={() => toggle('edit')}>{EDIT}</button>}
-      {onSplit && ACTS.map(([k, name, tip, ic]) => (
-        <button key={k} className={'x ' + k} aria-label={name} title={tip} aria-expanded={open === k} disabled={k !== 'split' && !others.length} onClick={() => toggle(k)}>{ic}</button>))}
-    </span>}
+    {onEdit && <span className="tools"><button className="x edit" aria-label="수정" title="수정" onClick={() => setEditing(true)}>{EDIT}</button></span>}
     <span className="q">{e.question || '메모'}</span> {meta}
     <hr />
-    {open === 'split' && <Split onSplit={onSplit} onClose={close} />}
-    {(copy || open === 'move') && <PickNode key={open} className="card entryForm" others={others}
-      note={copy ? '여기에 남기고, 고른 지식 뒤에도 덧붙여요.' : '여기에서 빼서 고른 지식 뒤에 붙여요.'} ok={copy ? '복사' : '이동'} fail={copy ? ERR_COPY : ERR_MOVE} onClose={close}
-      run={async (to) => {
-        await onTransfer(to, copy);
-        if (copy) setDone(`「${others.find((n) => n.id === to).title}」에 복사했어요`);
-        close();
-      }} />}
-    {done && <p className="done" role="status">{done}</p>}
     {body}
   </>);
 }
 
-function Split({ onSplit, onClose }) {
-  const [mode, setMode] = useState('branch');
-  const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true); setFailed(false);
-    try { await onSplit(mode, title.trim()); } catch { setFailed(true); setBusy(false); }
-  };
-  return (
-    <form className="card entryForm splitForm" onSubmit={submit}>
-      <div className="f">나눌 위치<Combo opts={[{ v: 'branch', t: '연관 지식' }, { v: 'new', t: '새 주제' }]} value={mode} onChange={setMode} label="나눌 위치" field /></div>
-      <label className="f">제목<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      {failed && <div className="err" role="alert">{ERR_MOVE}</div>}
-      <div className="row"><button className="btn pri" disabled={busy || !title.trim()}>분리</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
-    </form>
-  );
-}
-
-// 붙일 지식을 고르는 폼(덧대기·복사·이동·상위 바꾸기). top이 있으면 지식을 고르지 않는 버튼(run(null))을 더한다
+// 붙일 지식을 고르는 폼(상위 바꾸기). top이 있으면 지식을 고르지 않는 버튼(run(null))을 더한다
 function PickNode({ others, note, ok, fail, top, run, onClose, ...rest }) {
   const [to, setTo] = useState(others[0]?.id);
   const [busy, setBusy] = useState(false);
@@ -758,9 +714,9 @@ function DropDialog({ title, note, ok = '삭제', tone = 'danger', error = ERR_D
 // 화면 항목을 문답(내 질문부터 다음 질문 전까지) 단위로 묶는다
 const byTurn = (items) => items.reduce((all, x) => { if (x.t === 'me' || !all.length) all.push([]); all.at(-1).push(x); return all; }, []);
 
-// 연결선으로 직접 이어진 지식(만든 순). 줄을 누르면 옆 칸에 더한다. base: 창의 기준 지식
+// 이름 있는 연결선으로 직접 이어진 지식(만든 순). 줄을 누르면 옆 칸에 더한다. base: 창의 기준 지식
 function Related({ id, base, nodes, links, cells, onAdd }) {
-  const list = links.filter((l) => l.source === id || l.target === id).map((l) => {
+  const list = links.filter((l) => l.name && (l.source === id || l.target === id)).map((l) => {
     const out = l.source === id;
     return { id: out ? l.target : l.source, name: l.name, arrow: out ? '→' : '←' };
   });
@@ -770,20 +726,20 @@ function Related({ id, base, nodes, links, cells, onAdd }) {
       {list.map((n) => (
         <button key={n.id + n.arrow} className="btn" disabled={n.id === base} aria-pressed={n.id === base ? undefined : cells.includes(n.id)} onClick={() => onAdd(n.id)}>
           <span>{nodes.find((x) => x.id === n.id)?.title}</span>
-          <span className="nm">{n.id === base ? '지금 보는 지식' : [n.name, n.arrow].filter(Boolean).join(' ')}</span>
+          <span className="nm">{n.id === base ? '지금 보는 지식' : `${n.name} ${n.arrow}`}</span>
         </button>))}
     </section>
   );
 }
 
 // 옆 칸: 연관 지식 하나의 문답(읽기만)
-function Cell({ id, title, big, flash, onBig, onClose, children }) {
+function Cell({ id, title, big, flash, onBig, onClose, after, children }) {
   const entries = useTimeline(id);
   return (
     <section className={`cell${big ? ' big' : ''}${flash ? ' flash' : ''}`} data-id={id}>
       <div className="ch" title="두 번 눌러 크게" onDoubleClick={onBig}><h2>{title}</h2>
         <button className="x" aria-label="옆 칸 닫기" onClick={onClose} onDoubleClick={(e) => e.stopPropagation()}>{XI}</button></div>
-      <div className="cellBody">{children}<Timeline entries={entries} /></div>
+      <div className="cellBody">{children}<Timeline entries={entries} />{after}</div>
     </section>
   );
 }
@@ -835,6 +791,7 @@ function NodePage({ id, practicing, reviewing }) {
     window.addEventListener('keydown', undo);
     return () => window.removeEventListener('keydown', undo);
   }, [practice]);
+  const [far, setFar] = useState(false); // 본문을 200px 넘게 내림: 맨 위로 버튼
   const [only, setOnly] = useState(null); // 헷갈린 것만: 켤 때 헷갈렸던 문답 id. '알았어'를 눌러도 다시 켜기 전까지 남는다
   const load = async () => {
     const [m, entries] = await Promise.all([api.listMap(), api.getTimeline(id)]);
@@ -846,7 +803,7 @@ function NodePage({ id, practicing, reviewing }) {
     // 자손은 깊이 우선, 형제는 만든 순
     const below = (p) => m.nodes.filter((n) => n.parentId === p).flatMap((n) => [n, ...below(n.id)]);
     const subs = await Promise.all(below(id).map(async (n) => ({ id: n.id, title: n.title, entries: await api.getTimeline(n.id) })));
-    setData({ title, entries, subs, others: m.nodes.filter((n) => n.id !== id), nodes: m.nodes, links: m.links });
+    setData({ title, entries, subs, nodes: m.nodes, links: m.links });
     // 삭제·덧대기로 없어진 지식의 칸은 닫는다
     const alive = (n) => m.nodes.some((x) => x.id === n);
     setCells((c) => (c.every(alive) ? c : c.filter(alive)));
@@ -859,8 +816,20 @@ function NodePage({ id, practicing, reviewing }) {
   const wide = cells.length > 0 && side; // 옆 칸이 보이는 중
   // 떠올리는 중에는 연관 지식 목록이 없다
   const related = (of) => !practice && <Related id={of} base={id} nodes={data.nodes} links={data.links} cells={cells} onAdd={addCell} />;
+  // 덧붙인 문답은 정답이 될 수 있어 떠올리는 중, 복습에 남은 대상이 출발·목적지일 때, 헷갈린 것만 볼 때는 숨긴다
+  const attach = (of) => {
+    const left = turn?.ids || [];
+    if (practice || only || left.includes(of)) return null;
+    return <Attach key={of} items={data.links.filter((l) => !l.name && l.target === of && !left.includes(l.source))
+      .map((l) => ({ id: l.source, title: data.nodes.find((n) => n.id === l.source)?.title }))} />;
+  };
+  const toTop = (e) => {
+    const page = e.currentTarget.closest('.page');
+    page.focus({ preventScroll: true }); // 버튼이 사라져도 키보드 초점이 본문에 남게
+    page.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   return (
-    <><div className="drag" /><main className={turn?.ids[0] === id ? 'page turn-now' : 'page'} id="kp"
+    <><div className="drag" /><main className={turn?.ids[0] === id ? 'page turn-now' : 'page'} id="kp" tabIndex={-1} onScroll={(e) => setFar(e.currentTarget.scrollTop > 200)}
       style={wide ? { width: side.base, paddingInline: Math.max(20, (side.base - 880) / 2) } : undefined}>
       <header><h1 id="kpTitle">{data.title}</h1>
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}</header>
@@ -869,18 +838,18 @@ function NodePage({ id, practicing, reviewing }) {
         {GRADES.map(([result, text]) => <button key={result} className={'btn ' + result} aria-pressed={titleRow.mark === result} onClick={() => gradeTitle(result)}>{text}</button>)}
         {titleRow.fail && <span className="err" role="alert">{ERR_GRADE}</span>}</div>}
       {related(id)}
-      <Timeline entries={data.entries} subs={subs} only={only} others={data.others} id="kpList" quiz={quiz}
+      <Timeline entries={data.entries} subs={subs} only={only} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
-        onSplit={async (entryId, mode, title) => { await api.split({ nodeId: id, entryId, mode, title }); await load(); }}
-        onTransfer={async (entryId, to, copy) => { await api.transfer({ nodeId: id, entryId, to, copy }); await load(); }}
         onEdit={quiz ? undefined : async (entryId, value) => { await api.editEntry(entryId, value); await load(); }} />
+      {attach(id)}
+      {far && <button id="toTop" aria-label="맨 위로" title="맨 위로" style={wide ? { left: side.base - 60, right: 'auto' } : undefined} onClick={toTop}>{UP}</button>}
       {turn?.ids[0] === id && <div className="reviewFoot" style={wide ? { right: 'auto', width: side.base } : undefined}><button className="btn on" id="reviewNext" onClick={() => api.reviewNext(id)}>다음 ({turn.step})</button></div>}
     </main>
     {wide && <aside id="kpSide" style={{ left: side.base }}>
       <div className="bar2"><span>옆 칸 {cells.length}개</span><button className="btn" id="kpCloseAll" onClick={() => { setCells([]); setBig(null); }}>옆 칸 모두 닫기</button></div>
       <div id="kpCells" className={`${cells.length > side.cols ? 'half' : ''}${big ? ' zoomed' : ''}`} style={{ gridTemplateColumns: `repeat(${side.cols},minmax(0,1fr))` }}>
         {cells.map((n) => <Cell key={n} id={n} title={data.nodes.find((x) => x.id === n)?.title} big={big === n} flash={flash?.id === n}
-          onBig={() => setBig(big === n ? null : n)} onClose={() => dropCell(n)}>{related(n)}</Cell>)}
+          onBig={() => setBig(big === n ? null : n)} onClose={() => dropCell(n)} after={attach(n)}>{related(n)}</Cell>)}
       </div>
     </aside>}</>
   );
@@ -1065,11 +1034,8 @@ function App() {
     const hid = hidden(n.id), info = byId.get(n.id), open = live && !hid && run.ids.includes(n.id);
     const shade = banned ? banned.has(n.id) && 'miss' : near ? !near.has(n.id) && 'far' : found && (found.includes(n.id) ? 'hit' : 'miss');
     const keep = !!(near?.has(n.id) || n.selected || shade === 'hit' || rest[0] === n.id || hid || open || around || (info && !info.parentId && adj.has(n.id)));
-    // 떠올리는 중이거나 복습에 남은 대상이면 문답이 정답을 알려 주므로 버튼을 숨긴다
-    const attach = live || rest.includes(n.id) ? [] : (map?.links || []).filter((l) => !l.name && l.target === n.id && !rest.includes(l.source))
-      .map((l) => ({ id: l.source, title: byId.get(l.source)?.title }));
     return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur', lodOf(n.id)].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: (adj.get(n.id)?.size || 0) >= HUB ? 'var(--accent)' : colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode, attach: attach.length ? attach : undefined } };
+      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: (adj.get(n.id)?.size || 0) >= HUB ? 'var(--accent)' : colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
   }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, filter, local]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다

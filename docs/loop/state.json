@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 22,
+  "iter": 23,
   "approach": 1,
   "status": "done",
   "history": [
@@ -546,13 +546,37 @@
     {
       "event": "review-skipped",
       "iter": 22
+    },
+    {
+      "event": "improve",
+      "round": 22,
+      "items": "1 덧붙임 버튼을 지식 창으로, 2 지식 창 주황 제목·덧붙임 표시 삭제, 3 복사·이동·분리 버튼 삭제, 4 맨 위로 버튼",
+      "after_iter": 22
+    },
+    {
+      "event": "skip",
+      "round": 22,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T69 T117 T119 T121 T122 T124 T125 T126 T127"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 23
     }
   ],
-  "updated": 1795855550,
+  "updated": 1795859206,
   "gates": {
     "dev": {
-      "iter": 21,
-      "sid": "43c72410-6612-4c09-b523-851eff5e9594"
+      "iter": 22,
+      "sid": "447e5ca1-abe0-4e54-a0c4-ec489d43738b"
     },
     "tester": {
       "iter": 1,
@@ -564,7 +588,7 @@
     }
   },
   "tests_lock": {
-    "hash": "fe4e5c33ce558b729792a1c9879d750e8f550ead4bd52d4ffb65aed77efdb0c1",
+    "hash": "bfc17bee24cdf2ccb47c0dabc65938f749fb3caccce103055396056eec1f4085",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -917,8 +941,8 @@
       "T99"
     ]
   },
-  "round": 21,
-  "round_start": 21,
+  "round": 22,
+  "round_start": 22,
   "skip": [
     "analyst",
     "review",

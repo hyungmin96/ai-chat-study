@@ -73,11 +73,13 @@ function terms() {
   });
   return (tree) => { ask(tree); walk(tree); };
 }
-// 답 끝의 되묻기 질문 목록(`### 함께 알아보면 좋은 내용` 바로 아래)에 .ask를 붙인다
+// 답 끝의 되묻기 소제목(`### 함께 알아보면 좋은 내용`)에 .askh, 바로 아래 질문 목록에 .ask를 붙인다
 function ask(tree) {
   tree.children.forEach((c, i) => {
     const list = tree.children[i + 1];
-    if (c.type === 'heading' && c.children[0]?.value?.startsWith('함께 알아보면') && list?.type === 'list') list.data = { hProperties: { className: ['ask'] } };
+    if (c.type !== 'heading' || !c.children[0]?.value?.startsWith('함께 알아보면')) return;
+    c.data = { hProperties: { className: ['askh'] } };
+    if (list?.type === 'list') list.data = { hProperties: { className: ['ask'] } };
   });
 }
 

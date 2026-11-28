@@ -251,7 +251,7 @@ test('T124 38 지도에서 다른 지식을 누르면 옆 칸이 모두 닫히�
   const kp = await openKp(app, page, ids, '중심');
   const home = await frame(app);
   await add(kp, '하나');
-  await node(page, '하나').click();
+  await node(page, '하나').dblclick();
   await kp.locator('#kpTitle', { hasText: '하나' }).waitFor();
   await count(cells(kp), 0, '칸 없음');
   await eq(() => frame(app), home, '원래 너비');

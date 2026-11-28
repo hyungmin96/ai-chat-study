@@ -70,7 +70,7 @@ async function openMap(page) {
 /** 지도에서 노드를 눌러 지식 창을 연다 */
 async function openKp(app, page, title) {
   await openMap(page);
-  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, title).click()]);
+  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, title).dblclick()]);
   kp.setDefaultTimeout(5000);
   await kp.locator('#kpList li').first().waitFor();
   return kp;
@@ -285,10 +285,11 @@ test('T52 헷갈려를 누르면 노드와 문답에 표시되고 다시 켜도 
   assert.equal(calls(sb).length, 0);
 });
 
-const KNOWN_TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'deletions', 'looks', 'links'];
+const KNOWN_TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'deletions', 'looks', 'links', 'group_parents', 'node_grades', 'edits'];
 
 test('T53 마지막 결과만 쓰고, 기록은 추가 전용 표에 쌓이며, 표시는 옮긴 문답을 따라간다', O, () => withApp(async ({ sb, app, page }) => {
   const ids = await seed(page, STUDY);
+  await review(page, '점검 지식');
   const kp = await openKp(app, page, '점검 지식');
   await judge(kp, '첫째 질문', 'unsure');
   assert.equal(await flagged(kp, '첫째 질문', true), true);

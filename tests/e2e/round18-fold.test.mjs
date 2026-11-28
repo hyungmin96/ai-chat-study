@@ -265,7 +265,7 @@ test('T110 32 연관선은 평소 흐리게, 마우스를 올리거나 창을 �
   await strong();
   await page.mouse.move(5, 400);
   await faint();
-  await node(page, '나').click();
+  await node(page, '나').dblclick();
   await until(async () => wins(app).length === 1, '지식 창', 5000);
   await page.mouse.move(5, 400);
   await strong();
@@ -398,7 +398,7 @@ test('T114 후보에는 자기와 자손이 없고, 취소하면 그대로이며
 
 test('T115 상위를 바꾸면 열린 지식 창의 하위 제목 줄이 바로 갱신된다', O, () => withApp(async ({ app, page }) => {
   await seed(page, [['뿌리 지식'], ['자식 지식', '뿌리 지식'], ['손자 지식', '자식 지식'], ['새 상위']]);
-  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, '뿌리 지식').click()]);
+  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, '뿌리 지식').dblclick()]);
   kp.setDefaultTimeout(5000);
   await kp.locator('#kpList li').first().waitFor();
   const subs = kp.locator('#kpList h2.sub span');

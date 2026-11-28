@@ -76,7 +76,7 @@ async function openMap(page) {
 /** 지도에서 노드를 눌러 지식 창을 연다 */
 async function openKp(app, page, title) {
   await openMap(page);
-  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, title).click()]);
+  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, title).dblclick()]);
   kp.setDefaultTimeout(5000);
   await kp.locator('#kpList li').first().waitFor();
   return kp;

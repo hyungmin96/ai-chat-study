@@ -242,11 +242,11 @@ test('T97 27 남은 대상은 풍선 없이 점검 켠 창, 대상 아닌 지식
   }
   await node(page, '밖').hover();
   await eq(() => page.locator('.tip:visible').count(), 1, '대상이 아닌 지식은 풍선');
-  await node(page, '나').click();
+  await node(page, '나').dblclick();
   let w = await win(app, '나');
   assert.equal(await quiz(w), 'true');
   await eq(() => w.locator('#reviewNext').count(), 0, '차례가 아니면 다음 없음');
-  await node(page, '밖').click();
+  await node(page, '밖').dblclick();
   w = await win(app, '밖');
   assert.equal(await quiz(w), 'false');
   assert.equal(await w.locator('#reviewNext').count(), 0);

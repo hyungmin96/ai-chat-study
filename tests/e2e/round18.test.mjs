@@ -205,6 +205,8 @@ test('T77 떠올리는 중에는 선택 줄·복사·연결 없음·바꾸기가
   respond(sb, '연습 전 답', { placement: { mode: 'new', targetId: null, title: '새것' } });
   const turn = await ask(page, '연습 전 질문', '연습 전 답');
   await openMap(page, false);
+  await node(page, '남남').click();
+  await page.keyboard.press(`${MOD}+KeyC`);
   await node(page, '뿌리').click({ button: 'right' });
   await page.click('#practiceStart');
   assert.ok(await turn.locator('.moveBtn').isDisabled());
@@ -215,8 +217,9 @@ test('T77 떠올리는 중에는 선택 줄·복사·연결 없음·바꾸기가
   await boxPick(page, '남남');
   await sleep(300);
   assert.equal(await page.locator('#selBar').count(), 0);
-  await node(page, '남남').click({ button: 'right' });
-  assert.ok(await page.locator('#copyTo').isDisabled());
+  await page.keyboard.press(`${MOD}+KeyV`);
+  await sleep(500);
+  assert.equal((await listMap(page)).nodes.length, 4, '붙여넣기가 막혀야 한다');
 }));
 
 test('T78 묶기: 하위가 있으면 자식까지를 묻고, 되돌리면 자리와 소속이 돌아온다 (필수)', O, () => withApp(async ({ page }) => {
@@ -379,22 +382,17 @@ test('T85 다른 그룹에 복사: 제목·문답·모양만 따로 된 사본 (
   assert.ok(at[copy.id].x > at[ids['저쪽']].x + 104 && at[kid.id].x > at[ids['저쪽']].x, '대상 그룹 오른쪽');
 }));
 
-test('T86 복사: 자기 그룹은 대상에 없고, 새 이름이 비면 거절, 이 지식만, 이후는 따로', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['원본', null, '갑'], ['딸림', '원본', '갑'], ['저쪽', null, '을']]);
+test('T86 복사·붙여넣기: 고른 지식만 제목·문답의 사본(상위·그룹 없음), 이후는 따로', O, () => withApp(async ({ page }) => {
+  const ids = await seed(page, [['원본', null, '갑'], ['딸림', '원본', '갑']]);
   await openMap(page);
-  await node(page, '원본').click({ button: 'right' });
-  await page.click('#copyTo');
-  await page.locator('#copyForm [aria-label="대상 그룹"]').click();
-  assert.deepEqual((await page.locator('#copyForm [role=option]').allInnerTexts()).map((t) => t.trim()), ['을', '새 그룹']);
-  await page.locator('#copyForm [role=option]', { hasText: '새 그룹' }).click();
-  await page.locator('#copyForm button', { hasText: '복사' }).click();
-  await text(page.locator('#toast'), /그룹 이름을 적어 주세요/, '거절');
-  await page.fill('#copyForm input[name=group]', '병');
-  await page.locator('#copyForm button', { hasText: '복사' }).click();
-  await page.locator('#askDlg button', { hasText: '이 지식만 (1개)' }).click();
-  await eventually(async () => (await listMap(page)).nodes.length === 4, '복사');
+  await node(page, '원본').click();
+  await page.keyboard.press(`${MOD}+KeyC`);
+  await page.keyboard.press(`${MOD}+KeyV`);
+  await text(page.locator('#toast'), /1개를 붙여넣었어요/, '붙여넣기');
+  await eventually(async () => (await listMap(page)).nodes.length === 3, '복사');
   const copy = (await info(page, '원본')).find((n) => n.id !== ids['원본']);
-  assert.equal(copy.label, '병');
+  assert.deepEqual([copy.parentId, copy.label ?? null], [null, null]);
+  assert.deepEqual(await entries(page, copy.id), ['원본 질문']);
   await page.evaluate((id) => window.api.save({ mode: 'append', targetId: id, title: '원본', question: '나중 질문', answer: '나중 답', situation: '실내' }), ids['원본']);
   assert.deepEqual(await entries(page, copy.id), ['원본 질문']);
 }));

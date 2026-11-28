@@ -16,6 +16,7 @@ const MODEL_NAMES = Object.keys(MODELS);
 const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '김치는 왜 겨울에 더 천천히 익어요?', '커피는 왜 식으면 더 써요?'];
 const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.';
 const ERR_ADD = '추가하지 못했어요. 앱을 다시 켜고 확인해 주세요.';
+const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';

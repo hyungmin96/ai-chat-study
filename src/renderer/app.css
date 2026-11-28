@@ -199,10 +199,13 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .mini .view-rect{fill:none;stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke}
 .mini .grip{position:absolute;top:0;right:0;width:18px;height:18px;padding:0;border:0;background:linear-gradient(225deg,var(--mute) 0 30%,transparent 30%);cursor:nesw-resize;touch-action:none}
 /* 연결 점: r은 올리면 점 오른쪽에 보이고, c는 선이 닿는 중심(보이지 않음) */
-.map .react-flow__handle{width:calc(12px*var(--k,1));height:calc(12px*var(--k,1));min-width:0;min-height:0;border:0;border-radius:50%;background:var(--link);opacity:0}
-.map .react-flow__handle-right{right:calc(-12px*var(--k,1));transform:translateY(-50%)}
+.map .react-flow__handle{width:calc(9px*var(--k,1));height:calc(9px*var(--k,1));min-width:0;min-height:0;border:0;border-radius:50%;background:var(--link);opacity:0}
+.map .react-flow__handle-right{right:calc(-9px*var(--k,1));transform:translateY(-50%)}
 .map .react-flow__handle-top{top:50%;width:1px;height:1px;transform:translate(-50%,-50%);pointer-events:none}
-.map :is(.react-flow__node:hover .react-flow__handle-right,.react-flow__handle-right.connectingfrom){opacity:1}
+.map .react-flow__node:hover .react-flow__handle-right{opacity:1}
+/* 긋는 동안의 파란 점은 끄는 방향을 따라가는 PullLine이 그린다 */
+.map .react-flow__node .react-flow__handle-right.connectingfrom{opacity:0}
+.map .pull{fill:var(--link)}
 .react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
 .map .react-flow__edge{cursor:pointer}
@@ -245,6 +248,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 그룹 테두리: 이름과 가장자리만 잡힌다 */
 .grp{position:absolute;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--g);border-radius:14px;pointer-events:none}
 .grp.on{border-style:solid;background:#d9775714}
+.grp.target{border-style:solid;border-width:round(up,calc(2.5px*var(--k,1)),1px);background:#d9775722}
 .grp i{position:absolute;pointer-events:all;cursor:move;touch-action:none;font-style:normal}
 .grp i.t,.grp i.b{left:0;right:0;height:14px}.grp i.t{top:-7px}.grp i.b{bottom:-7px}
 .grp i.l,.grp i.r{top:0;bottom:0;width:14px}.grp i.l{left:-7px}.grp i.r{right:-7px}
@@ -275,6 +279,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .dlg form{display:flex;flex-direction:column;gap:12px}
 .dlg h2{margin:0;font-size:17px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .dlg label{display:flex;align-items:center;gap:8px}
+.dlg .opts{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.dlg .opts .btn{height:auto;padding:8px 14px;text-align:left}
+.dlg .opts small{display:block;color:var(--mute);font-size:var(--fs-s)}
+.dlg .opts .btn:disabled{color:var(--mute);border-color:var(--line)}
 .dlg input{accent-color:var(--accent)}
 .btn.danger{border-color:var(--err);color:var(--err)}
 .tplBtn{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-keep)}

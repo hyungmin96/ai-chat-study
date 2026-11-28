@@ -101,6 +101,13 @@ const relink = (fn) => (_e, ...args) => { fn(...args); detail?.webContents.send(
 ipcMain.handle('link', relink((item) => db.link(item)));
 ipcMain.handle('unlink', relink((source, target) => db.unlink(source, target)));
 ipcMain.handle('nameLink', relink((source, target, name) => db.nameLink(source, target, name)));
+ipcMain.handle('batch', relink((calls, label) => db.batch(calls, label)));
+// 되돌리기는 두 창 어디서든 누르고, 알림과 지도 갱신은 본 창이 한다
+ipcMain.handle('undo', () => {
+  const r = db.undo();
+  if (r && !r.failed) refresh();
+  main.webContents.send('undone', r);
+});
 ipcMain.handle('ask', async (e, question, model, chatId, reqId, template) => {
   const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
   const r = await ai.ask(question, nodes, chatId ? talks.read(chatId) : [], model,

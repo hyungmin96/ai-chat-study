@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 20,
+  "iter": 21,
   "approach": 1,
   "status": "done",
   "history": [
@@ -498,13 +498,37 @@
     {
       "event": "review-skipped",
       "iter": 20
+    },
+    {
+      "event": "improve",
+      "round": 20,
+      "items": "1 그룹 점 끌기 버그, 2 놓아서 그룹 변경 선택창, 3 ⌘Z 지도 되돌리기·묶기 되돌리기 삭제, 4 연결 점 9px·방향 따라감",
+      "after_iter": 20
+    },
+    {
+      "event": "skip",
+      "round": 20,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "회차 밖 테스트 변경"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 21
     }
   ],
-  "updated": 1795830931,
+  "updated": 1795854353,
   "gates": {
     "dev": {
-      "iter": 19,
-      "sid": "ecf72465-387c-496f-9c02-b666e58e492f"
+      "iter": 20,
+      "sid": "2e0e1813-10ee-41c2-a204-28322d52d709"
     },
     "tester": {
       "iter": 1,
@@ -516,7 +540,7 @@
     }
   },
   "tests_lock": {
-    "hash": "6cfeb6df09fc7dbc90ec89b554de2dfff2b25785984bdc1385f2734c5df04c5d",
+    "hash": "97d146fc08e2301ad955e796462caf3e3731fb6c41b8beb02618ed1d7fd4b15b",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -869,8 +893,8 @@
       "T99"
     ]
   },
-  "round": 19,
-  "round_start": 19,
+  "round": 20,
+  "round_start": 20,
   "skip": [
     "analyst",
     "review",

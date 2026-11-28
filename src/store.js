@@ -1,11 +1,14 @@
 // 지식 저장소: 문답 기록은 추가 전용(UPDATE·DELETE는 트리거가 거부한다). 나누기·덧대기·수정도 원본 행은 두고 이동·수정 기록만 더한다.
-// 예외는 사용자가 확인한 삭제(지식 remove, 채팅 문답 removeTurn)와 사용자가 고친 지식 제목(rename)뿐이다. 지도 모양(looks)과 연결선(links)은 고칠 수 있는 값이다.
+// 예외는 사용자가 확인한 삭제(지식 remove, 채팅 문답 removeTurn)와 사용자가 고친 지식 제목(rename), 앱이 켜 있는 동안의 되돌리기(undo)뿐이다.
+// 지도 모양(looks)과 연결선(links)은 고칠 수 있는 값이다.
 const Database = require('better-sqlite3');
 const { randomUUID } = require('node:crypto');
 
 const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'grades', 'node_grades', 'edits'];
 const TRIGGERS = TABLES.map((t) => ['update', 'delete'].map((op) =>
   `create trigger if not exists ${t}_no_${op} before ${op} on ${t} begin select raise(abort, 'append-only'); end;`).join('\n')).join('\n');
+const UNLOCK = TABLES.map((t) => `drop trigger ${t}_no_update; drop trigger ${t}_no_delete;`).join('');
+const TRACKED = [...TABLES, 'deletions', 'looks', 'group_parents', 'links']; // 되돌리기가 기록하는 표
 const SIDES = ['t', 'r', 'b', 'l'];
 const SCHEMA = `
 create table if not exists nodes(id text primary key, title text not null, parent_id text references nodes(id), created_at text not null);
@@ -66,6 +69,23 @@ function open(file) {
   db.exec(SCHEMA);
   // 선의 관계 이름(회차 18). 있던 선은 이름 없이 남는다
   if (!db.prepare('pragma table_info(links)').all().some((c) => c.name === 'name')) db.exec('alter table links add column name text');
+
+  // 되돌리기: 지도 작업(step)이 바꾼 행의 반대 SQL을 임시 표에 쌓는다. 지운 내용이 디스크에 남지 않게 메모리에만 두고, 앱을 끄면 사라진다
+  let step = null, count = 0;
+  const steps = []; // 되돌릴 수 있는 작업 {step, op, label}
+  db.pragma('temp_store = MEMORY');
+  db.function('undo_step', () => step);
+  db.exec('create temp table undo_log(step integer not null, sql text not null)');
+  TRACKED.forEach((t) => {
+    const cols = db.prepare(`pragma table_info(${t})`).all().map((c) => c.name);
+    const log = (op, sql, when = '') => db.exec(`create temp trigger undo_${t}_${op} after ${op} on main.${t} when undo_step() is not null ${when}
+      begin insert into undo_log values (undo_step(), ${sql}); end`);
+    log('insert', `'delete from ${t} where rowid = ' || new.rowid`);
+    log('update', `'update ${t} set ${cols.map((c) => `${c} = ' || quote(old.${c}) || '`).join(', ')} where rowid = ' || old.rowid`,
+      `and (${cols.map((c) => `old.${c} is not new.${c}`).join(' or ')})`);
+    log('delete', `'insert into ${t}(rowid, ${cols}) values (' || old.rowid || ', ' || ${cols.map((c) => `quote(old.${c})`).join(" || ', ' || ")} || ')'`);
+  });
+  const forgetUndo = () => { steps.length = 0; db.exec('delete from undo_log'); };
 
   const getNode = (nodeId) => db.prepare('select id, title, parent_id as parentId from current_nodes where id = ?').get(String(nodeId));
   const hasNode = (id) => !!getNode(id);
@@ -321,6 +341,8 @@ function open(file) {
   // 채팅에서 지운 문답: 같은 질문·답을 모든 지식에서 빼고, 문답이 남지 않은 지식은 지운다. 지운 지식 id를 돌려준다.
   const removeTurn = db.transaction((question, answer) => {
     const found = db.prepare('select id, node_id as nodeId from current_entries where question = ? and answer = ?').all(question, answer);
+    // 채팅에서 지운 내용이 되돌리기로 살아나지 않게, 지도나 되돌리기 기록에 있으면 기록을 비운다
+    if (found.length || db.prepare('select 1 from undo_log where instr(sql, quote(?)) and instr(sql, quote(?))').get(question, answer)) forgetUndo();
     if (!found.length) return [];
     const now = new Date().toISOString();
     let emptied;
@@ -427,12 +449,13 @@ function open(file) {
   });
 
   // 제목·문답만 따로 된 사본(상위·그룹·연결선·점검 결과 없음). 새 id를 같은 순서로 돌려준다
-  const copyNodes = db.transaction((items) => items.map(({ id, x, y }) => {
+  const copyNodes = db.transaction((items) => items.map(({ id, x, y, label: group }) => {
     const n = mustNode(id);
     const now = new Date().toISOString();
     const copy = addNode(n.title, null, now);
     getTimeline(n.id).forEach((e) => copyEntry(e.id, copy, now));
     place([{ id: copy, x, y }]);
+    if (group) setLabel(copy, group);
     return copy;
   }));
 
@@ -461,7 +484,64 @@ function open(file) {
     .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, nest, ungroup, copyNodes, removeMany, createNode, editEntry };
+  // 되돌릴 수 있는 지도 작업 [함수, 알림에 쓰는 이름]. 답 저장·채점·문답 수정·채팅 삭제는 여기 없다
+  const mapOps = {
+    setParent: [setParent, '연관 바꾸기'],
+    split: [split, '문답 분리'],
+    transfer: [transfer, ({ copy }) => (copy ? '문답 복사' : '문답 이동')],
+    merge: [merge, '합치기'],
+    remove: [remove, ({ nodeId }) => `「${getNode(nodeId)?.title}」 삭제`],
+    removeMany: [removeMany, (ids) => `지식 ${ids.length}개 삭제`],
+    rename: [rename, '제목 수정'],
+    place: [place, '이동'],
+    resetPlaces: [resetPlaces, (items) => (items.length ? '정렬 되돌리기' : '전체 새로 정렬')],
+    label: [label, '그룹 변경'],
+    link: [link, '선 긋기'],
+    unlink: [unlink, '선 삭제'],
+    nameLink: [nameLink, '선 이름'],
+    relocate: [relocate, '저장 위치 바꾸기'],
+    arrange: [arrange, '그룹 변경'],
+    nest: [nest, '그룹 중첩'],
+    ungroup: [ungroup, '그룹 풀기'],
+    copyNodes: [copyNodes, '붙여넣기'],
+    createNode: [createNode, '노드 추가'],
+  };
+  // 한 번의 사용자 작업 = 한 트랜잭션 = ⌘Z 한 번
+  const undoable = (op, fn, label) => (...args) => {
+    const text = typeof label === 'function' ? label(...args) : label;
+    step = ++count;
+    try {
+      const result = db.transaction(fn)(...args);
+      if (db.prepare('select 1 from undo_log where step = ?').get(step)) steps.push({ step, op, label: text });
+      return result;
+    } finally { step = null; }
+  };
+  const ops = Object.fromEntries(Object.entries(mapOps).map(([op, [fn, label]]) => [op, undoable(op, fn, label)]));
+  // 여러 작업을 한 번에 하고 한 번에 되돌린다. calls: [[작업, ...인자]]
+  const batch = undoable('batch', (calls) => calls.map(([op, ...args]) => {
+    if (!Object.hasOwn(mapOps, op)) throw new Error(`unknown op: ${op}`);
+    return mapOps[op][0](...args);
+  }), (_calls, label) => String(label));
+  // 마지막 지도 작업을 되돌린다. 없으면 null. 그 뒤에 더한 문답·점검이 기대고 있으면 아무것도 지우지 않고 failed
+  const undo = () => {
+    const last = steps.pop();
+    if (!last) return null;
+    let failed = false;
+    try {
+      db.transaction(() => {
+        db.exec(UNLOCK);
+        db.prepare('select sql from undo_log where step = ? order by rowid desc').all(last.step).forEach((r) => db.exec(r.sql));
+        db.exec(TRIGGERS);
+      })();
+    } catch (e) {
+      if (!String(e.code).startsWith('SQLITE_CONSTRAINT')) { steps.push(last); throw e; }
+      failed = true;
+    }
+    db.prepare('delete from undo_log where step = ?').run(last.step);
+    return { op: last.op, label: last.label, failed };
+  };
+
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, batch, undo };
 }
 
 module.exports = { open };

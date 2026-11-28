@@ -13,7 +13,7 @@ button{cursor:pointer}
 ::-webkit-scrollbar-thumb:hover{background-color:var(--sel)}
 button:disabled{cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-:is(.side,.chat,.bar,.page,.cell,.pop,.spot) svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:is(.side,.tree,.chat,.bar,.page,.cell,.pop,.spot,.cut) svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .app{height:100%;display:grid;grid-template-columns:var(--side-w) 5px minmax(0,1fr);min-height:0}
 .side{background:var(--side);display:flex;flex-direction:column;gap:2px;padding:4px 10px 12px;overflow:hidden}
 /* 제목 줄 대신 창을 끄는 띠 */
@@ -49,12 +49,13 @@ button:disabled{cursor:not-allowed}
 #d1{width:auto;justify-self:stretch;background:var(--side);border-right:1px solid var(--divider)}
 #d1:hover{border-right:2px solid var(--line)}
 #d1:focus-visible{border-right:3px solid var(--accent)}
-#d2{margin-top:calc(-1 * var(--title))}
+#d2,#d3{margin-top:calc(-1 * var(--title))}
+.tree.min+#d3{visibility:hidden}
 .main{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;padding-top:var(--title)}
 /* min()·%는 좁은 창에서 채팅이 잘리지 않게 한다 */
-.main.open{grid-template-columns:minmax(min(360px,50%),1fr) 5px clamp(min(320px,45%),calc(var(--chat-w) + var(--freed,0px)),max(min(320px,45%),calc(100% - 365px)))}
+.main.open{grid-template-columns:minmax(0,var(--tree-w)) 5px minmax(min(360px,50%),1fr) 5px clamp(min(320px,45%),calc(var(--chat-w) + var(--freed,0px)),max(min(320px,45%),calc(100% - 370px - var(--tree-w))))}
 /* 접은 채팅: 접은 메뉴와 같은 폭의 띠에 버튼만 남긴다 */
-.main.open.folded{grid-template-columns:minmax(0,1fr) var(--rail-w)}
+.main.open.folded{grid-template-columns:minmax(0,var(--tree-w)) 5px minmax(0,1fr) var(--rail-w)}
 .folded .chat{margin-top:calc(-1 * var(--title));border-left:1px solid var(--divider)}
 .folded .chat>*{display:none!important}
 /* 채팅 */
@@ -159,6 +160,22 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .cb li.act{background:var(--hover)}
 .cb li svg{visibility:hidden}
 .cb li[aria-selected=true] svg{visibility:visible;color:var(--accent)}
+/* 지도 왼쪽의 트리 메뉴. 머리의 버튼은 메뉴 접기 버튼과 같은 높이 */
+.tree{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin-top:calc(-1 * var(--title));padding:4px 0 8px;background:#202020}
+.thead{position:relative;z-index:10;display:flex;flex:none;justify-content:space-between;align-items:center;padding:0 8px}
+.thead>*{-webkit-app-region:no-drag}
+.app.min .thead{padding-top:48px}
+.tree.min .thead{flex-direction:column;justify-content:flex-start;gap:4px;padding-inline:0}
+.tbody{flex:1;min-height:0;overflow:auto;padding:8px 10px}
+.tbody ul{list-style:none;margin:0;padding:0}
+.tbody ul ul{margin-left:7px;padding-left:10px;border-left:1px solid var(--line)}
+.tn{display:flex;align-items:center;gap:7px;width:100%;min-height:30px;padding:2px 6px;border:0;background:none;border-radius:var(--ctl);text-align:left}
+.tn:hover:not(:disabled){background:var(--hover)}
+.tn:disabled{cursor:default}
+.tn.on{background:var(--line);color:var(--accent)}
+.tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .tn svg{width:15px;height:15px;color:var(--mute)}
+.tree .tn.g svg{color:var(--accent)}
 /* 지도 */
 /* 지도는 창 위까지 올려 오른쪽 위 버튼을 메뉴 접기 버튼 높이에 맞춘다 */
 .map{position:relative;overflow:hidden;background:var(--bg);touch-action:none;margin-top:calc(-1 * var(--title))}
@@ -179,6 +196,11 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__handle::after{content:"";position:absolute;inset:-4px}
 .map :is(.react-flow__node:hover .react-flow__handle,.react-flow__handle.connectingfrom,.react-flow__handle.connectingto){opacity:1}
 .react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
+/* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
+.map .react-flow__edge{cursor:pointer}
+.map .react-flow__edge-interaction{stroke-width:calc(18px*var(--k,1))}
+.map .react-flow__edge:hover .react-flow__edge-path{stroke:var(--ink);stroke-width:2;opacity:1}
+.map .react-flow__edge.link:hover .react-flow__edge-path{stroke:var(--link);stroke-width:calc(4.5px*var(--k,1))}
 /* 연관선: 파랑 둥근 점선. --k(화면 1px의 지도 길이)로 굵기·이름을 배율과 상관없게. 평소 흐리게, 고른 지식의 선만 진하게 */
 .react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path,.merged line{stroke:var(--link);stroke-linecap:round;stroke-width:calc(3px*var(--k,1));stroke-dasharray:.1px calc(7.2px*var(--k,1))}
 .react-flow__edge.link .react-flow__edge-path{opacity:.3}
@@ -186,21 +208,22 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
 .react-flow__edge.link.strong .react-flow__edge-textwrapper{opacity:1}
 .react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
+.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent);stroke-width:calc(3px*var(--k,1));opacity:1}
+.map .react-flow__edge.link.sel .react-flow__edge-path{stroke-width:calc(6px*var(--k,1))}
+.cut{position:absolute;z-index:1001;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--accent);border-radius:50%;background:var(--deep);color:var(--accent);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1))}
+.cut.nopan svg{width:14px;height:14px}
 /* 접힌 끝이 있는 연관선: 합친 선(원·상자 뒤)과 개수 */
 .merged{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;z-index:-1;pointer-events:none}
 .merged line{stroke-width:calc(4px*var(--k,1));stroke-dasharray:.1px calc(9.6px*var(--k,1))}
 .merged line.strong{stroke-width:calc(6px*var(--k,1));stroke-dasharray:.1px calc(14.4px*var(--k,1))}
 .count{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:calc(18px*var(--k,1));height:calc(18px*var(--k,1));font-size:calc(12px*var(--k,1));line-height:1;background:var(--bg);border:calc(1.5px*var(--k,1)) solid var(--link);border-radius:50%;pointer-events:none}
-/* 40% 아래에서 접힌 상자(그룹)·이름표(그룹 없는 가지) */
-.fold{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;line-height:1.35;background:var(--box);pointer-events:all;cursor:pointer;touch-action:none}
-.fold span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.fold.group{border:calc(1.5px*var(--k,1)) dashed var(--accent);border-radius:14px}
-.fold.group span:not(.name){font-size:.8em}
-.fold.pill{border:calc(1.5px*var(--k,1)) solid var(--mute);border-radius:calc(12px*var(--k,1));font-size:calc(11px*var(--k,1))}
-.fold.pill .name{font-size:calc(13px*var(--k,1));padding:0 calc(6px*var(--k,1))}
+/* 점선 두께: 크롬은 테두리 두께를 정수 px로 내려 일부 배율에서 변이 흐려진다. 올림으로 화면 1.5px 이상 */
+/* 접힌 그룹 상자. 글자는 화면에서 배율에 따라 조금씩 커지고(--gfs), 작은 상자는 글자가 밖으로 넘친다 */
+.fold{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;line-height:1.35;background:var(--box);pointer-events:all;cursor:pointer;touch-action:none;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--accent);border-radius:14px;font-size:calc(var(--gfs,15px)*var(--k,1))}
+.fold span:not(.name){font-size:calc((var(--gfs,15px) - 2px)*var(--k,1))}
 .fold.hit{border-color:var(--accent);border-width:calc(3px*var(--k,1))}
 .fold.dim{opacity:.3}
-.fold.group .name,.fold .found{color:var(--accent)}
+.fold .name,.fold .found{color:var(--accent)}
 .fold .n{color:var(--mute)}
 .fold .bad{color:var(--err)}
 .node{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:104px;height:104px;padding:10px;word-break:keep-all;overflow-wrap:anywhere;background:var(--box);border:1.5px solid var(--line);border-radius:50%;text-align:center}
@@ -222,11 +245,15 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 좁은 지도에서 오른쪽 위 버튼들과 겹치지 않게 그 아래에 둔다 */
 .practice{position:absolute;left:10px;top:50px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 4px 4px 14px;background:var(--box);border:1px solid var(--accent);border-radius:var(--node);z-index:3;-webkit-app-region:no-drag}
 /* 그룹 테두리: 이름과 가장자리만 잡힌다 */
-.grp{position:absolute;border:1.5px dashed var(--accent);border-radius:14px;pointer-events:none}
+.grp{position:absolute;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--accent);border-radius:14px;pointer-events:none}
+.grp.on{border-style:solid;background:#d9775714}
 .grp i{position:absolute;pointer-events:all;cursor:move;touch-action:none;font-style:normal}
 .grp i.t,.grp i.b{left:0;right:0;height:14px}.grp i.t{top:-7px}.grp i.b{bottom:-7px}
 .grp i.l,.grp i.r{top:0;bottom:0;width:14px}.grp i.l{left:-7px}.grp i.r{right:-7px}
-.grp i.name{left:14px;top:-13px;padding:0 8px;background:var(--bg);color:var(--accent);font-size:12px;line-height:24px;white-space:nowrap}
+.grp i.name{left:14px;top:calc(var(--gfs,15px)*var(--k,1)*-.7);padding:0 calc(8px*var(--k,1));border-radius:calc(4px*var(--k,1));background:var(--bg);color:var(--accent);font-size:calc(var(--gfs,15px)*var(--k,1));line-height:1.4;white-space:nowrap}
+.grp i.name.on{background:var(--accent);color:var(--bg)}
+#groupBar{position:absolute;left:50%;top:auto;bottom:104px;transform:translateX(-50%);z-index:6;width:max-content;max-width:calc(100% - 24px)}
+#groupBar input{width:150px;height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--ctl)}
 .react-flow__edge-text{fill:var(--ink);font-size:12px}
 .react-flow__edge-textbg{fill:var(--bg)}
 /* 위 왼쪽의 선택 줄·바꾸기 줄·복습 상태 줄은 겹치지 않게 세로로 쌓는다 */
@@ -269,7 +296,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tplDlg .row .btn{flex:none}
 .react-flow__node.selected .node{border-color:var(--accent);box-shadow:0 0 0 .5px var(--accent)} /* 1.5 + 0.5 = 2px, 크기는 그대로 */
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
-.tip p{margin:0;font-size:var(--fs);line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.tip p{margin:0;font-size:12px;line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .empty{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
 .empty h2{margin:0;font-size:20px}
 .empty p{margin:0;color:var(--mute)}
@@ -279,6 +306,14 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .bar>*{-webkit-app-region:no-drag}
 #mapbar .btn:not(:disabled){background:var(--box)}
 #mapbar .btn:hover:not(:disabled){background:var(--hover)}
+/* 아이콘 버튼: 닫기처럼 테두리·바탕 없이. 설명은 마우스를 올리면 바로 */
+.ib{position:relative;display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;background:none;border-radius:var(--ctl);color:var(--mute)}
+.ib:hover:not(:disabled){background:var(--hover)}
+.ib.on:not(:disabled),.ib[aria-pressed=true]{color:var(--accent)}
+.ib:disabled :is(svg,b){opacity:.4}
+.ib b{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border:1px solid var(--line);border-radius:8px;background:var(--deep);color:var(--ink);font-size:11px;line-height:14px}
+.ib::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);right:0;z-index:9;padding:8px 12px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);color:var(--ink);font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .08s}
+.ib:hover::after,.ib:focus-visible::after{opacity:1}
 .spot{width:min(560px,calc(100% - 32px));margin:18vh auto auto;padding:0;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 60px #000a}
 .spot::backdrop{background:#0004}
 .spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
@@ -297,14 +332,13 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .x:hover{background:var(--hover)}
 .x:disabled{background:none;opacity:.4}
 .tl{list-style:none;margin:0;padding:16px 14px;overflow:auto;display:flex;flex-direction:column;gap:16px}
-.tl>li{border-left:2px solid var(--line);padding-left:12px}
 .ehead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tools{display:flex;flex:none;gap:2px}
 .tools .x{width:30px;height:30px}
 .badge{color:var(--accent)}
 .tl small{color:var(--mute);font-size:var(--fs)}
-.tl .q{margin:4px 0 0}
-.tl .a{margin-top:6px}
+.tl .q{margin:4px 0 8px;padding:10px 16px;background:var(--box);border-left:3px solid var(--accent);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tl .a{margin-top:6px;padding-left:19px}
 /* 답 속 목록 기호: 1단계 •, 2단계 -, 3단계부터 · */
 .tl .md ul{list-style-type:disc}
 .tl .md :is(ul,ol) ul{list-style-type:"- "}
@@ -315,7 +349,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .page h1{margin:0;font-size:20px}
 .page .tl{padding:20px 0;overflow:visible}
 .page .a{line-height:1.8;overflow-wrap:anywhere}
-.acts{display:flex;flex-wrap:wrap;gap:8px}
 .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .tl .reveal{display:block;margin-top:6px}
 .grade{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
@@ -326,8 +359,14 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 #titleRow>span:first-child{flex:1}
 .page.turn-now{padding-bottom:80px}
 .reviewFoot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:flex-end;padding:10px 20px;background:var(--bg);border-top:1px solid var(--line)}
-.tl>li.grp{border:0;padding:0}
-.tl .sub{margin:8px 0 0;font-size:16px}
+.tl>li.subhead{border-top:1px solid var(--divider);padding-top:10px}
+.tl .sub{margin:0;font-size:16px}
+.sub button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 6px;border:0;background:none;border-radius:var(--ctl);text-align:left}
+.sub button:hover:not(:disabled){background:var(--hover)}
+.sub button:disabled{cursor:default}
+.sub i{font-style:normal;color:var(--mute)}
+.sub span{min-width:0;overflow-wrap:anywhere}
+.sub small{margin-left:auto;flex:none}
 /* 연관 지식 목록과 옆 칸 */
 .rel{margin-top:14px;display:flex;flex-direction:column;gap:4px}
 .rel>small{color:var(--mute);font-size:var(--fs)}
@@ -351,7 +390,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .cell .rel{margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid var(--divider)}
 .cell .tl{padding:0;overflow:visible}
 .cell .a{line-height:1.8;overflow-wrap:anywhere}
-#mergeForm{margin-top:14px}
 .pop #reparentForm{flex-direction:column;align-items:stretch;gap:10px;width:280px;padding:8px}
 .note{margin:0;font-size:var(--fs);color:var(--mute)}
 .entryForm{margin:8px 0;background:var(--bg)}

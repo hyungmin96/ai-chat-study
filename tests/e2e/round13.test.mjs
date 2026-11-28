@@ -265,33 +265,6 @@ async function openKp(app, page, title) {
 const shown = async (kp, cls) => (await kp.locator(`#kpList .${cls}:visible`).allInnerTexts()).map((t) => t.trim());
 const reveal = (kp) => kp.locator('#kpList').getByRole('button', { name: '답 보기', exact: true });
 
-test('T43 점검 토글: 답을 숨기고 문답별 답 보기로 그 답만 펼치며, 끄면 모두 펼친다(AI 호출 없음)', O, () => withApp(async ({ sb, app, page }) => {
-  await seed(page, QUIZ);
-  const kp = await openKp(app, page, '점검할 지식');
-  const toggle = kp.locator('#kpQuiz');
-  assert.equal((await toggle.innerText()).trim(), '점검');
-  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
-  assert.deepEqual(await shown(kp, 'a'), ['첫째 답', '둘째 답', '셋째 답']);
-  assert.equal(await reveal(kp).count(), 0);
-
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(await shown(kp, 'a'), []);
-  assert.deepEqual(await shown(kp, 'q'), ['첫째 질문', '둘째 질문', '셋째 질문']);
-  assert.equal(await reveal(kp).count(), 3);
-
-  const li = kp.locator('#kpList > li');
-  await li.nth(1).getByRole('button', { name: '답 보기', exact: true }).click();
-  assert.deepEqual(await shown(kp, 'a'), ['둘째 답']);
-  for (const i of [0, 2]) assert.equal(await li.nth(i).getByRole('button', { name: '답 보기', exact: true }).isVisible(), true);
-
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
-  assert.deepEqual(await shown(kp, 'a'), ['첫째 답', '둘째 답', '셋째 답']);
-  assert.equal(await reveal(kp).count(), 0);
-  assert.equal(calls(sb).length, 0);
-}));
-
 test('T44 점검 토글: 선으로 비친 문답도 숨기고, 다시 켜면 펼쳤던 답도 다시 숨는다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, [...QUIZ, ['이어 준 지식', [['비친 질문', '비친 답']]]]);
   await page.evaluate(([source, target]) => window.api.link({ source, target, sourceHandle: 'r', targetHandle: 'l' }),

@@ -82,6 +82,16 @@ async function texts(locator, want, ms = 3000) {
   await until(async () => isDeepStrictEqual(got = (await locator.allInnerTexts()).map((t) => t.trim()), want), '', ms).catch(() => {});
   return got;
 }
+/** 그 지식을 복습 차례로 둔다: 다음에 여는 창은 답을 가린 점검 창이다 */
+const review = (page, title) => page.evaluate(async (t) => {
+  const n = (await window.api.listMap()).nodes.find((x) => x.title === t);
+  await window.api.review({ ids: [n.id], step: '1/1' });
+}, title);
+/** 접힌 하위 지식 제목 줄을 모두 편다 */
+async function expand(kp) {
+  const folded = kp.locator('#kpList h2.sub button[aria-expanded=false]');
+  while (await folded.count()) await folded.first().click();
+}
 const shown = (kp, sel) => kp.locator(`#kpList ${sel}:visible`);
 const reveal = (kp) => kp.locator('#kpList').getByRole('button', { name: '답 보기', exact: true });
 /** 지식 창에서 그 질문의 문답 칸 */
@@ -99,14 +109,16 @@ test('T45 물결표 하나는 채팅 답·지식 창·점검에서 글자 그대
   for (const part of TILDE_SHOWN) assert.ok(chat.includes(part), `채팅 답에 없음: ${part}\n${chat}`);
   assert.equal(await page.locator('#log .ai del').count(), 0);
 
-  const kp = await openKp(app, page, '물주기 기간');
+  let kp = await openKp(app, page, '물주기 기간');
   const check = async (where) => {
     const text = await kp.locator('#kpList .a').innerText();
     for (const part of TILDE_SHOWN) assert.ok(text.includes(part), `${where}에 없음: ${part}\n${text}`);
     assert.equal(await kp.locator('#kpList del').count(), 0, where);
   };
   await check('지식 창');
-  await kp.click('#kpQuiz');
+  await kp.close();
+  await review(page, '물주기 기간');
+  kp = await openKp(app, page, '물주기 기간');
   await reveal(kp).click();
   await check('점검');
 }));
@@ -196,21 +208,19 @@ test('T49 하위 가지 포함: 자기 문답 뒤에 자손 문답을 깊이 우
   assert.equal(calls(sb).length, 0);
 }));
 
-test('T50 하위 가지 포함과 점검을 함께 켜면 자손 답까지 숨고 답 보기로 하나씩 펼친다', O, () => withApp(async ({ app, page }) => {
+test('T50 점검 창에서는 편 자손 답까지 숨고 답 보기로 하나씩 펼친다', O, () => withApp(async ({ app, page }) => {
   await seed(page, TREE);
+  await review(page, '뿌리 지식');
   const kp = await openKp(app, page, '뿌리 지식');
-  await kp.click('#kpQuiz');
-  await kp.click('#kpTree');
+  await expand(kp);
   assert.deepEqual(await texts(shown(kp, '.a'), []), []);
   assert.equal(await reveal(kp).count(), 6);
   await entry(kp, '손자 질문').getByRole('button', { name: '답 보기', exact: true }).click();
   assert.deepEqual(await texts(shown(kp, '.a'), ['손자 답']), ['손자 답']);
   assert.equal(await reveal(kp).count(), 5);
-  await kp.click('#kpQuiz');
-  assert.deepEqual(await texts(shown(kp, '.a'), TREE_A), TREE_A);
 }));
 
-test('T51 하위 가지가 없거나 지워졌으면 켜도 자기 문답만 보인다', O, () => withApp(async ({ app, page }) => {
+test('T51 하위 가지가 없거나 지워졌으면 자기 문답만 보인다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, TREE);
   await remove(page, ids['손자 지식']);
   await remove(page, ids['자식 하나']);
@@ -218,9 +228,7 @@ test('T51 하위 가지가 없거나 지워졌으면 켜도 자기 문답만 보
   await page.reload();
   await page.locator('#q').waitFor();
   const kp = await openKp(app, page, '뿌리 지식');
-  await kp.click('#kpTree');
   await sleep(500);
-  assert.equal(await kp.locator('#kpTree').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await texts(shown(kp, '.q'), OWN_Q), OWN_Q);
   assert.equal(await kp.locator('#kpList h2.sub').count(), 0);
 }));
@@ -240,12 +248,10 @@ async function flagged(kp, q, want) {
   await until(async () => (got = (await entry(kp, q).locator('.meta').innerText()).includes('헷갈림')) === want, '', 3000).catch(() => {});
   return got;
 }
-/** 점검을 새로 켜고 그 문답의 답을 펼쳐 알았어(.know)·헷갈려(.unsure)를 누른다 */
+/** 점검 창에서 그 문답의 답을 펼치고(이미 펼쳤으면 그대로) 알았어(.know)·헷갈려(.unsure)를 누른다 */
 async function judge(kp, q, cls) {
-  const quiz = kp.locator('#kpQuiz');
-  if (await quiz.getAttribute('aria-pressed') === 'true') await quiz.click();
-  await quiz.click();
-  await entry(kp, q).getByRole('button', { name: '답 보기', exact: true }).click();
+  const hidden = entry(kp, q).getByRole('button', { name: '답 보기', exact: true });
+  if (await hidden.count()) await hidden.click();
   await entry(kp, q).locator(`.${cls}`).click();
 }
 
@@ -253,8 +259,8 @@ test('T52 헷갈려를 누르면 노드와 문답에 표시되고 다시 켜도 
   const sb = sandbox();
   await withApp(async ({ app, page }) => {
     await seed(page, STUDY);
+    await review(page, '점검 지식');
     const kp = await openKp(app, page, '점검 지식');
-    await kp.click('#kpQuiz');
     assert.equal(await kp.locator('.know, .unsure').count(), 0, '답을 펼치기 전에는 버튼이 없다');
     await entry(kp, '둘째 질문').getByRole('button', { name: '답 보기', exact: true }).click();
     assert.equal(await kp.locator('.know:visible, .unsure:visible').count(), 2);
@@ -269,6 +275,7 @@ test('T52 헷갈려를 누르면 노드와 문답에 표시되고 다시 켜도 
   await withApp(async ({ app, page }) => {
     await openMap(page);
     assert.deepEqual(await weak(page, ['점검 지식']), ['점검 지식']);
+    await review(page, '점검 지식');
     const kp = await openKp(app, page, '점검 지식');
     assert.equal(await flagged(kp, '둘째 질문', true), true);
     await judge(kp, '둘째 질문', 'know');
@@ -367,8 +374,9 @@ test('T55 grade(entryId, result): 없는 문답·잘못된 값·빠진 인자는
 
 test('T56 하위 가지 포함에서 누른 결과는 그 자손 노드에만 표시되고 지도 검색 강조와 함께 남는다', O, () => withApp(async ({ app, page }) => {
   await seed(page, TREE);
+  await review(page, '뿌리 지식');
   const kp = await openKp(app, page, '뿌리 지식');
-  await kp.click('#kpTree');
+  await expand(kp);
   await judge(kp, '손자 질문', 'unsure');
   assert.equal(await flagged(kp, '손자 질문', true), true);
   assert.equal(await flagged(kp, '뿌리 질문1', false), false);

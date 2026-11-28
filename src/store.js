@@ -17,6 +17,7 @@ create table if not exists grades(id integer primary key autoincrement, entry_id
 create table if not exists node_grades(id integer primary key autoincrement, node_id text not null references nodes(id), result text not null, created_at text not null);
 create table if not exists deletions(node_id text primary key references nodes(id), created_at text not null);
 create table if not exists looks(node_id text primary key references nodes(id), x real, y real, z integer, label text);
+create table if not exists group_parents(name text primary key, parent text not null);
 create table if not exists links(source text not null references nodes(id), target text not null references nodes(id), source_side text not null, target_side text not null, primary key(source, target));
 ${TRIGGERS}
 drop view if exists current_nodes;
@@ -92,8 +93,23 @@ function open(file) {
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
-    return { nodes, edges, links };
+    const groups = [...groupTree(nodes.map((n) => n.label))].map(([name, parent]) => ({ name, parent }));
+    return { nodes, edges, links, groups };
   }
+
+  // 그룹의 상위 그룹(이름 → 상위). tree는 지식이 있는 그룹과 그 상위만, 상위가 없으면 ''
+  const parents = () => new Map(db.prepare('select name, parent from group_parents').all().map((r) => [r.name, r.parent]));
+  const groupTree = (labels, up = parents()) => {
+    const tree = new Map();
+    labels.forEach((label) => { for (let g = label; g && !tree.has(g); g = up.get(g)) tree.set(g, up.get(g) || ''); });
+    return tree;
+  };
+  const liveGroups = () => groupTree(db.prepare('select l.label from current_nodes n join looks l on l.node_id = n.id order by n.ord').all().map((r) => r.label));
+  const setAbove = (name, parent) => (parent
+    ? db.prepare('insert into group_parents(name, parent) values (?, ?) on conflict(name) do update set parent = excluded.parent').run(name, parent)
+    : db.prepare('delete from group_parents where name = ?').run(name));
+  // 지식이 남지 않은 그룹의 기록은 지운다(같은 이름을 다시 만들 때 옛 상위가 살아나지 않게)
+  const prune = () => { const live = liveGroups(); parents().forEach((_p, name) => { if (!live.has(name)) setAbove(name, ''); }); };
 
   // 지식에 붙어 있는 문답. from: 옮겨 온 문답이면 원래 있던 지식의 제목
   const getTimeline = (nodeId) =>
@@ -208,6 +224,7 @@ function open(file) {
     });
     db.prepare('delete from links where source = ? or target = ?').run(s.id, s.id);
     db.prepare('insert into merges(from_node, into_node, created_at) values (?, ?, ?)').run(s.id, t.id, now);
+    prune();
     return t.id;
   });
 
@@ -234,6 +251,7 @@ function open(file) {
     db.prepare('delete from links where source = ? or target = ?').run(id, id);
     db.prepare('delete from looks where node_id = ?').run(id);
     db.prepare('insert into deletions(node_id, created_at) values (?, ?)').run(id, now);
+    prune();
   };
 
   // 지식과 그 문답을 완전히 지운다. spread면 다른 지식에 간 복사본(질문·답이 같고 나중에 생긴 문답)도 지운다.
@@ -317,6 +335,7 @@ function open(file) {
       setParent(from, to);
       setLabel(from, labelOf(to));
       db.prepare('update looks set x = null, y = null where node_id = ?').run(from);
+      prune();
       return from;
     }
     if (from === to) throw new Error('same node');
@@ -329,14 +348,51 @@ function open(file) {
     return id;
   });
 
-  // 그룹 묶기·되돌리기: 자리(x, y 둘 다 없으면 자동 배치)와 그룹을 한 번에 놓는다. 사라진 지식은 건너뛴다
-  const arrange = db.transaction((items) => items.forEach(({ id, x, y, label: text }) => {
-    const auto = x == null && y == null;
-    if (!auto && (!Number.isFinite(x) || !Number.isFinite(y))) throw new Error('bad position');
-    if (!hasNode(id)) return;
-    setLabel(String(id), text);
-    db.prepare('update looks set x = ?, y = ? where node_id = ?').run(auto ? null : x, auto ? null : y, String(id));
-  }));
+  // 그룹 묶기·되돌리기: 자리(x, y 둘 다 없으면 자동 배치)와 그룹을 한 번에 놓는다. 사라진 지식은 건너뛴다.
+  // groups가 있으면(되돌리기) 그룹의 상위도 그때 모양으로 바꾼다
+  const arrange = db.transaction((items, groups) => {
+    items.forEach(({ id, x, y, label: text }) => {
+      const auto = x == null && y == null;
+      if (!auto && (!Number.isFinite(x) || !Number.isFinite(y))) throw new Error('bad position');
+      if (!hasNode(id)) return;
+      setLabel(String(id), text);
+      db.prepare('update looks set x = ?, y = ? where node_id = ?').run(auto ? null : x, auto ? null : y, String(id));
+    });
+    if (groups) {
+      const up = new Map(groups.map((g) => [String(g.name), String(g.parent || '')]));
+      db.prepare('delete from group_parents').run();
+      up.forEach((parent, name) => {
+        for (let g = parent, steps = 0; g; g = up.get(g)) if (++steps > up.size) throw new Error('bad groups');
+        setAbove(name, parent);
+      });
+    }
+    prune();
+  });
+
+  // 그룹들을 target 그룹 안으로 넣는다. 새 이름이면 같은 상위의 그룹만 묶고 새 그룹이 그 자리의 한 단계 위가 된다
+  const nest = db.transaction((names, target) => {
+    const live = liveGroups();
+    const to = String(target || '').trim().slice(0, 30);
+    if (!to || !Array.isArray(names) || !names.length || !names.every((n) => live.has(n))) throw new Error('bad groups');
+    if (live.has(to)) {
+      for (let g = to; g; g = live.get(g)) if (names.includes(g)) throw new Error('cannot nest into itself');
+    } else {
+      const parent = live.get(names[0]);
+      if (names.some((n) => live.get(n) !== parent)) throw new Error('different parents');
+      setAbove(to, parent);
+    }
+    names.forEach((n) => setAbove(n, to));
+    prune();
+  });
+  // 그룹 하나만 없앤다. 안의 그룹과 지식은 한 단계 위로
+  const ungroup = db.transaction((name) => {
+    const live = liveGroups();
+    if (!live.has(name)) throw new Error('no such group');
+    const parent = live.get(name);
+    live.forEach((p, child) => { if (p === name) setAbove(child, parent); });
+    db.prepare('update looks set label = ? where label = ?').run(parent || null, name);
+    setAbove(name, '');
+  });
 
   // 제목·문답·상위하위 모양만 따로 된 사본으로 만든다. items는 상위가 하위보다 앞. 새 id를 같은 순서로 돌려준다
   const copyNodes = db.transaction((items, group) => {
@@ -366,7 +422,7 @@ function open(file) {
     place(items.filter((i) => hasNode(i.id)));
   });
   // 그룹 이름. 빈 값이면 뺀다
-  const label = db.transaction((ids, text) => ids.forEach((id) => setLabel(mustNode(id).id, text)));
+  const label = db.transaction((ids, text) => { ids.forEach((id) => setLabel(mustNode(id).id, text)); prune(); });
 
   const link = ({ source, target, sourceHandle, targetHandle }) => {
     const a = mustNode(source).id, b = mustNode(target).id;
@@ -379,7 +435,7 @@ function open(file) {
     .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, copyNodes, removeMany };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, setParent, split, transfer, merge, hasNode, remove, removeTurn, saved, rename, place, resetPlaces, label, link, unlink, nameLink, relocate, arrange, nest, ungroup, copyNodes, removeMany };
 }
 
 module.exports = { open };

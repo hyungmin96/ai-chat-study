@@ -66,7 +66,7 @@ async function openMap(page) {
 }
 const node = (page, title) => page.locator('.react-flow__node').filter({ has: page.locator('b', { hasText: new RegExp(`^${title}$`) }) });
 const start = (page) => page.locator('#reviewStart');
-const startText = (page, want) => eq(async () => (await start(page).innerText()).trim(), want, '`#reviewStart` 문구');
+const startText = (page, want) => eq(() => start(page).getAttribute('aria-label'), want, '`#reviewStart` 이름');
 const bar = (page) => page.locator('#review');
 const barText = (page, re) => until(async () => re.test(await bar(page).innerText()), `#review ${re}`, 5000);
 const choices = (page) => page.locator('#reviewChoose button').allInnerTexts().then((l) => l.map((t) => t.trim()));
@@ -80,7 +80,7 @@ async function win(app, title) {
   return w;
 }
 const closed = (app) => eq(async () => wins(app).length, 0, '지식 창이 닫혀야 한다');
-const quiz = (w) => w.locator('#kpQuiz').getAttribute('aria-pressed');
+const quiz = async (w) => String(await w.locator('#kpUnsure').count() === 1); // 점검 창에만 있는 버튼
 
 test('T89 22 예정일 계산: 3→7→14→30, 헷갈리면 다음 날, 이른 알았어·같은 날 정정', O, () => withApp(async ({ sb, page }) => {
   await seed(sb, page, [

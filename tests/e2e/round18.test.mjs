@@ -150,6 +150,7 @@ test('T74 저장 위치 바꾸기: 덧붙인 답은 그 문답 하나만 옮기�
 }));
 
 test('T75 저장 위치 바꾸기: Esc 취소, 덧붙임으로 합치면 연결선이 이름과 함께 가고 대상의 선이 남는다', O, () => withApp(async ({ sb, page }) => {
+  await page.evaluate(() => localStorage.setItem('treeMin', 'true')); // 트리를 접어 지도를 넓게
   const ids = await seed(page, [['씨'], ['디'], ['대상']]);
   respond(sb, '합칠 답', { placement: { mode: 'new', targetId: null, title: '엑스' } });
   const turn = await ask(page, '엑스 질문', '합칠 답');
@@ -330,7 +331,7 @@ test('T83 연결 없음: 상위·하위·연결선이 없는 지식만 강조하
   await link(page, ids['이은'], ids['상위']);
   await reload(page);
   await openMap(page);
-  await text(page.locator('#lonely'), /^연결 없음 2$/, '개수');
+  await eventually(async () => (await page.getAttribute('#lonely', 'aria-label')) === '연결 없음 2', '개수');
   await page.click('#lonely');
   assert.equal(await page.getAttribute('#lonely', 'aria-pressed'), 'true');
   await sleep(300);
@@ -345,7 +346,7 @@ test('T83 연결 없음: 상위·하위·연결선이 없는 지식만 강조하
 test('T84 연결 없음 0개면 버튼 비활성', O, () => withApp(async ({ page }) => {
   await seed(page, [['상위'], ['하위', '상위']]);
   await openMap(page);
-  await text(page.locator('#lonely'), /^연결 없음 0$/, '개수');
+  await eventually(async () => (await page.getAttribute('#lonely', 'aria-label')) === '연결 없음 0', '개수');
   assert.ok(await page.locator('#lonely').isDisabled());
 }));
 
@@ -400,6 +401,7 @@ test('T86 복사: 자기 그룹은 대상에 없고, 새 이름이 비면 거절
 
 test('T87 원형 지식: 지름 104, 제목 3줄, 간격, 채점 버튼은 원 아래', O, () => withApp(async ({ page }) => {
   const long = '왜 느린 시작은 혼잡 창을 지수적으로 늘리는지에 대한 아주 긴 지식 제목 하나';
+  await page.evaluate(() => localStorage.setItem('treeMin', 'true')); // 트리를 접어 지도를 넓게
   const ids = await seed(page, [['첫째'], [long, '첫째'], ['둘째']]);
   await openMap(page);
   const shape = await node(page, '첫째').locator('.node').evaluate((el) => [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius]);

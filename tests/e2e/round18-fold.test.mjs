@@ -154,7 +154,7 @@ test('T102 29 그룹 없는 가지: 40% 아래 이름표, 40~70% 맨 위 원과 
   await has(node(page, '묶음'), ['묶음'], '다른 덩어리의 자손은 안 셈');
 }));
 
-test('T103 30 상자·이름표를 누르면 그 덩어리를 가운데에 두고 70%', O, () => withApp(async ({ page }) => {
+test('T103 30 상자를 누르면 그 덩어리를 가운데에 두고 70%', O, () => withApp(async ({ page }) => {
   await seed(page, [...TWO, ['홀로']]);
   await zoom(page, 30);
   await group(page, '갑').click();
@@ -162,25 +162,17 @@ test('T103 30 상자·이름표를 누르면 그 덩어리를 가운데에 두�
   const map = await mid(page.locator('#map'));
   const frame = await mid(page.locator('.grp[data-group="갑"]'));
   near(frame.x, map.x, '그룹 가운데 x'); near(frame.y, map.y, '그룹 가운데 y');
-  await zoom(page, 30);
-  await pill(page, '홀로').click();
-  await zoomIs(page, 70);
-  const at = await mid(node(page, '홀로'));
-  near(at.x, map.x, '이름표 가운데 x'); near(at.y, map.y, '이름표 가운데 y');
 }));
 
-test('T104 30 상자·이름표를 끌면 안의 지식이 함께 옮겨지고 저장된다', O, () => withApp(async ({ page }) => {
+test('T104 30 상자를 끌면 안의 지식이 함께 옮겨지고 저장된다', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [...TWO, ['풀'], ['풀잎', '풀']]);
   const before = await centers(page);
   await zoom(page, 30);
   await drag(page, await mid(group(page, '갑')), 60, 45);
-  await drag(page, await mid(pill(page, '풀')), -30, 60);
   await zoomIs(page, 30);
   const saved = Object.fromEntries((await listMap(page)).nodes.map((n) => [n.id, n]));
-  for (const [titles, dx, dy] of [[['갑뿌리', '갑중간', '갑끝'], 200, 150], [['풀', '풀잎'], -100, 200]]) {
-    for (const t of titles) {
-      near(saved[ids[t]].x, before[ids[t]].x + dx, `${t} x`); near(saved[ids[t]].y, before[ids[t]].y + dy, `${t} y`);
-    }
+  for (const t of ['갑뿌리', '갑중간', '갑끝']) {
+    near(saved[ids[t]].x, before[ids[t]].x + 200, `${t} x`); near(saved[ids[t]].y, before[ids[t]].y + 150, `${t} y`);
   }
   assert.equal(saved[ids['을뿌리']].x ?? null, null, '다른 덩어리는 그대로');
 }));
@@ -223,12 +215,13 @@ test('T106 31 대상이 여럿이면 찾음 n, 대상 없는 상자·원은 흐�
   assert.match(await node(page, '을뿌리').getAttribute('class'), /\bmiss\b/);
 }));
 
-test('T107 31 연결 없음은 모두 보이게 맞추고, 접히면 이름표에 찾음', O, () => withApp(async ({ page }) => {
+test('T107 31 연결 없음은 40% 아래로 내려가지 않고 강조한다', O, () => withApp(async ({ page }) => {
   await seed(page, [['짝'], ['짝꿍', '짝'], ...Array.from({ length: 14 }, (_, i) => [`혼자${i + 10}`])]);
   await page.click('#lonely');
-  await until(async () => Number((await page.locator('#zPct').innerText()).replace('%', '')) < 40, '40% 아래', 5000);
-  await count(page.locator('.fold.pill').filter({ hasText: '찾음 1' }), 14, '이름표 찾음');
-  assert.equal(await css(pill(page, '짝'), 'opacity'), '0.3');
+  await count(page.locator('.react-flow__node.hit'), 14, '강조');
+  await sleep(300);
+  assert.ok(Number((await page.locator('#zPct').innerText()).replace('%', '')) >= 40, '40% 이상');
+  assert.equal(await css(node(page, '짝'), 'opacity'), '0.3');
 }));
 
 test('T108 31 떠올리는 가지의 덩어리는 접지 않고 합친 선도 없다', O, () => withApp(async ({ page }) => {
@@ -403,22 +396,19 @@ test('T114 후보에는 자기와 자손이 없고, 취소하면 그대로이며
   assert.deepEqual(errors, []);
 }));
 
-test('T115 상위를 바꾸면 열린 지식 창의 하위 가지 목록이 토글을 켠 채 바로 갱신된다', O, () => withApp(async ({ app, page }) => {
+test('T115 상위를 바꾸면 열린 지식 창의 하위 제목 줄이 바로 갱신된다', O, () => withApp(async ({ app, page }) => {
   await seed(page, [['뿌리 지식'], ['자식 지식', '뿌리 지식'], ['손자 지식', '자식 지식'], ['새 상위']]);
   const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, '뿌리 지식').click()]);
   kp.setDefaultTimeout(5000);
   await kp.locator('#kpList li').first().waitFor();
-  const subs = kp.locator('#kpList h2.sub');
+  const subs = kp.locator('#kpList h2.sub span');
   const both = ['자식 지식', '손자 지식'];
-  await kp.click('#kpTree');
   await texts(subs, both);
 
   await under(page, '자식 지식', '새 상위');
   await texts(subs, []);
-  assert.equal(await kp.locator('#kpTree').getAttribute('aria-pressed'), 'true');
   await texts(kp.locator('#kpList .q'), ['뿌리 지식 질문']);
 
   await under(page, '자식 지식', '뿌리 지식');
   await texts(subs, both);
-  assert.equal(await kp.locator('#kpTree').getAttribute('aria-pressed'), 'true');
 }));

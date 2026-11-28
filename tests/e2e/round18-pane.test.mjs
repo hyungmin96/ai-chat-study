@@ -130,14 +130,16 @@ test('T117 36 연관 지식 목록: 직접 이은 선만 만든 순으로, 관�
 }));
 
 test('T118 37 연관 지식을 누르면 옆 칸에 그 지식의 문답이 읽기 전용으로 뜨고 점검 중에도 답이 보인다 (필수)', O, () => withApp(async ({ app, page }) => {
-  const { kp } = await star(app, page);
-  await kp.click('#kpQuiz');
+  const ids = await seed(page, STAR);
+  await link(page, ids, STAR_LINKS);
+  await page.evaluate((i) => window.api.review({ ids: [i], step: '1/1' }), ids['중심']); // 답을 가린 점검 창으로 연다
+  const kp = await openKp(app, page, ids, '중심');
   await add(kp, '하나');
   const one = cell(kp, '하나');
   await texts(one.locator('.q'), ['하나 질문']);
   await texts(one.locator('.a'), ['하나 답']);
   await count(one.locator('.meta'), 1, '날짜 줄');
-  assert.match(await one.locator('.meta').innerText(), /^첫 문답 · /);
+  assert.match(await one.locator('.meta').innerText(), /^\d{4}\. /);
   await eq(() => rows(one), [['중심', '지금 보는 지식']], '칸의 연관 목록');
   assert.equal(await rel(one, '중심').isDisabled(), true);
   await count(one.locator('button'), 2, '✕와 연관 줄뿐(편집·채점 없음)');
@@ -257,9 +259,11 @@ test('T124 38 지도에서 다른 지식을 누르면 옆 칸이 모두 닫히�
 }));
 
 test('T125 38 선을 긋고 이름을 바꾸고 끊거나 덧붙여 저장해도 옆 칸은 남고 목록이 바로 바뀐다', O, () => withApp(async ({ app, page }) => {
-  const { ids, kp } = await star(app, page);
+  const ids = await seed(page, STAR);
+  await link(page, ids, STAR_LINKS);
+  await page.evaluate((i) => window.api.review({ ids: [i], step: '1/1' }), ids['중심']); // 답을 가린 점검 창으로 연다
+  const kp = await openKp(app, page, ids, '중심');
   await add(kp, '하나');
-  await kp.click('#kpQuiz');
   const wide = await frame(app);
   await page.evaluate(([a, b]) => window.api.nameLink(a, b, '새 이름'), [ids['중심'], ids['하나']]);
   await eq(() => rows(base(kp)), [['하나', '새 이름 →'], ['둘', '바탕 ←'], ['셋', '→']], '이름 변경');
@@ -271,7 +275,7 @@ test('T125 38 선을 긋고 이름을 바꾸고 끊거나 덧붙여 저장해도
   await texts(cell(kp, '하나').locator('.q'), ['하나 질문', '덧붙인 질문']);
   await heads(kp, ['하나']);
   assert.deepEqual(await frame(app), wide);
-  assert.equal(await kp.locator('#kpQuiz').getAttribute('aria-pressed'), 'true');
+  await count(kp.locator('#kpUnsure'), 1, '점검 창 유지');
 }));
 
 test('T126 38 삭제·합치기로 없어진 지식의 칸만 닫힌다', O, () => withApp(async ({ app, page }) => {

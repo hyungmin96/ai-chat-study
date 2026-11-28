@@ -46,7 +46,6 @@ const reshape = (fn) => (_e, ...args) => {
   return id;
 };
 ipcMain.handle('split', reshape((item) => db.split(item)));
-ipcMain.handle('merge', reshape((from, to) => db.merge(from, to)));
 ipcMain.handle('transfer', reshape((item) => db.transfer(item)));
 // 상위만 바뀌므로 지식 창은 새로 고치지 않고 다시 읽게 해 켜 둔 토글을 남긴다
 ipcMain.handle('reparent', (_e, nodeId, parentId) => {
@@ -84,7 +83,9 @@ ipcMain.handle('removeMany', (_e, ids) => {
   return turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) }));
 });
 ipcMain.handle('relocate', (_e, item) => { const id = db.relocate(item); refresh(); return id; });
-ipcMain.handle('arrange', (_e, items) => db.arrange(items));
+ipcMain.handle('arrange', (_e, items, groups) => db.arrange(items, groups));
+ipcMain.handle('nest', (_e, names, target) => db.nest(names, target));
+ipcMain.handle('ungroup', (_e, name) => db.ungroup(name));
 ipcMain.handle('copyNodes', (_e, items, group) => db.copyNodes(items, group));
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));

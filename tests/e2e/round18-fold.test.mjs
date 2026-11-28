@@ -1,4 +1,4 @@
-// 개선 회차 18 작업 6·항목 28~34 접기·연관선 (T100~T112), T60~T62의 대체(T113~T115). 앱은 임시 APP_DB와 임시 --user-data-dir로만 연다.
+// 개선 회차 18 작업 6·항목 28~34 점 표기·연관선 (T100~T112), T60~T62의 대체(T113~T115). 앱은 임시 APP_DB와 임시 --user-data-dir로만 연다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -63,13 +63,13 @@ async function zoom(page, pct) {
 const zoomIs = (page, pct) => eq(() => page.locator('#zPct').innerText(), `${pct}%`, '배율');
 const listMap = (page) => page.evaluate(() => window.api.listMap());
 const node = (page, title) => page.locator('.react-flow__node').filter({ has: page.locator('b', { hasText: new RegExp(`^${title}$`) }) });
-/** 보이는 지식 원의 제목(정렬) */
+/** 보이는 지식의 제목(정렬) */
 const shown = (page, want, msg) => eq(async () => (await page.locator('.react-flow__node b').allInnerTexts()).sort(), [...want].sort(), msg);
-/** 원·상자·이름표의 글 줄 */
+/** 지식 제목의 투명도 {제목: opacity} */
+const labels = (page, want, msg) => eq(async () => Object.fromEntries(await Promise.all(Object.keys(want).map(async (t) => [t, await css(node(page, t).locator('.lbl'), 'opacity')]))), want, msg);
+/** 점의 글 줄 */
 const lines = async (loc) => (await loc.innerText()).split('\n').map((t) => t.trim()).filter(Boolean);
 const has = (loc, want, msg) => eq(() => lines(loc), want, msg);
-const group = (page, name) => page.locator(`.fold.group[data-group="${name}"]`);
-const pill = (page, title) => page.locator('.fold.pill').filter({ hasText: title });
 const count = (loc, n, msg) => eq(() => loc.count(), n, msg);
 const mid = async (loc) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 const css = (loc, prop) => loc.evaluate((el, p) => getComputedStyle(el)[p], prop);
@@ -102,82 +102,41 @@ const wins = (app) => app.windows().filter((w) => w.url().includes('node='));
 
 const TWO = [['갑뿌리', null, '갑'], ['갑중간', '갑뿌리'], ['갑끝', '갑중간'], ['을뿌리', null, '을']];
 
-test('T100 28 배율 단계: 70% 이상 전부, 40~70% 맨 위와 아래 n, 40% 아래 그룹 상자 (필수)', O, () => withApp(async ({ page }) => {
+test('T100 28 점 표기: 어느 배율에서도 모두 보이고 제목은 75%→45%에서 흐려지며 연결 있는 맨 위는 남는다 (필수)', O, () => withApp(async ({ page }) => {
   await seed(page, TWO);
   const all = ['갑뿌리', '갑중간', '갑끝', '을뿌리'];
-  for (const pct of [100, 70]) {
+  for (const [pct, faded] of [[100, '1'], [75, '1'], [60, '0.5'], [45, '0'], [30, '0']]) {
     await zoom(page, pct);
     await shown(page, all, `${pct}%`);
-    await count(page.locator('.fold'), 0, `${pct}% 상자 없음`);
     await count(page.locator('.grp'), 2, `${pct}% 그룹 테두리`);
+    await count(page.locator('.react-flow__edge'), 2, `${pct}% 가지 선`);
+    await labels(page, { '갑뿌리': '1', '갑중간': faded, '갑끝': faded, '을뿌리': faded }, `${pct}% 제목`);
   }
-  for (const pct of [69, 40]) {
-    await zoom(page, pct);
-    await shown(page, ['갑뿌리', '을뿌리'], `${pct}%`);
-    await has(node(page, '갑뿌리'), ['갑뿌리', '아래 2'], `${pct}% 아래 n`);
-    await has(node(page, '을뿌리'), ['을뿌리'], `${pct}% 하위 없음`);
-    await count(page.locator('.fold'), 0, `${pct}% 상자 없음`);
-    await count(page.locator('.react-flow__edge'), 0, '한쪽이 숨은 가지 선은 안 그림');
-  }
-  await zoom(page, 39);
-  await shown(page, [], '39%');
-  await has(group(page, '갑'), ['갑', '지식 3'], '갑 상자');
-  await has(group(page, '을'), ['을', '지식 1'], '을 상자');
-  await count(page.locator('.grp'), 0, '접히면 그룹 테두리 없음');
-  await zoom(page, 100);
-  await shown(page, all, '다시 100%');
-  await count(page.locator('.react-flow__edge'), 2, '가지 선');
 }));
 
-test('T101 28 헷갈림: 맨 위 원에는 자기 것만, 상자에는 덩어리의 수', O, () => withApp(async ({ page }) => {
+test('T101 28 헷갈림: 어느 배율에서도 그 점에만 표시한다', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, TWO);
   await page.evaluate((id) => window.api.gradeNode(id, 'unsure'), ids['갑끝']);
   await reload(page);
-  await has(node(page, '갑끝'), ['갑끝', '헷갈림'], '70% 이상');
-  await zoom(page, 50);
-  await has(node(page, '갑뿌리'), ['갑뿌리', '아래 2'], '숨은 자손의 헷갈림은 표시 안 함');
-  await zoom(page, 30);
-  await has(group(page, '갑'), ['갑', '지식 3', '헷갈림 1'], '상자');
+  await has(node(page, '갑끝'), ['갑끝', '헷갈림'], '100%');
+  for (const pct of [100, 30]) {
+    await zoom(page, pct);
+    await count(page.locator('.react-flow__node.weak'), 1, `${pct}% 표시한 점`);
+    assert.match(await node(page, '갑끝').getAttribute('class'), /\bweak\b/);
+    assert.notEqual(await css(node(page, '갑끝').locator('.node'), 'boxShadow'), 'none');
+  }
 }));
 
-test('T102 29 그룹 없는 가지: 40% 아래 이름표, 40~70% 맨 위 원과 아래 n', O, () => withApp(async ({ page }) => {
+test('T102 29 그룹 없는 가지: 30%에서도 점이 모두 보이고 연결 있는 맨 위 제목만 남는다', O, () => withApp(async ({ page }) => {
   await seed(page, [['묶음', null, '갑'], ['풀가지', '묶음', ''], ['풀잎', '풀가지'], ['홀로']]);
   await zoom(page, 30);
-  await count(page.locator('.fold.pill'), 2, '이름표');
-  await has(pill(page, '풀가지'), ['풀가지', '지식 2'], '두 개 이상');
-  await has(pill(page, '홀로'), ['홀로'], '하나면 지식 줄 없음');
-  await has(group(page, '갑'), ['갑', '지식 1'], '그룹 상자에 그룹 없는 자손은 안 셈');
-  await zoom(page, 50);
-  await count(page.locator('.fold'), 0, '이름표 없음');
-  await shown(page, ['묶음', '풀가지', '홀로'], '상위가 그룹 안인 가지의 맨 위도 보임');
-  await has(node(page, '풀가지'), ['풀가지', '아래 1'], '아래 n');
-  await has(node(page, '묶음'), ['묶음'], '다른 덩어리의 자손은 안 셈');
+  await shown(page, ['묶음', '풀가지', '풀잎', '홀로'], '모두');
+  await labels(page, { '묶음': '1', '풀가지': '0', '풀잎': '0', '홀로': '0' }, '제목');
 }));
 
-test('T103 30 상자를 누르면 그 덩어리를 가운데에 두고 70%', O, () => withApp(async ({ page }) => {
-  await seed(page, [...TWO, ['홀로']]);
-  await zoom(page, 30);
-  await group(page, '갑').click();
-  await zoomIs(page, 70);
-  const map = await mid(page.locator('#map'));
-  const frame = await mid(page.locator('.grp[data-group="갑"]'));
-  near(frame.x, map.x, '그룹 가운데 x'); near(frame.y, map.y, '그룹 가운데 y');
-}));
 
-test('T104 30 상자를 끌면 안의 지식이 함께 옮겨지고 저장된다', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [...TWO, ['풀'], ['풀잎', '풀']]);
-  const before = await centers(page);
-  await zoom(page, 30);
-  await drag(page, await mid(group(page, '갑')), 60, 45);
-  await zoomIs(page, 30);
-  const saved = Object.fromEntries((await listMap(page)).nodes.map((n) => [n.id, n]));
-  for (const t of ['갑뿌리', '갑중간', '갑끝']) {
-    near(saved[ids[t]].x, before[ids[t]].x + 200, `${t} x`); near(saved[ids[t]].y, before[ids[t]].y + 150, `${t} y`);
-  }
-  assert.equal(saved[ids['을뿌리']].x ?? null, null, '다른 덩어리는 그대로');
-}));
 
-test('T105 30 접힌 대상으로 가면 70%, 보이면 배율 유지, 닫아도 되돌리지 않는다 (필수)', O, () => withApp(async ({ app, page }) => {
+test('T105 30 대상으로 가도 배율을 바꾸지 않는다 (필수)', O, () => withApp(async ({ app, page }) => {
   await seed(page, TWO);
   await zoom(page, 50);
   await search(page, '갑뿌리');
@@ -185,34 +144,30 @@ test('T105 30 접힌 대상으로 가면 70%, 보이면 배율 유지, 닫아도
   await zoomIs(page, 50);
   await zoom(page, 30);
   await search(page, '갑끝');
-  await zoomIs(page, 70);
+  await zoomIs(page, 30);
   await count(page.locator('.react-flow__node.hit').filter({ hasText: '갑끝' }), 1, '강조');
   const kp = wins(app)[0];
   await until(async () => (await kp.locator('#kpTitle').innerText({ timeout: 500 })) === '갑끝', '새 대상의 창', 5000); // 읽는 중에는 Esc를 못 받는다
   await kp.keyboard.press('Escape').catch(() => {}); // 누르는 순간 창이 닫혀 키 떼기는 실패한다
   await eq(async () => wins(app).length, 0, '창 닫힘');
-  await zoomIs(page, 70);
+  await zoomIs(page, 30);
   await page.click('.react-flow__pane', { position: { x: 5, y: 300 } });
-  await zoom(page, 30);
   await page.click('#reviewStart'); // 점검한 적 없는 지식 4개라 바로 시작
-  await zoomIs(page, 70);
   await count(page.locator('.react-flow__node.cur'), 1, '복습 대상');
+  await zoomIs(page, 30);
   await page.locator('#review button', { hasText: '끝내기' }).click();
-  await zoomIs(page, 70);
+  await zoomIs(page, 30);
 }));
 
-test('T106 31 대상이 여럿이면 찾음 n, 대상 없는 상자·원은 흐리게', O, () => withApp(async ({ page }) => {
+test('T106 31 검색 대상이 여럿이면 대상 점을 강조하고 나머지는 흐리게', O, () => withApp(async ({ page }) => {
   await seed(page, [['갑뿌리', null, '갑'], ['사과 하나', '갑뿌리'], ['사과 둘', '갑뿌리'], ['을뿌리', null, '을']]);
   await search(page, '사과');
   await count(page.locator('.react-flow__node.hit'), 2, '검색');
   await zoom(page, 30);
-  await has(group(page, '갑'), ['갑', '지식 3', '찾음 2'], '상자');
-  assert.equal(await css(group(page, '갑'), 'opacity'), '1');
-  assert.equal(await css(group(page, '을'), 'opacity'), '0.3');
-  await zoom(page, 50);
-  await has(node(page, '갑뿌리'), ['갑뿌리', '아래 2', '찾음 2'], '원');
-  assert.doesNotMatch(await node(page, '갑뿌리').getAttribute('class'), /\bmiss\b/);
-  assert.match(await node(page, '을뿌리').getAttribute('class'), /\bmiss\b/);
+  await count(page.locator('.react-flow__node.miss'), 2, '대상 아님');
+  await eq(() => css(node(page, '을뿌리'), 'opacity'), '0.3', '흐리게');
+  assert.equal(await css(node(page, '사과 하나'), 'opacity'), '1');
+  await labels(page, { '사과 하나': '1', '사과 둘': '1' }, '대상 제목');
 }));
 
 test('T107 31 연결 없음은 40% 아래로 내려가지 않고 강조한다', O, () => withApp(async ({ page }) => {
@@ -224,33 +179,20 @@ test('T107 31 연결 없음은 40% 아래로 내려가지 않고 강조한다', 
   assert.equal(await css(node(page, '짝'), 'opacity'), '0.3');
 }));
 
-test('T108 31 떠올리는 가지의 덩어리는 접지 않고 합친 선도 없다', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['갑뿌리', null, '갑'], ['갑자식', '갑뿌리'], ['을뿌리', null, '을'], ['을자식', '을뿌리']]);
-  await link(page, ids, [['갑자식', '을자식']]);
-  await reload(page);
-  await node(page, '갑뿌리').click({ button: 'right' });
-  await page.click('#practiceStart');
-  await zoom(page, 30);
-  await count(page.locator('.react-flow__node'), 2, '가지의 덩어리는 펼침');
-  await count(group(page, '갑'), 0, '갑 상자 없음');
-  await count(group(page, '을'), 1, '다른 덩어리는 접힘');
-  await count(page.locator('.count'), 0, '떠올리는 중 합친 선 없음');
-  await page.locator('#practice button', { hasText: '끝내기' }).click();
-  await count(page.locator('.react-flow__node'), 0, '끝내면 접힘');
-  await count(group(page, '갑'), 1, '갑 상자');
-  await count(page.locator('.count'), 1, '합친 선');
-}));
 
-test('T109 31 ⌘A는 보이는 원만 고른다', O, () => withApp(async ({ page }) => {
+test('T109 31 ⌘A는 보이는 점만 고른다', O, () => withApp(async ({ page }) => {
   await seed(page, TWO);
-  await zoom(page, 50);
-  await selectAll(page);
-  await eq(async () => (await page.locator('#selBar span').allInnerTexts()), ['2개 선택'], '보이는 것만');
-  await page.keyboard.press('Escape');
+  const bar = (want, msg) => eq(() => page.locator('#selBar span').allInnerTexts(), [want], msg);
   await zoom(page, 30);
   await selectAll(page);
-  await sleep(300);
-  assert.equal(await page.locator('#selBar').count(), 0);
+  await bar('4개 선택', '30%도 모두');
+  await page.keyboard.press('Escape');
+  await zoom(page, 100);
+  await node(page, '갑뿌리').click({ button: 'right' });
+  await page.click('#localView');
+  await shown(page, ['갑뿌리', '갑중간'], '주변만 보기');
+  await selectAll(page);
+  await bar('2개 선택', '보이는 것만');
 }));
 
 test('T110 32 연관선은 평소 흐리게, 마우스를 올리거나 창을 연 지식의 선은 진하게', O, () => withApp(async ({ app, page }) => {
@@ -271,39 +213,18 @@ test('T110 32 연관선은 평소 흐리게, 마우스를 올리거나 창을 �
   await strong();
 }));
 
-test('T111 33 접힌 끝이 있는 연관선은 대표 사이 하나로 합쳐 개수를 보인다 (필수)', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['갑뿌리', null, '갑'], ['갑자식', '갑뿌리'], ['을뿌리', null, '을'], ['을자식', '을뿌리']]);
-  await link(page, ids, [['갑자식', '을뿌리'], ['갑자식', '을자식'], ['갑뿌리', '갑자식']]);
-  await reload(page);
-  await count(page.locator('.react-flow__edge.link'), 3, '70% 이상');
-  await count(page.locator('.count'), 0, '합친 선 없음');
-  for (const pct of [50, 30]) {
-    await zoom(page, pct);
-    await count(page.locator('.react-flow__edge.link'), 0, `${pct}% 이름 있는 선 없음`);
-    await eq(() => page.locator('.count').allInnerTexts(), ['2'], `${pct}% 개수(같은 덩어리 안은 안 그림)`);
-    await count(page.locator('.merged line'), 1, `${pct}% 선 하나`);
-  }
-  await page.locator('.count').click({ button: 'right', force: true });
-  await sleep(200);
-  assert.equal(await page.locator('#nodeMenu').count(), 0);
-  await count(page.locator('.merged line.strong'), 0, '평소');
-  await group(page, '갑').hover();
-  await count(page.locator('.merged line.strong'), 1, '대표에 올리면 굵게');
-  await zoom(page, 50);
-  await page.mouse.move(5, 400);
-  await node(page, '을뿌리').hover();
-  await count(page.locator('.merged line.strong'), 1, '원에 올려도 굵게');
-}));
 
-test('T112 34 연관선·연결점은 파랑 둥근 점선, 그룹 테두리는 주황 긴 점선', O, () => withApp(async ({ page }) => {
+test('T112 34 연관선·연결점은 파랑 둥근 점선, 그룹 테두리와 점은 같은 그룹 색', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [['가', null, '갑'], ['나', '가']]);
   await link(page, ids, [['가', '나']]);
   await reload(page);
   const line = page.locator('.react-flow__edge.link .react-flow__edge-path');
   assert.equal(await css(line, 'stroke'), BLUE);
   assert.equal(await css(line, 'strokeLinecap'), 'round');
-  assert.equal(await css(node(page, '가').locator('.react-flow__handle').first(), 'backgroundColor'), BLUE);
-  assert.equal(await css(page.locator('.grp'), 'borderTopColor'), 'rgb(217, 119, 87)');
+  assert.equal(await css(node(page, '가').locator('.react-flow__handle[data-handleid="r"]'), 'backgroundColor'), BLUE);
+  const colour = 'rgb(214, 160, 182)';
+  assert.equal(await css(page.locator('.grp'), 'borderTopColor'), colour);
+  assert.equal(await css(node(page, '가').locator('.node'), 'backgroundColor'), colour);
   assert.equal(await css(page.locator('.grp'), 'borderTopStyle'), 'dashed');
   assert.notEqual(await css(page.locator('.react-flow__edge:not(.link) .react-flow__edge-path'), 'stroke'), BLUE);
 }));

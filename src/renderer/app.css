@@ -178,7 +178,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tn.n.on,.tn.n.on:hover:not(:disabled){background:none;color:var(--accent)}
 .tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tree .tn svg{width:15px;height:15px;color:var(--mute)}
-.tree .tn.g svg{color:var(--accent)}
+.tree .tn.g svg{color:var(--g,var(--accent))}
 /* 지도 */
 /* 지도는 창 위까지 올려 오른쪽 위 버튼을 메뉴 접기 버튼 높이에 맞춘다 */
 .map{position:relative;overflow:hidden;background:var(--bg);touch-action:none;margin-top:calc(-1 * var(--title))}
@@ -195,9 +195,11 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .mini .shade{fill:#0004;fill-rule:evenodd}
 .mini .view-rect{fill:none;stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke}
 .mini .grip{position:absolute;top:0;right:0;width:18px;height:18px;padding:0;border:0;background:linear-gradient(225deg,var(--mute) 0 30%,transparent 30%);cursor:nesw-resize;touch-action:none}
-.map .react-flow__handle{width:10px;height:10px;border:1px solid var(--bg);border-radius:50%;background:var(--link);opacity:0}
-.map .react-flow__handle::after{content:"";position:absolute;inset:-4px}
-.map :is(.react-flow__node:hover .react-flow__handle,.react-flow__handle.connectingfrom,.react-flow__handle.connectingto){opacity:1}
+/* 연결 점: r은 올리면 점 오른쪽에 보이고, c는 선이 닿는 중심(보이지 않음) */
+.map .react-flow__handle{width:calc(12px*var(--k,1));height:calc(12px*var(--k,1));min-width:0;min-height:0;border:0;border-radius:50%;background:var(--link);opacity:0}
+.map .react-flow__handle-right{right:calc(-12px*var(--k,1));transform:translateY(-50%)}
+.map .react-flow__handle-top{top:50%;width:1px;height:1px;transform:translate(-50%,-50%);pointer-events:none}
+.map :is(.react-flow__node:hover .react-flow__handle-right,.react-flow__handle-right.connectingfrom){opacity:1}
 .react-flow__edge-path{fill:none;stroke:var(--mute);stroke-width:1;opacity:.6}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
 .map .react-flow__edge{cursor:pointer}
@@ -205,7 +207,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__edge:hover .react-flow__edge-path{stroke:var(--ink);stroke-width:2;opacity:1}
 .map .react-flow__edge.link:hover .react-flow__edge-path{stroke:var(--link);stroke-width:calc(4.5px*var(--k,1))}
 /* 연관선: 파랑 둥근 점선. --k(화면 1px의 지도 길이)로 굵기·이름을 배율과 상관없게. 평소 흐리게, 고른 지식의 선만 진하게 */
-.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path,.merged line{stroke:var(--link);stroke-linecap:round;stroke-width:calc(3px*var(--k,1));stroke-dasharray:.1px calc(7.2px*var(--k,1))}
+.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link);stroke-linecap:round;stroke-width:calc(3px*var(--k,1));stroke-dasharray:.1px calc(7.2px*var(--k,1))}
 .react-flow__edge.link .react-flow__edge-path{opacity:.3}
 .react-flow__edge.link.strong .react-flow__edge-path{stroke-width:calc(4.5px*var(--k,1));stroke-dasharray:.1px calc(10.8px*var(--k,1));opacity:1}
 .react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
@@ -215,32 +217,19 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__edge.link.sel .react-flow__edge-path{stroke-width:calc(6px*var(--k,1))}
 .cut{position:absolute;z-index:1001;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--accent);border-radius:50%;background:var(--deep);color:var(--accent);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1))}
 .cut.nopan svg{width:14px;height:14px}
-/* 접힌 끝이 있는 연관선: 합친 선(원·상자 뒤)과 개수 */
-.merged{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;z-index:-1;pointer-events:none}
-.merged line{stroke-width:calc(4px*var(--k,1));stroke-dasharray:.1px calc(9.6px*var(--k,1))}
-.merged line.strong{stroke-width:calc(6px*var(--k,1));stroke-dasharray:.1px calc(14.4px*var(--k,1))}
-.count{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:calc(18px*var(--k,1));height:calc(18px*var(--k,1));font-size:calc(12px*var(--k,1));line-height:1;background:var(--bg);border:calc(1.5px*var(--k,1)) solid var(--link);border-radius:50%;pointer-events:none}
-/* 점선 두께: 크롬은 테두리 두께를 정수 px로 내려 일부 배율에서 변이 흐려진다. 올림으로 화면 1.5px 이상 */
-/* 접힌 그룹 상자. 글자는 화면에서 배율에 따라 조금씩 커지고(--gfs), 작은 상자는 글자가 밖으로 넘친다 */
-.fold{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;line-height:1.35;background:var(--box);pointer-events:all;cursor:pointer;touch-action:none;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--accent);border-radius:14px;font-size:calc(var(--gfs,15px)*var(--k,1))}
-.fold span:not(.name){font-size:calc((var(--gfs,15px) - 2px)*var(--k,1))}
-.fold.hit{border-color:var(--accent);border-width:calc(3px*var(--k,1))}
-.fold.dim{opacity:.3}
-.fold .name,.fold .found{color:var(--accent)}
-.fold .n{color:var(--mute)}
-.fold .bad{color:var(--err)}
-.node{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:104px;height:104px;padding:10px;word-break:keep-all;overflow-wrap:anywhere;background:var(--box);border:1.5px solid var(--line);border-radius:50%;text-align:center}
-.node b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font-size:13px;font-weight:500;line-height:1.35}
-.node .mark{display:block;font-size:12px;line-height:1.2;color:var(--err)}
-.node .below,.node .found{display:block;font-size:12px;line-height:1.2;color:var(--mute)}
-.node .found{color:var(--accent)}
-.node:has(small~small) b{-webkit-line-clamp:2}
-/* 가리고 떠올리기 */
-.node.hid{border-style:dashed;border-color:var(--accent)}
-.node.hid b{font-size:22px;color:var(--accent)}
-.node.open{position:relative;padding:0}
-.node .t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;height:100%;padding:9px;border:0;border-radius:50%;background:none}
-.node .g{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:6px}
+/* 지식은 점(--d 지름, --c 그룹 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
+.node{position:relative;display:block;width:var(--d);height:var(--d);padding:0;background:var(--c);border:0;border-radius:50%}
+.node::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,calc(32px*var(--k,1)));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+.node .lbl{position:absolute;top:calc(100% + 2px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;width:max-content;max-width:12em;font-size:max(12px,calc(11px*var(--k,1)));line-height:1.3;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);opacity:var(--fade,1);pointer-events:var(--pe,auto)}
+.node.keep .lbl,.node:focus-visible .lbl{opacity:1;pointer-events:auto}
+.node b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500}
+.node small{font-size:.9em;color:var(--mute)}
+.node .mark{color:var(--err)}
+.map .react-flow__node.weak .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--err)}
+.node.hid{background:var(--bg);border:calc(1.5px*var(--k,1)) dashed var(--accent)}
+.node.hid b{font-size:1.6em;color:var(--accent)}
+.node .t{position:absolute;inset:0;width:100%;padding:0;border:0;border-radius:50%;background:none}
+.node .g{position:absolute;top:calc(100% + max(12px,11px*var(--k,1))*4);left:50%;transform:translateX(-50%);display:flex;gap:6px}
 .node .g button{min-height:28px;padding:0 9px;font-size:12px;white-space:nowrap;background:var(--bg);border:1px solid var(--line);border-radius:var(--ctl)}
 .node .g button:hover{background:var(--hover)}
 .node .g .know[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
@@ -248,12 +237,12 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 좁은 지도에서 오른쪽 위 버튼들과 겹치지 않게 그 아래에 둔다 */
 .practice{position:absolute;left:10px;top:50px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 4px 4px 14px;background:var(--box);border:1px solid var(--accent);border-radius:var(--node);z-index:3;-webkit-app-region:no-drag}
 /* 그룹 테두리: 이름과 가장자리만 잡힌다 */
-.grp{position:absolute;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--accent);border-radius:14px;pointer-events:none}
+.grp{position:absolute;border:round(up,calc(1.5px*var(--k,1)),1px) dashed var(--g);border-radius:14px;pointer-events:none}
 .grp.on{border-style:solid;background:#d9775714}
 .grp i{position:absolute;pointer-events:all;cursor:move;touch-action:none;font-style:normal}
 .grp i.t,.grp i.b{left:0;right:0;height:14px}.grp i.t{top:-7px}.grp i.b{bottom:-7px}
 .grp i.l,.grp i.r{top:0;bottom:0;width:14px}.grp i.l{left:-7px}.grp i.r{right:-7px}
-.grp i.name{left:14px;top:calc(var(--gfs,15px)*var(--k,1)*-.7);padding:0 calc(8px*var(--k,1));border-radius:calc(4px*var(--k,1));background:var(--bg);color:var(--accent);font-size:calc(var(--gfs,15px)*var(--k,1));line-height:1.4;white-space:nowrap}
+.grp i.name{left:14px;top:calc(var(--gfs,15px)*var(--k,1)*-.7);padding:0 calc(8px*var(--k,1));border-radius:calc(4px*var(--k,1));background:var(--bg);color:var(--g);font-size:calc(var(--gfs,15px)*var(--k,1));line-height:1.4;white-space:nowrap}
 .grp i.name.on{background:var(--accent);color:var(--bg)}
 #groupBar{position:absolute;left:50%;top:auto;bottom:104px;transform:translateX(-50%);z-index:6;width:max-content;max-width:calc(100% - 24px)}
 #groupBar input{width:150px;height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--ctl)}
@@ -298,7 +287,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tplDlg .tag{margin:0;color:var(--mute);font-size:var(--fs-keep)}
 .tplDlg .row{justify-content:flex-end}
 .tplDlg .row .btn{flex:none}
-.react-flow__node.selected .node{border-color:var(--accent);box-shadow:0 0 0 .5px var(--accent)} /* 1.5 + 0.5 = 2px, 크기는 그대로 */
+.map .react-flow__node.selected .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
 .tip p{margin:0;font-size:12px;line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .empty{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
@@ -323,9 +312,20 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
 .spot input{flex:1;height:56px;border:0;background:none;outline:0;font-size:20px}
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
-.map .react-flow__node.hit .node{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.map .react-flow__node.hit .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
-.map .react-flow__node.cur .node{border:3px solid var(--accent)}
+.map .react-flow__node.cur .node{box-shadow:0 0 0 calc(5px*var(--k,1)) var(--accent)}
+/* 이웃 강조 */
+.map .react-flow__node.far{opacity:.13}
+.grp.far{opacity:.35}
+.map .react-flow__edge.far{opacity:.1}
+.map .react-flow__edge.on:not(.link) .react-flow__edge-path{stroke:var(--ink);stroke-width:calc(2.5px*var(--k,1));opacity:1}
+/* 필터 패널·주변만 보기 */
+.filter{position:absolute;right:14px;top:48px;z-index:6;width:250px;max-width:calc(100% - 28px);max-height:calc(100% - 100px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--box);border:1px solid var(--line);border-radius:var(--node);box-shadow:0 8px 24px #0008;-webkit-app-region:no-drag}
+.filter>*{flex:none}
+.filter div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filter input{height:36px;padding:0 10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--ctl)}
+:is(.filter,#localBar) .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .btn.on:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .zoom{position:absolute;right:14px;bottom:14px;z-index:4;display:flex;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
 .zoom button{width:28px;height:28px;padding:0;line-height:1;border:0;background:none;border-radius:4px;font-size:19px}

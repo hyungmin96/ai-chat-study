@@ -101,7 +101,7 @@ async function groupAs(page, name) {
 }
 async function connect(page, a, b) {
   const from = await mid(node(page, a).locator('.react-flow__handle[data-handleid="r"]'));
-  const to = await mid(node(page, b).locator('.react-flow__handle[data-handleid="l"]'));
+  const to = await mid(node(page, b).locator('.node'));
   await drag(page, from, to.x - from.x, to.y - from.y);
 }
 const link = (page, source, target) => page.evaluate(([s, t]) => window.api.link({ source: s, target: t, sourceHandle: 'r', targetHandle: 'l' }), [source, target]);
@@ -397,15 +397,16 @@ test('T86 복사·붙여넣기: 고른 지식만 제목·문답의 사본(상위
   assert.deepEqual(await entries(page, copy.id), ['원본 질문']);
 }));
 
-test('T87 원형 지식: 지름 104, 제목 3줄, 간격, 채점 버튼은 원 아래', O, () => withApp(async ({ page }) => {
+test('T87 점 지식: 지름은 연결 수에 비례, 제목 2줄, 간격, 채점 버튼은 점 아래', O, () => withApp(async ({ page }) => {
   const long = '왜 느린 시작은 혼잡 창을 지수적으로 늘리는지에 대한 아주 긴 지식 제목 하나';
   await page.evaluate(() => localStorage.setItem('treeMin', 'true')); // 트리를 접어 지도를 넓게
   const ids = await seed(page, [['첫째'], [long, '첫째'], ['둘째']]);
   await openMap(page);
-  const shape = await node(page, '첫째').locator('.node').evaluate((el) => [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius]);
-  assert.deepEqual(shape, [104, 104, '50%']);
+  const shape = (title) => node(page, title).locator('.node').evaluate((el) => [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius]);
+  assert.deepEqual(await shape('첫째'), [20, 20, '50%']); // 연결 1
+  assert.deepEqual(await shape('둘째'), [14, 14, '50%']); // 연결 0
   const lines = await node(page, long).locator('b').evaluate((el) => [el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight > el.clientHeight]);
-  assert.ok(lines[0] <= 3.1 && lines[1], `3줄 뒤 생략: ${lines}`);
+  assert.ok(lines[0] <= 2.1 && lines[1], `2줄 뒤 생략: ${lines}`);
   const at = await centers(page), a = at[ids['첫째']], c = at[ids[long]], b = at[ids['둘째']];
   near(Math.hypot(c.x - a.x, c.y - a.y), 182, '반지름');
   near(b.x - Math.max(a.x, c.x), 224, '덩어리 간격');
@@ -415,8 +416,8 @@ test('T87 원형 지식: 지름 104, 제목 3줄, 간격, 채점 버튼은 원 �
   await hid.click();
   const circle = await page.locator('.react-flow__node .node.open .t').boundingBox();
   const know = await page.locator('.react-flow__node .node.open .know').boundingBox();
-  assert.ok(know.y >= circle.y + circle.height - 1, '원 아래');
-  near(circle.width, circle.height, '펼친 노드도 원');
+  assert.ok(know.y >= circle.y + circle.height - 1, '점 아래');
+  near(circle.width, circle.height, '펼친 노드도 점');
 }));
 
 test('T88 미니맵의 지식 점은 지식 자리의 반지름 52 원 (필수)', O, () => withApp(async ({ page }) => {

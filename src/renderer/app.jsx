@@ -1,8 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
-import { ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode,
-  useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
+import { BaseEdge, ReactFlow, ReactFlowProvider, Background, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
@@ -40,16 +39,9 @@ const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
 const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>);
 const FOLDER = icon(<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />);
 const REVIEW = icon(<><rect x="5" y="5" width="14" height="16" rx="2" /><path d="M9 5V3h6v2M9 13l2 2 4-5" /></>);
+const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 const SORT = icon(<><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></>);
 const LONELY = icon(<path d="M10 14a4 4 0 0 1 0-6l3-3a4 4 0 0 1 6 6l-1 1M14 10a4 4 0 0 1 0 6l-3 3a4 4 0 0 1-6-6l1-1M4 4l16 16" />);
-// 연결선을 그을 수 있는 네 변의 중앙
-const SIDES = [['t', Position.Top], ['r', Position.Right], ['b', Position.Bottom], ['l', Position.Left]];
-// 가지 선·연관선은 두 지식의 방향에 가까운 변끼리 마주 보게 잇는다(a에서 b로)
-const facing = (a, b) => {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  if (Math.abs(dx) > Math.abs(dy) * 1.4) return dx < 0 ? { sourceHandle: 'l', targetHandle: 'r' } : { sourceHandle: 'r', targetHandle: 'l' };
-  return dy < 0 ? { sourceHandle: 't', targetHandle: 'b' } : { sourceHandle: 'b', targetHandle: 't' };
-};
 // 덧붙인 문답의 아이콘 버튼: [종류, 이름, 마우스를 올리면 보이는 설명, 아이콘]
 const ACTS = [
   ['copy', '복사', '복사: 여기에 남기고 다른 지식에도 덧붙여요', icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>)],
@@ -180,55 +172,37 @@ function lineUp(nodes, start, blocks) {
   return { pos, pinned };
 }
 
-// 배율 단계: 0 지식 숨김·그룹만(40% 아래), 1 최상위 지식만(40~70%), 2 전부
-const OPEN_ZOOM = 0.7; // 접힌 대상으로 갈 때 펼치는 배율
 const MIN_ZOOM = 0.05;
-const stageOf = (z) => (z < 0.4 ? 0 : z < OPEN_ZOOM ? 1 : 2);
-// 40% 아래에서 보이는 가장 깊은 그룹 단계(1 = 가장 큰 그룹)
-const depthOf = (z) => (z < 0.12 ? 1 : z < 0.25 ? 2 : 3);
-// 떠올리는 가지를 접지 않으려고 보는 덩어리: 그룹, 또는 그룹 없는 가지(상위가 없거나 상위가 그룹 안)
-function chunks(nodes) {
-  const by = new Map(nodes.map((n) => [n.id, n]));
-  const of = new Map();
-  const visit = (n) => {
-    if (!of.has(n.id)) {
-      const p = by.get(n.parentId);
-      of.set(n.id, n.label ? `g:${n.label}` : p && !p.label ? visit(p) : `f:${n.id}`);
-    }
-    return of.get(n.id);
-  };
-  nodes.forEach(visit);
-  return of;
+// 점의 반지름: 이어진 지식(상하위·연결선)이 많을수록 크다
+const dotRadius = (degree) => Math.min(28, 7 + 3.2 * degree);
+const GROUP_COLORS = ['#8fbf9f', '#9db4d6', '#c3a6d8', '#d6c38f', '#8ecbcb', '#d6a0b6'];
+// 그룹 색은 이름으로 정해 그룹이 늘거나 줄어도 바뀌지 않는다
+const colorOf = (name) => (name ? GROUP_COLORS[[...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 9973, 0) % GROUP_COLORS.length] : '#b4b4b4');
+// 지식에서 depth 단계 안에 이어진 지식. adj: id → 이웃 id 집합
+function within(adj, id, depth) {
+  const seen = new Set([id]);
+  for (let d = 0, edge = [id]; d < depth; d++) {
+    edge = edge.flatMap((i) => [...(adj.get(i) || [])]).filter((i) => !seen.has(i));
+    edge.forEach((i) => seen.add(i));
+  }
+  return seen;
 }
-
-// 선 끝을 원(r)·상자(w, h)의 가장자리에 맞춘다
-function rim(s, to) {
-  const dx = to.x - s.x, dy = to.y - s.y;
-  const t = s.r ? s.r / (Math.hypot(dx, dy) || 1) : Math.min(s.w / 2 / Math.abs(dx || 1e-6), s.h / 2 / Math.abs(dy || 1e-6));
-  return { x: s.x + dx * t, y: s.y + dy * t };
+// 두 점의 중심을 잇는 선을 점의 가장자리에서 끊는다(화살표가 점에 가리지 않게)
+function DotEdge({ sourceX, sourceY, targetX, targetY, data, label, markerEnd }) {
+  const dx = targetX - sourceX, dy = targetY - sourceY, len = Math.hypot(dx, dy) || 1;
+  const x1 = sourceX + dx * data.from / len, y1 = sourceY + dy * data.from / len;
+  const x2 = targetX - dx * data.to / len, y2 = targetY - dy * data.to / len;
+  return <BaseEdge path={`M${x1} ${y1}L${x2} ${y2}`} label={label} labelX={(x1 + x2) / 2} labelY={(y1 + y2) / 2} markerEnd={markerEnd} />;
 }
-// 접힌 그룹 상자와, 접힌 끝이 있는 연관선을 합친 선·개수
-function Folded({ boxes, links, circle }) {
-  const shapes = new Map(boxes.map((b) => [b.key, { ...b.center, w: b.frame.r - b.frame.l, h: b.frame.b - b.frame.t }]));
-  const drawn = links.map((l) => {
-    const a = shapes.get(l.a) || circle(l.a), b = shapes.get(l.b) || circle(l.b);
-    return { ...l, p: rim(a, b), q: rim(b, a) };
-  });
-  return (<>
-    <svg className="merged">{drawn.map((l) => <line key={l.key} className={l.strong ? 'strong' : undefined} x1={l.p.x} y1={l.p.y} x2={l.q.x} y2={l.q.y} />)}</svg>
-    {boxes.map((b) => (
-      <div key={b.key} className={['fold group nopan', b.hit && 'hit', b.dim && 'dim'].filter(Boolean).join(' ')} data-unit={b.key} data-group={b.group}
-        style={{ left: b.frame.l, top: b.frame.t, width: b.frame.r - b.frame.l, height: b.frame.b - b.frame.t }} {...b.events}>
-        {b.rows.map(([text, kind]) => <span key={kind} className={kind}>{text}</span>)}
-      </div>))}
-    {drawn.map((l) => <div key={l.key} className="count" style={{ left: (l.p.x + l.q.x) / 2, top: (l.p.y + l.q.y) / 2 }}>{l.n}</div>)}
-  </>);
-}
-// 연관선의 굵기·이름은 배율과 상관없이 같은 크기로 보이게 --k를 지도에 둔다
+const edgeTypes = { dot: DotEdge };
+// 연관선의 굵기·이름과 점의 테두리·제목은 배율과 상관없는 크기를 쓰도록 --k를 지도에 둔다. 제목은 45~75%에서 흐려진다
 function Scale({ target }) {
   const { zoom } = useViewport();
   useEffect(() => {
+    const fade = Math.min(1, Math.max(0, (zoom - 0.45) / 0.3)); // clamp()는 반올림해서 쓰지 않는다
     target.current?.style.setProperty('--k', 1 / zoom);
+    target.current?.style.setProperty('--fade', fade);
+    target.current?.style.setProperty('--pe', fade ? 'auto' : 'none'); // 안 보이는 제목은 눌리지 않는다
     target.current?.style.setProperty('--gfs', `${(7 + 11 * Math.sqrt(zoom)).toFixed(1)}px`); // 그룹 글자의 화면 크기: 9.5px(5%)~18px(100%)
   }, [zoom]);
   return null;
@@ -240,22 +214,25 @@ const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ??
 
 const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
 // data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식, data.rest: 복습에 남은 대상,
-// data.below·found: 접혀서 안 보이는 자손의 수와 그중 검색·'연결 없음'에 맞는 수
+// data.r·color: 점의 반지름·그룹 색, data.keep: 축소해도 제목을 남길 지식
 function KNode({ id, data }) {
   const [tip, setTip] = useState(false);
   useEffect(() => setTip(false), [data.live, data.hid, data.rest]); // 모양이 바뀌면 남은 풍선을 지운다
   const hover = { onMouseEnter: () => setTip(true), onMouseLeave: () => setTip(false), onFocus: () => setTip(true), onBlur: () => setTip(false) };
-  const body = data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small className="below">메모</small>}{data.weak && <small className="mark">헷갈림</small>}
-    {data.below > 0 && <small className="below">연관 {data.below}</small>}{data.found > 0 && <small className="found">찾음 {data.found}</small>}</>;
+  const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small>메모</small>}{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
+  const cls = ['node', data.hid && 'hid', data.open && 'open', data.keep && 'keep'].filter(Boolean).join(' ');
+  const style = { '--d': `${data.r * 2}px`, '--c': data.color };
   return (<>
     {data.open
-      ? <div className="node open" {...hover}><button className="t" onMouseDownCapture={noFocus}>{body}</button>
+      ? <div className={cls} style={style} {...hover}><button className="t" aria-label={data.title} onMouseDownCapture={noFocus} />{label}
         <div className="g">{GRADES.map(([result, text]) => <button key={result} className={'nodrag ' + result} aria-pressed={data.grade === result} onMouseDownCapture={noFocus}
           onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
-      : <button className={data.hid ? 'node hid' : 'node'} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{body}</button>}
+      : <button className={cls} style={style} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{label}</button>}
     {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
-    <NodeToolbar isVisible={tip && !data.live && !data.rest && !!data.summary} position={Position.Bottom} className="tip"><p>{data.summary}</p></NodeToolbar>
-    {SIDES.map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />)}
+    <NodeToolbar isVisible={tip && !data.live && !data.rest && !!data.summary} position={Position.Top} className="tip"><p>{data.summary}</p></NodeToolbar>
+    {/* c: 선이 닿는 중심, r: 끌어서 선을 긋는 점 */}
+    <Handle id="c" type="source" position={Position.Top} />
+    <Handle id="r" type="source" position={Position.Right} />
   </>);
 }
 const nodeTypes = { k: KNode };
@@ -846,16 +823,17 @@ function NodePage({ id, practicing, reviewing }) {
 // mask: 제목을 가릴 지식(떠올리는 중). onPick이 없으면 누를 수 없다
 function Tree({ nodes, up, picked, mask, onPick }) {
   const by = new Map(nodes.map((n) => [n.id, n]));
-  const row = (key, ic, text, tone = '') => (
-    <button className={`tn${tone}${picked === key ? ' on' : ''}`} data-key={key} title={text} aria-pressed={picked === key} disabled={!onPick} onClick={() => onPick(key)}>{ic}<span>{text}</span></button>);
+  const row = (key, ic, text, tone = '', style) => (
+    <button className={`tn${tone}${picked === key ? ' on' : ''}`} style={style} data-key={key} title={text} aria-pressed={picked === key} disabled={!onPick} onClick={() => onPick(key)}>{ic}<span>{text}</span></button>);
   const list = (items) => items.length > 0 && <ul>{items}</ul>;
   const within = (n, g) => (n?.label || '') === g;
   const leaf = (n) => <li key={n.id}>{row(`n:${n.id}`, NODES, mask(n.id) ? '?' : n.title, ' n')}{list(nodes.filter((c) => c.parentId === n.id && within(c, n.label || '')).map(leaf))}</li>;
   const roots = (g) => nodes.filter((n) => within(n, g) && !(by.has(n.parentId) && within(by.get(n.parentId), g))).map(leaf);
-  const group = (g) => <li key={`g:${g}`}>{row(`g:${g}`, FOLDER, g, ' g')}{list(subsOf(up, g).map(group).concat(roots(g)))}</li>;
+  const group = (g) => <li key={`g:${g}`}>{row(`g:${g}`, FOLDER, g, ' g', { '--g': colorOf(g) })}{list(subsOf(up, g).map(group).concat(roots(g)))}</li>;
   return list(subsOf(up, '').map(group).concat(roots('')));
 }
 
+const NO_FILTER = { q: '', weak: false, lone: false, hide: false };
 const NARROW = window.matchMedia('(max-width:760px)'); // app.css의 좁은 창 기준과 같다
 
 function App() {
@@ -869,7 +847,6 @@ function App() {
   const qRef = useRef(null);
   const seq = useRef(0);
   const focus = useRef(null); // 지도가 열리면 가운데로 옮길 노드
-  const reveal = useRef(false); // 다음 가운데 맞춤에서 대상이 접혀 있으면 70%까지 확대
   const chatIds = useRef({}); // 화면의 대화(view) → 대화 파일 id
   const [map, setMap] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -888,7 +865,7 @@ function App() {
   const [count, setCount] = useStored('reviewCount', 10); // 마지막에 고른 개수. 0 = 전부
   const [day, setDay] = useState(today);
   useEffect(() => { const t = setInterval(() => setDay(today()), 60000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (!mapOpen) { if (reviewing) api.closeNode(); setReview(null); setChoosing(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLonely(false); setGsel([]); setEdgeSel(null); setTreeSel(null); } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { if (reviewing) api.closeNode(); setReview(null); setChoosing(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setFilter(NO_FILTER); setFilterOpen(false); setLocal(null); setGsel([]); setEdgeSel(null); setTreeSel(null); } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -919,7 +896,9 @@ function App() {
   const [pick, setPick] = useState(null); // 저장 위치 바꾸기: {v, item, nodeId, entryId, whole, q, label}
   const [pickAt, setPickAt] = useState(null); // 붙일 지식을 눌렀을 때의 두 갈래: {x, y, target}
   const [titling, setTitling] = useState(null); // 새 지식 제목 묻기: {x, y, target}
-  const [lonely, setLonely] = useState(false); // '연결 없음' 강조
+  const [filter, setFilter] = useState(NO_FILTER); // 필터: 제목에 든 말·헷갈림만·연결 없음만, hide면 안 맞는 지식을 숨긴다
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [local, setLocal] = useState(null); // 주변만 보기: {id, depth}
   const [naming, setNaming] = useState(null); // 선 이름 입력: {x, y, source, target, name}
   const [adding, setAdding] = useState(null); // 직접 만드는 노드: {memo}
   const clip = useRef([]); // 복사한 지식 [{id, x, y}]. 내용은 붙여넣을 때 읽는다
@@ -976,36 +955,37 @@ function App() {
     } catch { setRun((r) => r && { ...r, fail: true }); }
   };
   const family = (id) => [id, ...map.nodes.filter((n) => n.parentId === id).flatMap((n) => family(n.id))]; // 자기와 자손
-  // 상위·하위·연결선이 모두 없는 지식
-  const lone = useMemo(() => {
-    if (!map) return [];
-    const tied = new Set([...map.edges, ...map.links].flatMap((e) => [e.source, e.target]));
-    return map.nodes.filter((n) => !tied.has(n.id)).map((n) => n.id);
+  const adj = useMemo(() => {
+    const out = new Map();
+    const tie = (a, b) => out.set(a, (out.get(a) || new Set()).add(b));
+    (map ? [...map.edges, ...map.links] : []).forEach((e) => { tie(e.source, e.target); tie(e.target, e.source); });
+    return out;
   }, [map]);
-  useEffect(() => { if (!lone.length) setLonely(false); }, [lone]);
+  // 상위·하위·연결선이 모두 없는 지식
+  const lone = useMemo(() => (map ? map.nodes.filter((n) => !adj.has(n.id)).map((n) => n.id) : []), [map, adj]);
+  useEffect(() => { if (!lone.length) setFilter((f) => (f.lone ? { ...f, lone: false } : f)); }, [lone]);
   const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
-  const [hover, setHover] = useState(null); // 마우스를 올린 지식·접힌 상자
-  const stage = useViewportStore((s) => stageOf(s.transform[2]));
-  const depth = useViewportStore((s) => depthOf(s.transform[2]));
-  useEffect(() => { setHover(null); setEdgeSel(null); }, [stage]);
+  const [hover, setHover] = useState(null); // 마우스를 올린 지식
   const up = useMemo(() => new Map((map?.groups || []).map((g) => [g.name, g.parent])), [map]);
   const byId = useMemo(() => new Map((map?.nodes || []).map((n) => [n.id, n])), [map]);
-  const chunk = useMemo(() => chunks(map?.nodes || []), [map]);
-  const practicing = new Set(live ? [run.root, ...run.ids].map((id) => chunk.get(id)) : []); // 떠올리는 가지의 덩어리는 접지 않는다
-  const spread = (id) => practicing.has(chunk.get(id));
-  const shows = (id, at = stage) => at === 2 || spread(id) || (at === 1 && !byId.get(id)?.parentId);
+  const word = filter.q.trim().toLowerCase();
+  const matched = map && (word || filter.weak || filter.lone) // 필터에 맞는 지식. null = 필터 안 함
+    ? map.nodes.filter((n) => (!word || n.title.toLowerCase().includes(word)) && (!filter.weak || n.weak) && (!filter.lone || !adj.has(n.id))).map((n) => n.id) : null;
+  const around = local && within(adj, local.id, local.depth);
+  const shows = (id) => (!around || around.has(id)) && !(filter.hide && matched && !matched.includes(id));
   const sel = treeSel?.slice(2);
   const treeHits = !treeSel || !map ? [] : treeSel[0] === 'n' ? (byId.has(sel) ? [sel] : []) : membersOf(map.nodes, up, sel);
-  const found = lonely ? lone : treeHits.length ? treeHits : hits; // 강조할 지식. null = 강조 없음
+  const found = matched || (treeHits.length ? treeHits : hits); // 강조할 지식. null = 강조 없음
+  // 마우스를 올린 지식과 이어진 지식만 밝게. 떠올리기·바꾸기·끌기 중에는 하지 않는다
+  const near = hover && !live && !pick && byId.has(hover) && shows(hover) && !nodes.some((n) => n.dragging) ? new Set([hover, ...(adj.get(hover) || [])]) : null;
+  const radiusOf = (id) => dotRadius(adj.get(id)?.size || 0);
   const marked = useMemo(() => nodes.map((n) => {
-    const hid = hidden(n.id), seen = shows(n.id);
-    // 40~70%의 최상위 원이 대신하는 숨은 자손
-    const under = seen && stage === 1 ? family(n.id).slice(1).filter((i) => !shows(i)) : [];
-    const inside = found ? under.filter((i) => found.includes(i)).length : 0;
-    const shade = banned ? banned.has(n.id) && 'miss' : found && (found.includes(n.id) ? 'hit' : !inside && 'miss');
-    return { ...n, hidden: !seen, className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur'].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, below: under.length, found: inside, rest: rest.includes(n.id), open: live && !hid && run.ids.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
-  }), [nodes, hits, run, pick, lonely, lone, review, stage, chunk, treeSel, byId]);
+    const hid = hidden(n.id), info = byId.get(n.id), open = live && !hid && run.ids.includes(n.id);
+    const shade = banned ? banned.has(n.id) && 'miss' : near ? !near.has(n.id) && 'far' : found && (found.includes(n.id) ? 'hit' : 'miss');
+    const keep = !!(near?.has(n.id) || n.selected || shade === 'hit' || rest[0] === n.id || hid || open || around || (info && !info.parentId && adj.has(n.id)));
+    return { ...n, hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, rest[0] === n.id && 'cur'].filter(Boolean).join(' '),
+      data: { ...n.data, live, hid, open, keep, r: radiusOf(n.id), color: colorOf(info?.label), rest: rest.includes(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+  }), [nodes, hits, run, pick, adj, byId, hover, review, treeSel, filter, local]);
 
   const freed = min ? sideW + 5 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
@@ -1021,13 +1001,11 @@ function App() {
     const wanted = [].concat(focus.current ?? []).filter((id) => pos[id]);
     focus.current = null;
     const b = bounds(wanted.length ? wanted : Object.keys(pos), pos, FRAME);
-    let z = fit === true ? Math.max(0.4, Math.min(1, (el.clientWidth - 40) / (b.r - b.l), (el.clientHeight - 130) / (b.b - b.t))) : rf.getZoom();
-    if (reveal.current && wanted.length && !shows(wanted[0], stageOf(z))) z = OPEN_ZOOM;
-    reveal.current = false;
+    const z = fit === true ? Math.max(0.4, Math.min(1, (el.clientWidth - 40) / (b.r - b.l), (el.clientHeight - 130) / (b.b - b.t))) : rf.getZoom();
     rf.setViewport({ x: el.clientWidth / 2 - (b.l + b.r) / 2 * z, y: el.clientHeight / 2 - (b.t + b.b) / 2 * z, zoom: z });
   };
   // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
-  useEffect(() => { if (!recenter.current && !stay.current) place(); stay.current = false; }, [map?.nodes.map((n) => n.id).join()]);
+  useEffect(() => { setLocal(null); if (!recenter.current && !stay.current) place(); stay.current = false; }, [map?.nodes.map((n) => n.id).join()]);
   useEffect(() => { const on = () => place(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, [map]);
   useEffect(() => {
     if (!map) return;
@@ -1043,7 +1021,7 @@ function App() {
   // 선택 줄에 올릴 지식을 고른다(빈 목록이면 해제)
   const choose = (ids) => {
     setPicked(ids); select(...ids); setGsel([]); setTreeSel(null);
-    if (ids.length) { setLonely(false); setRun((r) => (r?.ended ? null : r)); }
+    if (ids.length) { setFilter((f) => ({ ...f, lone: false })); setRun((r) => (r?.ended ? null : r)); }
   };
   // 연습 중 채팅 삭제 등으로 사라진 지식은 연습에서 뺀다
   useEffect(() => {
@@ -1058,7 +1036,7 @@ function App() {
     });
   }, [map]);
   const begin = (root, ids) => {
-    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); setLonely(false); setReview(null); setChoosing(false); setGsel([]); setTreeSel(null);
+    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); resetView(); setReview(null); setChoosing(false); setGsel([]); setTreeSel(null);
     setRun({ root, ids, shown: [], grade: {} });
   };
   useEffect(() => { stick.current = true; }, [view]);
@@ -1127,7 +1105,7 @@ function App() {
 
   function beginPick(v, x) {
     const { id, entryId, mode } = x.place;
-    choose([]); setLonely(false); setFind(''); setRun((r) => (r?.ended ? null : r));
+    choose([]); resetView(); setFind(''); setRun((r) => (r?.ended ? null : r));
     setPick({ v, item: x.id, nodeId: id, entryId, whole: mode !== 'append', q: x.q, label: mode !== 'append' ? titleOf(id) : x.q });
     focus.current = id;
     if (mapOpen) place(); else setMapOpen(true);
@@ -1245,7 +1223,7 @@ function App() {
     return moved;
   };
   const showMade = async (ids, text) => {
-    stay.current = true; selectNext.current = ids; setPicked([]); setTreeSel(null); setGroupBack(null);
+    stay.current = true; selectNext.current = ids; setPicked([]); setTreeSel(null); setGroupBack(null); resetView();
     await load();
     say(text);
   };
@@ -1267,9 +1245,17 @@ function App() {
     try { await showMade(await api.copyNodes(landing(items, mouseAt.current)), `${items.length}개를 붙여넣었어요`); }
     catch { say('붙여넣지 못했어요. 지도를 확인해 주세요.'); }
   };
+  // 필터와 주변만 보기를 모두 푼다
+  function resetView() { setFilter(NO_FILTER); setFilterOpen(false); setLocal(null); }
+  const refine = (part) => { setFind(''); setTreeSel(null); setFilter((f) => ({ ...f, ...part })); };
+  const showLocal = (id, depth) => {
+    choose([]); setFind(''); setFilter(NO_FILTER); setFilterOpen(false); setRun((r) => (r?.ended ? null : r)); setLocal({ id, depth });
+    focus.current = [...within(adj, id, depth)]; place(true);
+  };
+  const exitLocal = () => { setLocal(null); place(true); };
   function showLonely() {
-    const on = !lonely;
-    choose([]); setFind(''); setLonely(on);
+    const on = !filter.lone;
+    choose([]); setFind(''); setLocal(null); setFilter((f) => ({ ...f, lone: on }));
     if (on) { focus.current = lone; place(true); }
   }
   // 오늘 복습: 예정일이 된 지식(헷갈림, 오래된 예정일, 만든 순). 없으면 점검한 적 없는 지식(만든 순)
@@ -1282,10 +1268,10 @@ function App() {
   const goReview = (r) => {
     setReview(r); sendReview(r);
     if (r.ended) { api.closeNode(); return; }
-    focus.current = r.ids[r.i]; reveal.current = true; place(); openNode(r.ids[r.i]);
+    focus.current = r.ids[r.i]; place(); openNode(r.ids[r.i]);
   };
   const startReview = (ids) => {
-    setChoosing(false); setRun(null); setPick(null); setLonely(false); setFind(''); setGsel([]); setTreeSel(null);
+    setChoosing(false); setRun(null); setPick(null); resetView(); setFind(''); setGsel([]); setTreeSel(null);
     goReview({ label: reviewLabel, ids, i: 0, seen: [], ended: false });
   };
   const nextReview = (id) => {
@@ -1300,12 +1286,12 @@ function App() {
     const key = (e) => {
       if (document.querySelector('dialog[open], .pop')) return;
       if (e.key === 'Escape' && choosing) { setChoosing(false); return; }
-      if (e.key === 'Escape') { setPick(null); setLonely(false); setEdgeSel(null); setGsel([]); setTreeSel(null); setPicked([]); select(); return; }
+      if (e.key === 'Escape') { setPick(null); resetView(); setEdgeSel(null); setGsel([]); setTreeSel(null); setPicked([]); select(); if (local) place(true); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && cutting && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); cut(cutting); return; }
       if (!(e.metaKey || e.ctrlKey) || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (e.code === 'KeyA') {
         e.preventDefault();
-        if (!live && !pick && map) choose(map.nodes.map((n) => n.id).filter((id) => shows(id))); // 보이는 원만
+        if (!live && !pick && map) choose(map.nodes.map((n) => n.id).filter(shows)); // 보이는 점만
         return;
       }
       if (e.shiftKey || e.altKey || e.repeat || live || pick || !map) return;
@@ -1327,7 +1313,7 @@ function App() {
   async function runSearch(text) {
     const ids = await api.search(text);
     if (text.trim() && !ids.length) return false;
-    setSearching(false); setLonely(false); setTreeSel(null);
+    setSearching(false); resetView(); setTreeSel(null);
     setFind(text);
     if (ids.length) focusNode(ids[0], ids);
     return true;
@@ -1335,7 +1321,7 @@ function App() {
 
   function focusNode(id, shown = hits) {
     if (shown && !shown.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
-    focus.current = id; reveal.current = true; setTreeSel(null);
+    focus.current = id; resetView(); setTreeSel(null);
     openNode(id);
     if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
   }
@@ -1412,7 +1398,7 @@ function App() {
     return [...fixed].map(([id, p]) => ({ id, ...p }));
   };
   const dragged = (list) => new Map(list.map((n) => [n.id, n.position]));
-  // 그룹 테두리·접힌 상자를 끌면 안의 지식(ids)만 상대 위치를 지키며 함께 간다. 끌지 않고 놓으면 onClick
+  // 그룹 테두리를 끌면 안의 지식(ids)만 상대 위치를 지키며 함께 간다. 끌지 않고 놓으면 onClick
   const dragProps = (ids, onClick) => ({
     onPointerDown: (e) => {
       if (e.button !== 0 || (pick && !onClick)) return;
@@ -1430,18 +1416,17 @@ function App() {
     onPointerUp: () => { const g = frameDrag.current; if (g && !g.moved && onClick) { frameDrag.current = null; onClick(); } },
     onLostPointerCapture: () => { const g = frameDrag.current; frameDrag.current = null; if (g?.items) savePlaces(g.items); },
   });
-  const center = (b, zoom = OPEN_ZOOM) => {
-    const el = mapRef.current;
+  const center = (b) => {
+    const el = mapRef.current, zoom = rf.getZoom();
     rf.setViewport({ x: el.clientWidth / 2 - (b.l + b.r) / 2 * zoom, y: el.clientHeight / 2 - (b.t + b.b) / 2 * zoom, zoom });
   };
-  // 트리 항목: 검색 결과처럼 강조하고 가운데에 둔다. 접혀서 안 보이면 70%. 다시 누르면 해제
+  // 트리 항목: 검색 결과처럼 강조하고 가운데에 둔다. 다시 누르면 해제
   const pickTree = (key) => {
     if (treeSel === key) { setTreeSel(null); return; }
     const name = key.slice(2), one = key[0] === 'n' && byId.get(name);
     const b = one ? bounds([name], pos) : frame(map.nodes, up, pos, name);
-    choose([]); setFind(''); setLonely(false); setRun((r) => (r?.ended ? null : r)); setTreeSel(key);
-    const z = rf.getZoom();
-    center(b, z < 0.4 || (one && one.parentId && z < OPEN_ZOOM) ? OPEN_ZOOM : z);
+    choose([]); setFind(''); resetView(); setRun((r) => (r?.ended ? null : r)); setTreeSel(key);
+    center(b);
   };
   // 옮긴 위치를 모두 비우고 items만 다시 놓는다. 성공한 뒤에만 백업을 바꾼다
   const resetPlaces = async (items, nextBackup) => {
@@ -1454,14 +1439,14 @@ function App() {
     if (c.source === c.target) return;
     const ends = [c.source, c.target];
     if (map.links.some((l) => ends.includes(l.source) && ends.includes(l.target))) { say('이미 이어진 지식이에요'); return; }
-    await api.link(c); await load();
+    await api.link({ source: c.source, target: c.target, sourceHandle: 'r', targetHandle: 'l' }); await load(); // 변은 표시에 쓰지 않는다
     setNaming({ ...dropAt.current, source: c.source, target: c.target, name: '' }); // 긋자마자 관계 이름을 묻는다
   };
   const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
   // 바탕 오른쪽 끌기: 영역에 걸린 노드를 고르고 카테고리 입력창을 띄운다(React Flow의 영역 선택은 왼쪽 버튼 전용)
   const area = (a, e) => ({ left: Math.min(a.x, e.clientX), top: Math.min(a.y, e.clientY), right: Math.max(a.x, e.clientX), bottom: Math.max(a.y, e.clientY) });
   const boxDown = (e) => {
-    // 그룹 이름·접힌 상자의 오른쪽 누르기는 그룹 메뉴
+    // 그룹 이름의 오른쪽 누르기는 그룹 메뉴
     if (e.button !== 2 || !(e.target.classList.contains('react-flow__pane') || (e.target.closest('.grp') && !e.target.closest('.name')))) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     boxFrom.current = { x: e.clientX, y: e.clientY };
@@ -1493,14 +1478,15 @@ function App() {
   const groups = [...up.keys()];
   const pinned = map?.nodes.filter(isMoved) || []; // 직접 옮긴 지식
   const spot = new Map(nodes.map((n) => [n.id, n.position])); // 끄는 동안에도 선의 변이 따라 바뀌게 화면 위치를 본다
-  const sides = (e) => facing(spot.get(e.source) || pos[e.source], spot.get(e.target) || pos[e.target]);
   const linked = (map?.links || []).filter((l) => !hidden(l.source) && !hidden(l.target));
-  const chosen = new Set([hover, ...nodes.filter((n) => n.selected).map((n) => n.id)]); // 연관선을 진하게 할 지식·상자
+  const chosen = new Set([hover, ...nodes.filter((n) => n.selected).map((n) => n.id)]); // 연관선을 진하게 할 지식
   const both = (e) => shows(e.source) && shows(e.target);
-  const edgeClass = (id, base) => [base, id === edgeSel && 'sel'].filter(Boolean).join(' ') || undefined;
-  const rfEdges = (map?.edges || []).filter(both).map((e) => { const id = `${e.source}>${e.target}`; return { id, source: e.source, target: e.target, className: edgeClass(id), ...sides(e) }; })
-    .concat(linked.filter(both).map((l) => { const id = `link:${l.source}>${l.target}`; return { ...l, ...sides(l), id,
-      className: edgeClass(id, chosen.has(l.source) || chosen.has(l.target) ? 'link strong' : 'link'), label: id === edgeSel ? undefined : l.name || undefined,
+  const edgeProps = (e, id, base) => ({ id, source: e.source, target: e.target, type: 'dot', sourceHandle: 'c', targetHandle: 'c',
+    data: { from: radiusOf(e.source), to: radiusOf(e.target) },
+    className: [base, id === edgeSel && 'sel', near && (e.source === hover || e.target === hover ? 'on' : 'far')].filter(Boolean).join(' ') || undefined });
+  const rfEdges = (map?.edges || []).filter(both).map((e) => edgeProps(e, `${e.source}>${e.target}`))
+    .concat(linked.filter(both).map((l) => { const id = `link:${l.source}>${l.target}`; return { ...l,
+      ...edgeProps(l, id, chosen.has(l.source) || chosen.has(l.target) ? 'link strong' : 'link'), label: id === edgeSel ? undefined : l.name || undefined,
       markerEnd: { type: MarkerType.ArrowClosed, color: LINK, width: 27, height: 27, markerUnits: 'userSpaceOnUse' } }; }));
   const cutting = live || pick ? null : rfEdges.find((e) => e.id === edgeSel);
   const at = (id) => spot.get(id) || pos[id];
@@ -1510,35 +1496,18 @@ function App() {
     choose([]); setGsel(next);
   };
   const groupMenu = (name) => (e) => { if (pick || live) e.preventDefault(); else menuAt(e, { group: name }); };
-  // 펼친 그룹(frames)과 접힌 상자(boxes). 40% 아래는 배율에 맞는 단계까지, 40~70%는 보이는 지식이 하나도 없는 그룹을 접는다
-  const frames = [], boxes = [];
+  // 그룹 테두리. 주변만 보기·숨기기에서는 보이는 지식만 감싼다
+  const frames = [];
   if (map) {
     const where = Object.fromEntries(map.nodes.map((n) => [n.id, at(n.id)]));
-    const walk = (name, level) => {
-      const ids = membersOf(map.nodes, up, name), subs = subsOf(up, name), rect = frame(map.nodes, up, where, name);
-      const folded = !ids.some(spread) && (stage === 0 ? level >= depth || !subs.length : stage === 1 && !ids.some((i) => shows(i)));
-      if (!folded) { frames.push({ name, rect, ids }); subs.forEach((g) => walk(g, level + 1)); return; }
-      const mid = { x: (rect.l + rect.r) / 2, y: (rect.t + rect.b) / 2 };
-      const weak = map.nodes.filter((n) => n.weak && ids.includes(n.id)).length;
-      const hit = found ? ids.filter((id) => found.includes(id)).length : 0;
-      const rows = [[name, 'name'], [ids.length, 'n'], weak > 0 && [`헷갈림 ${weak}`, 'bad'], hit > 0 && [`찾음 ${hit}`, 'found']].filter(Boolean);
-      const key = `g:${name}`;
-      boxes.push({ key, ids, group: name, frame: rect, center: mid, rows, hit: hit > 0, dim: !!found && !hit,
-        events: { ...dragProps(ids, () => center(rect)), onPointerEnter: () => setHover(key), onPointerLeave: () => setHover(null), onContextMenu: groupMenu(name) } });
+    const visible = map.nodes.filter((n) => shows(n.id));
+    const walk = (name) => {
+      const rect = frame(visible, up, where, name);
+      if (rect) frames.push({ name, rect, ids: membersOf(map.nodes, up, name) });
+      subsOf(up, name).forEach(walk);
     };
-    subsOf(up, '').forEach((g) => walk(g, 1));
+    subsOf(up, '').forEach(walk);
   }
-  // 접힌 끝이 있는 연관선은 보이는 대표(상자, 40~70%의 최상위 원) 사이 하나로 합친다. 숨은 그룹 밖 지식의 선과 떠올리는 중에는 그리지 않는다
-  const boxOf = new Map(boxes.flatMap((b) => b.ids.map((i) => [i, b.key])));
-  const rootOf = (id) => { let n = byId.get(id); while (byId.has(n.parentId)) n = byId.get(n.parentId); return n.id; };
-  const rep = (id) => (shows(id) ? id : boxOf.get(id) || (stage === 1 ? rootOf(id) : null));
-  const merged = new Map();
-  (live ? [] : linked.filter((l) => !both(l))).forEach((l) => {
-    const [a, b] = [rep(l.source), rep(l.target)];
-    if (!a || !b || a === b) return;
-    const key = JSON.stringify([a, b].sort());
-    merged.set(key, { key, a, b, n: (merged.get(key)?.n || 0) + 1, strong: chosen.has(a) || chosen.has(b) });
-  });
 
   // 저장한 답이 지도 어디에 있는지. 그 지식이 지워졌으면 글을 감춘다
   // shortcut: 이번에 연 화면에서 저장한 답만 안다. 지난 대화에도 보이려면 대화 파일에 지식 id를 남긴다.
@@ -1612,7 +1581,7 @@ function App() {
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onPointerDownCapture={(e) => { if (e.target.closest('.react-flow__renderer') && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); }}>
-            <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} nodeOrigin={[0.5, 0.5]} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => place()}
+            <ReactFlow nodes={marked} edges={rfEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => place()}
               onNodeDoubleClick={(e, n) => { if (!pick && !hidden(n.id) && !e.target.closest('.g')) openNode(n.id); }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
@@ -1633,17 +1602,16 @@ function App() {
               <ViewportPortal>{frames.map(({ name, rect, ids }) => {
                 const on = gpicked.includes(name) ? ' on' : '';
                 return (
-                  <div className={'grp' + on} key={name} data-group={name} style={{ left: rect.l, top: rect.t, width: rect.r - rect.l, height: rect.b - rect.t }}>
+                  <div className={'grp' + on + (near ? ' far' : '')} key={name} data-group={name} style={{ '--g': colorOf(name), left: rect.l, top: rect.t, width: rect.r - rect.l, height: rect.b - rect.t }}>
                     {['t', 'b', 'l', 'r'].map((side) => <i key={side} className={`${side} nopan`} {...dragProps(ids)} />)}
-                    {/* 이름을 끌면 안의 지식이 함께 가고, 누르면(40% 이상) 묶을 그룹으로 고른다 */}
-                    <i className={'name nopan' + on} {...dragProps(ids, pick || live || !stage ? undefined : () => toggleGroup(name))} onContextMenu={groupMenu(name)}>{name}</i>
+                    {/* 이름을 끌면 안의 지식이 함께 가고, 누르면 묶을 그룹으로 고른다 */}
+                    <i className={'name nopan' + on} {...dragProps(ids, pick || live ? undefined : () => toggleGroup(name))} onContextMenu={groupMenu(name)}>{name}</i>
                   </div>);
               })}
-                <Folded boxes={boxes} links={[...merged.values()]} circle={(id) => ({ ...at(id), r: D / 2 })} />
                 {cutting && <button className="cut nopan" aria-label="선 삭제" title="선 삭제" onClick={() => cut(cutting)}
                   style={{ left: (at(cutting.source).x + at(cutting.target).x) / 2, top: (at(cutting.source).y + at(cutting.target).y) / 2 }}>{XI}</button>}
               </ViewportPortal>
-              {has && <Mini pos={pos} />}
+              {has && <Mini pos={Object.fromEntries(Object.entries(pos).filter(([id]) => shows(id)))} />}
             </ReactFlow>
             {map && !has && (
               <div className="empty" id="empty">
@@ -1658,18 +1626,31 @@ function App() {
               {has && <button className="ib" id="sortAll" aria-label="전체 새로 정렬" data-tip="전체 새로 정렬: 직접 옮긴 자리를 비우고 다시 놓아요" disabled={!pinned.length} onClick={() => setSorting(true)}>{SORT}</button>}
               {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
               {has && groupBack && <button className="btn" id="groupUndo" disabled={live || !!pick} onClick={undoGroup}>묶기 되돌리기</button>}
-              {has && <button className="ib" id="lonely" aria-label={`연결 없음 ${lone.length}`} data-tip={`연결 없음 ${lone.length}: 선이 하나도 없는 지식 강조`} aria-pressed={lonely} disabled={!lone.length || live || !!pick} onClick={showLonely}>{LONELY}<b>{lone.length}</b></button>}
+              {has && <button className="ib" id="lonely" aria-label={`연결 없음 ${lone.length}`} data-tip={`연결 없음 ${lone.length}: 선이 하나도 없는 지식 강조`} aria-pressed={filter.lone} disabled={!lone.length || live || !!pick} onClick={showLonely}>{LONELY}<b>{lone.length}</b></button>}
+              {has && <button className="ib" id="filterBtn" aria-label="필터" data-tip="필터" aria-expanded={filterOpen} aria-pressed={!!matched} disabled={live || !!pick}
+                onClick={() => { setChoosing(false); setFilterOpen(!filterOpen); }}>{FILTER}</button>}
               {narrow && searchBtn}
               {map && <button className="ib on" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
                 onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.right - 150, y: r.bottom + 6, add: true }); }}>{PLUS}</button>}
               <button className="x" id="mapClose" aria-label="지도 닫기" title="지도 닫기" onClick={() => setMapOpen(false)}>{XI}</button>
             </div>
             <Zoom />
+            {filterOpen && has && !live && !pick && <div className="filter" id="filterPanel" role="group" aria-label="필터">
+              <input id="filterQ" aria-label="필터: 제목에 든 말" placeholder="제목에 든 말" autoComplete="off" value={filter.q} onChange={(e) => refine({ q: e.target.value })} />
+              <div><button className="btn" aria-pressed={filter.weak} onClick={() => refine({ weak: !filter.weak })}>헷갈림만</button>
+                <button className="btn" aria-pressed={filter.lone} disabled={!lone.length} onClick={() => refine({ lone: !filter.lone })}>연결 없음만</button></div>
+              <div><span>안 맞는 것</span>{[['흐리게', false], ['숨기기', true]].map(([text, hide]) => <button key={text} className="btn" aria-pressed={filter.hide === hide} onClick={() => refine({ hide })}>{text}</button>)}</div>
+              <output id="filterCount">{matched ? `맞는 지식 ${matched.length}개` : `전체 ${map.nodes.length}개`}</output>
+              <button className="btn" onClick={() => refine(NO_FILTER)}>필터 지우기</button>
+            </div>}
             {choosing && !live && !pick && !reviewing && <div className="choose" id="reviewChoose">
               {[5, 10].filter((k) => k < pool.length).concat(0).map((k) => <button key={k} className="btn" aria-pressed={count === k}
                 onClick={() => { setCount(k); startReview(k ? pool.slice(0, k) : pool); }}>{k ? `${k}개` : `전부 ${pool.length}개`}</button>)}
             </div>}
             <div className="bars">
+            {local && byId.has(local.id) && <div className="practice" id="localBar" role="status"><span>「{titleOf(local.id)}」 주변 · 깊이</span>
+              {[1, 2, 3].map((d) => <button key={d} className="btn" aria-pressed={local.depth === d} onClick={() => showLocal(local.id, d)}>{d}</button>)}
+              <button className="btn" onClick={exitLocal}>전체 보기</button></div>}
             {pick && <div className="practice" id="pickBar" role="status"><span>「{pick.label}」 붙일 지식을 누르세요</span>
               <button className="btn" onClick={(e) => { if (pick.whole) relocate('branch', null); else { const r = e.currentTarget.getBoundingClientRect(); setTitling({ x: r.left, y: r.bottom + 6, target: null }); } }}>연관 없이 두기</button>
               <button className="btn" onClick={() => setPick(null)}>취소 (Esc)</button></div>}
@@ -1687,7 +1668,7 @@ function App() {
                 </div>);
             })()}
             </div>
-            {gpicked.length > 0 && stage > 0 && !live && !pick && <form className="practice" id="groupBar" onSubmit={(e) => { e.preventDefault(); nestGroups(gpicked, e.currentTarget.elements.group.value); }}>
+            {gpicked.length > 0 && !live && !pick && <form className="practice" id="groupBar" onSubmit={(e) => { e.preventDefault(); nestGroups(gpicked, e.currentTarget.elements.group.value); }}>
               <span>그룹 {gpicked.length}개 선택</span><input name="group" placeholder="상위 그룹 이름" aria-label="상위 그룹 이름" maxLength={30} autoComplete="off" />
               <button className="btn pri">그룹으로 묶기</button><button type="button" className="btn" onClick={() => setGsel([])}>선택 해제</button></form>}
             {toast && <div className="toast" id="toast" role="status">{toast.text}</div>}
@@ -1754,6 +1735,7 @@ function App() {
               <button role="menuitem" onClick={async () => { setMenu(null); await api.unlink(menu.link.source, menu.link.target); await load(); }}>연결 끊기</button>
             </>)
             : (<>
+              <button role="menuitem" id="localView" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { showLocal(menu.node, 1); setMenu(null); }}>주변만 보기</button>
               <button role="menuitem" id="practiceStart" disabled={live || family(menu.node).length < 2} onClick={() => { begin(menu.node, family(menu.node).slice(1)); setMenu(null); }}>가리고 떠올리기</button>
               <button role="menuitem" disabled={hidden(menu.node)} onClick={() => { setGroup({ x: menu.x, y: menu.y, node: menu.node, text: titleOf(menu.node) }); setMenu(null); }}>주제 수정</button>
               <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>연관 바꾸기</button>

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>목업: 옵시디언 그래프뷰 참조</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--card:#242424;--box:#303030;--hover:#3b3b3b;--line:#454545;--ink:#e7e7e7;--mute:#a0a0a0;--accent:#d97757;--err:#d99484;--link:#6fb3d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.6 -apple-system,"Apple SD Gothic Neo",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:20px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}
+p{margin:4px 0}.mute{color:var(--mute)}
+.warn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;margin-bottom:14px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--box);border:1px solid var(--line);border-radius:6px;min-height:30px;padding:0 10px}
+button:hover:not(:disabled){background:var(--hover)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:6px;height:32px;padding:0 10px}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.opt{position:relative;display:block;text-align:left;background:var(--card);border:2px solid #000;border-radius:12px;padding:24px 12px 10px}
+.opt.rec{border-color:#e8590c;border-width:3px}
+.opt.rec::before{content:"추천";position:absolute;left:0;top:0;background:#e8590c;color:#fff;font-size:12px;padding:0 10px;border-radius:8px 0 8px 0}
+.opt[aria-pressed=true]{background:var(--hover);color:var(--ink);outline:2px solid var(--ink);outline-offset:2px}
+.opt small{display:block;color:var(--mute)}
+.app{display:grid;grid-template-columns:190px 1fr;height:660px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}
+.tree{background:#202020;overflow:auto;padding:10px}
+.tree button{display:block;width:100%;text-align:left;border:0;background:none;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tree .g{color:var(--ink);font-size:14px}.tree .n{padding-left:22px;color:#b4b4b4}.tree .on{color:var(--accent)}
+.map{position:relative;overflow:hidden;user-select:none}
+svg{width:100%;height:100%;display:block;background:var(--bg);touch-action:none}
+.tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.bars{position:absolute;left:10px;top:52px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--box);border:1px solid var(--accent);border-radius:10px;padding:5px 6px 5px 12px}
+.panel{position:absolute;right:10px;top:48px;width:250px;max-height:560px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.panel .row{display:flex;gap:6px;flex-wrap:wrap}.panel label{display:flex;justify-content:space-between;gap:8px;font-size:12px;align-items:center}.panel input[type=range]{width:120px}
+.pop{position:fixed;z-index:9;background:var(--box);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;min-width:170px;box-shadow:0 10px 30px #0008}
+.pop button{border:0;background:none;text-align:left}.pop form{display:flex;gap:6px}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.win{position:absolute;left:10px;bottom:10px;width:300px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:#121212;border:1px solid var(--line);border-radius:8px;padding:8px 14px;white-space:nowrap;pointer-events:none}
+[hidden]{display:none!important}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:13px}
+td,th{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top;font-weight:400}th{color:var(--mute)}
+.yes{color:#9ecfa5}.no{color:var(--err)}.mid{color:var(--accent)}
+.fo{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;line-height:1.3;pointer-events:none;color:var(--ink)}
+.fo b{font-weight:500;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fo small{font-size:12px;color:var(--mute)}.fo small.w{color:var(--err)}
+text{pointer-events:none;fill:var(--ink)}
+a{color:var(--link)}
+</style>
+<main>
+<h1>옵시디언 그래프뷰를 참조한 지식 지도</h1>
+<div class="warn">목업: 여기서는 AI 호출·저장이 일어나지 않는다. 지식·그룹·선은 모두 <b>예시</b> 데이터다. 새로 고치면 처음으로 돌아간다.</div>
+<p class="mute">해 볼 것: ① 아래 네 안을 바꿔 보기 ② 원에 마우스 올리기 ③ 원 우클릭 → 주변만 보기 ④ 오른쪽 위 <b>필터</b> ⑤ 원 오른쪽 파란 점을 다른 원까지 끌어 선 긋기 ⑥ 바탕 우클릭 끌기로 여러 개 선택 ⑦ <b>＋ 지식</b>을 눌러 다른 원이 움직이는지 보기 ⑧ 휠로 축소하기</p>
+<div class="opts" id="opts"></div>
+<div class="app">
+  <aside class="tree" id="tree"></aside>
+  <div class="map" id="map">
+    <svg id="svg"></svg>
+    <div class="tools"><button id="add">＋ 지식</button><button id="orphan"></button><button id="filterBtn">필터</button></div>
+    <div class="bars" id="bars"></div>
+    <div class="panel" id="panel" hidden></div>
+    <div class="win" id="win" hidden></div>
+    <div class="zoom"><span id="zpct"></span><input type="range" id="zr" min="15" max="200" aria-label="배율"><button id="fit">전체</button></div>
+    <div class="toast" id="toast" hidden></div>
+  </div>
+</div>
+<p class="mute" id="note"></p>
+
+<h2>1. 옵시디언 그래프뷰에서 가져올 것 / 뺄 것</h2>
+<table>
+<tr><th>옵시디언 기능(공식 도움말)</th><th>지금 앱</th><th>판단</th><th>이유·반례</th></tr>
+<tr><td>점 노드, 참조가 많을수록 커짐</td><td>지름 104 고정 원, 제목 안에</td><td class="mid">고쳐서 (B)</td><td>한 화면에 더 많이 보이고 중심 지식이 드러남. 단 우리 앱의 연결 수는 대부분 AI가 붙인 상위·하위라 "중요도"가 아니라 "파고든 정도"에 가까움</td></tr>
+<tr><td>축소하면 제목이 흐려짐</td><td>70%·40%에서 접힘</td><td class="mid">고쳐서 (B)</td><td>그대로 쓰면 축소 시 아무 제목도 안 보임 → B는 최상위 제목은 남김. 대신 지금의 <code>연관 n</code> 접힘 상자는 없어짐</td></tr>
+<tr><td>마우스를 올리면 연결 강조</td><td>연관선만 진해짐</td><td class="yes">가져옴</td><td>저장·데이터 변경 없음. 원 모양과 무관하게 적용 가능</td></tr>
+<tr><td>로컬 그래프(깊이 조절)</td><td>없음</td><td class="yes">가져옴</td><td>한 주제만 훑는 학습에 맞음. 옵시디언과 달리 자리는 다시 놓지 않음</td></tr>
+<tr><td>필터(검색·고립 노트), 그룹 색</td><td>제목 검색, 연결 없음 버튼, 점선 그룹</td><td class="yes">합쳐서</td><td><code>헷갈림만</code>처럼 학습 상태 필터가 파일 필터보다 쓸모 있음. 첨부·태그 필터는 대상이 없어 제외</td></tr>
+<tr><td>클릭=열기, 우클릭 메뉴</td><td>같음 + 선 긋기·묶기·복사·삭제</td><td>유지</td><td>도움말에 나온 그래프 조작은 올리기·클릭·우클릭·이동·확대뿐. 노드 관리는 우리 앱이 이미 더 많음 → 관리 방식은 옵시디언에서 가져올 것이 거의 없음</td></tr>
+<tr><td>힘 배치(중심·반발·당김·거리)</td><td>자리 고정, 옮긴 자리 저장</td><td class="no">뺌 (C)</td><td>지식을 더할 때마다 자리가 바뀌어 "그 내용은 왼쪽 위"라는 위치 기억이 깨짐. 직접 옮긴 자리·그룹 테두리와도 충돌</td></tr>
+<tr><td>표시 슬라이더, 시간순 애니메이션</td><td>없음</td><td class="no">뺌</td><td>학습·복습에 직접 도움이 되는 근거를 못 찾음. 설정만 늘어남</td></tr>
+</table>
+
+<h2>2. 노드 관리 조작이 바뀌는 모습 (B 기준)</h2>
+<table>
+<tr><th>조작</th><th>지금</th><th>바뀜</th><th>대가·위험</th></tr>
+<tr><td>열기</td><td>원 클릭 → 지식 창</td><td>점·제목 클릭 → 지식 창</td><td>점이 작아 누르기 어려움 → 보이지 않는 누름 영역을 화면 기준 최소 32px로</td></tr>
+<tr><td>미리 보기</td><td>올리면 요약 풍선</td><td>요약 풍선 + 이웃 강조</td><td>마우스를 지날 때마다 화면이 어두워져 산만할 수 있음</td></tr>
+<tr><td>선 긋기</td><td>네 변의 연결점</td><td>올리면 오른쪽에 파란 점 하나</td><td>방향별 변 선택이 없어짐(지금도 표시는 자동)</td></tr>
+<tr><td>여러 개 고르기·묶기·삭제</td><td>우클릭 끌기, 선택 줄</td><td>같음</td><td>점이 촘촘하면 원하지 않는 것도 함께 잡힘</td></tr>
+<tr><td>우클릭 메뉴</td><td>떠올리기·수정·연관·복사·삭제</td><td><code>주변만 보기</code> 추가</td><td>메뉴가 한 줄 길어짐</td></tr>
+<tr><td>고립·약점 찾기</td><td>연결 없음 버튼, 검색 상자</td><td>필터 한 곳: 검색·헷갈림·연결 없음, 흐리게/숨기기</td><td>버튼 한 번이던 것이 패널을 거침(연결 없음 버튼은 남김)</td></tr>
+<tr><td>가리고 떠올리기</td><td>원 안이 <code>?</code></td><td>점이 점선, 제목 자리에 <code>?</code></td><td>점이 작아 가려진 상태가 덜 눈에 띔</td></tr>
+<tr><td>자리 옮기기</td><td>끌면 저장, 하위가 따라감</td><td>같음(목업은 하위 따라가기 생략)</td><td>저장한 좌표는 그대로지만 간격이 점에 비해 넓어 보임. 간격을 줄이면 기존 좌표를 옮겨야 함</td></tr>
+</table>
+<p class="mute">목업에서 뺀 것(실제 앱에서는 유지): 선 이름 바꾸기, 연관 바꾸기, 다른 그룹에 복사, 붙여넣기, 그룹 트리 중첩, 미니맵, 오늘 복습, 묶을 때 한곳으로 모으기. 근거: <a href="https://help.obsidian.md/plugins/graph">help.obsidian.md/plugins/graph</a> (2026-11-28 확인, 온라인 링크)</p>
+</main>
+<div class="pop" id="pop" hidden></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const OPTS = {
+  now: ['지금', '104 원·접힘. 새 기능 없음', '비교 기준: 이웃 강조·주변만 보기·필터가 없다.'],
+  a: ['A. 원 유지 + 탐색', '모양은 그대로, 새 기능만', '위험이 가장 작다. 모양은 안 바뀌어 "한눈에 연결 보기"는 그대로 약하다.'],
+  b: ['B. 점 표기 + 자리 고정', '점·아래 제목, 새 기능', '연결이 많을수록 큰 점. 지식을 더해도 다른 점은 움직이지 않는다.'],
+  c: ['C. 옵시디언 그대로', '점 + 힘 배치 + 색 그룹', '＋ 지식이나 끌기를 하면 다른 점들이 함께 움직인다. 그룹 테두리는 없고 색만.'],
+};
+const COLORS = { '광합성': '#8fbf9f', '세포 호흡': '#9db4d6', '효소': '#c3a6d8', '': '#b4b4b4' };
+// [id, 제목, 상위, 그룹, x, y, 표시]
+let nodes = [
+  [1,'광합성이란',0,'광합성',0,0],[2,'명반응은 어디서 일어나요',1,'광합성',-190,-90,'weak'],[3,'암반응에 빛이 필요 없나요',1,'광합성',-190,110],
+  [4,'엽록체의 틸라코이드',2,'광합성',-380,-170],[5,'물의 광분해',2,'광합성',-380,-20],[6,'캘빈 회로',3,'광합성',-390,150,'weak'],[7,'C4 식물은 뭐가 달라요',3,'광합성',-190,260],
+  [8,'세포 호흡 과정',0,'세포 호흡',520,0],[9,'해당 과정',8,'세포 호흡',390,-170],[10,'TCA 회로',8,'세포 호흡',700,-100,'weak'],[11,'전자 전달계',8,'세포 호흡',680,130],
+  [12,'ATP 합성 효소',11,'세포 호흡',860,230],[13,'발효와 무산소 호흡',9,'세포 호흡',560,-270],
+  [14,'효소는 왜 필요해요',0,'효소',150,330],[15,'활성화 에너지',14,'효소',20,440],[16,'온도와 효소 활성',14,'효소',300,450,'weak'],
+  [17,'미토콘드리아의 구조',0,'',930,-250,'memo'],[18,'삼투압',0,'',150,-300],
+].map(([id, title, parent, group, x, y, mark]) => ({ id, title, parent, group, x, y, weak: mark === 'weak', memo: mark === 'memo' }));
+let links = [[4,11,'비슷한 막 구조'],[6,10,'반대 방향 회로'],[12,5,'H⁺ 기울기'],[16,6,'영향'],[17,11,'']].map(([a, b, name]) => ({ a, b, name }));
+const free = new Map(); // C안의 힘 배치 좌표(고정 좌표와 따로)
+let opt = 'b', view = { x: 0, y: 0, k: 1 }, hover = null, local = null, picked = [], practice = null, drag = null, nextId = 19, sel = null;
+const filter = { q: '', weak: false, lone: false, hide: false };
+const force = { center: 30, repel: 50, link: 40, dist: 120 };
+let alpha = 0, raf = 0;
+
+const by = (id) => nodes.find((n) => n.id === id);
+const P = (n) => (opt === 'c' ? free.get(n.id) : n);
+const edges = () => nodes.filter((n) => by(n.parent)).map((n) => ({ a: n.parent, b: n.id, tree: true })).concat(links);
+const nbrs = (id) => new Set(edges().flatMap((e) => (e.a === id ? [e.b] : e.b === id ? [e.a] : [])));
+const degree = (id) => nbrs(id).size;
+const kids = (id) => nodes.filter((n) => n.parent === id).flatMap((n) => [n.id, ...kids(n.id)]);
+const dot = () => opt === 'b' || opt === 'c';
+const radius = (n) => (dot() ? 7 + 3.2 * degree(n.id) : 52);
+const fresh = () => opt !== 'now';
+const say = (t) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('toast').hidden = true; }, 3500); };
+
+function within(root, depth) {
+  const seen = new Set([root]);
+  for (let d = 0, edge = [root]; d < depth; d++) { edge = edge.flatMap((i) => [...nbrs(i)]).filter((i) => !seen.has(i)); edge.forEach((i) => seen.add(i)); }
+  return seen;
+}
+function matches() { // null = 필터 안 함
+  if (!fresh() && !filter.lone) return null;
+  if (!filter.q && !filter.weak && !filter.lone) return null;
+  return new Set(nodes.filter((n) => (!filter.q || n.title.includes(filter.q)) && (!filter.weak || n.weak) && (!filter.lone || !degree(n.id))).map((n) => n.id));
+}
+function visible() {
+  let v = nodes;
+  if (local) { const s = within(local.id, local.depth); v = v.filter((n) => s.has(n.id)); }
+  const m = matches();
+  if (m && filter.hide) v = v.filter((n) => m.has(n.id));
+  // 지금·A: 배율에 따른 접힘(70% 아래는 최상위만, 40% 아래는 그룹 상자)
+  if (!dot() && !local && !practice) { if (view.k < 0.4) v = v.filter((n) => !n.group && !by(n.parent)); else if (view.k < 0.7) v = v.filter((n) => !by(n.parent)); }
+  return v;
+}
+
+function draw() {
+  const vis = visible(), ids = new Set(vis.map((n) => n.id)), m = matches(), k = view.k;
+  const near = fresh() && hover && !practice && !drag?.moved && ids.has(hover) ? new Set([hover, ...nbrs(hover)]) : null;
+  const dim = (id) => (near ? (near.has(id) ? 1 : 0.13) : m && !m.has(id) ? 0.2 : 1);
+  let s = `<g transform="translate(${view.x},${view.y}) scale(${k})">`;
+  if (opt !== 'c') for (const g of Object.keys(COLORS).filter(Boolean)) {
+    const all = nodes.filter((n) => n.group === g), box = !dot() && !local && !practice && k < 0.4;
+    const mem = box ? all : vis.filter((n) => n.group === g);
+    if (!mem.length) continue;
+    const xs = mem.map((n) => n.x), ys = mem.map((n) => n.y), pad = dot() ? 55 : 75;
+    const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad, w = Math.max(...xs) - x + pad, h = Math.max(...ys) - y + pad;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${box ? '#303030' : 'none'}" stroke="${dot() ? COLORS[g] : '#d97757'}" stroke-opacity="${near ? .25 : .7}" stroke-width="${1.3 / k}" stroke-dasharray="${6 / k} ${4 / k}"/>
+      <text x="${x + 10}" y="${y - 6 / k}" font-size="${13 / k}" style="fill:${dot() ? COLORS[g] : '#d97757'}">${g}${box ? ` · 지식 ${all.length}` : ''}</text>`;
+  }
+  for (const e of edges()) {
+    if (!ids.has(e.a) || !ids.has(e.b)) continue;
+    const a = P(by(e.a)), b = P(by(e.b)), on = near && (e.a === hover || e.b === hover);
+    const op = near ? (on ? 1 : 0.07) : Math.min(dim(e.a), dim(e.b)) * (e.tree ? 0.55 : 0.4);
+    s += `<g opacity="${op}"><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${e.tree ? '#a0a0a0' : '#6fb3d9'}" stroke-width="${(on ? 2.5 : e.tree ? 1 : 2.5) / k}" ${e.tree ? '' : `stroke-dasharray="${.1} ${7 / k}" stroke-linecap="round"`}/>
+      ${e.tree ? '' : `<line data-link="${links.indexOf(e)}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="transparent" stroke-width="${14 / k}"/>`}
+      ${e.name && (on || k >= .7) ? `<text x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2}" font-size="${12 / k}" text-anchor="middle" style="paint-order:stroke;stroke:#191919;stroke-width:${5 / k}px">${esc(e.name)}</text>` : ''}</g>`;
+  }
+  for (const n of vis) {
+    const p = P(n), r = radius(n), hid = practice?.ids.includes(n.id) && !practice.shown.includes(n.id), on = picked.includes(n.id) || sel === n.id, hit = m?.has(n.id) && !filter.hide;
+    const stroke = hid ? '#d97757' : on || hit ? '#d97757' : n.weak && dot() ? '#d99484' : dot() ? 'none' : '#454545';
+    const under = !dot() && !local && !practice && k < .7 && k >= .4 ? kids(n.id).length : 0;
+    s += `<g data-node="${n.id}" opacity="${dim(n.id)}" tabindex="0" role="button" aria-label="${hid ? '가린 지식' : esc(n.title)}" style="cursor:pointer">`;
+    if (dot()) {
+      s += `<circle cx="${p.x}" cy="${p.y}" r="${Math.max(r, 16 / k)}" fill="transparent"/>
+        <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${hid ? '#191919' : COLORS[n.group]}" stroke="${stroke}" stroke-width="${(on ? 4 : 3) / k}" ${hid ? `stroke-dasharray="${4 / k}"` : ''}/>`;
+      // 제목: 축소하면 흐려지되 최상위·강조 대상은 화면에서 11px 이상으로 남긴다
+      const keep = near?.has(n.id) || on || hit || hid || local || (opt === 'b' && !by(n.parent) && degree(n.id) > 0);
+      const op = keep ? 1 : Math.max(0, Math.min(1, (k - 0.45) / 0.3)), fs = Math.max(12, 11 / k);
+      const t = hid ? '?' : n.title, y = p.y + r + fs + 2;
+      if (op) s += `<g opacity="${op}"><text x="${p.x}" y="${y}" font-size="${fs}" text-anchor="middle" style="paint-order:stroke;stroke:#191919;stroke-width:${4 / k}px">${esc(t)}</text>
+        ${!hid && (n.weak || n.memo) ? `<text x="${p.x}" y="${y + fs * 1.2}" font-size="${fs * .9}" text-anchor="middle" style="fill:${n.weak ? '#d99484' : '#a0a0a0'}">${n.weak ? '헷갈림' : '메모'}</text>` : ''}</g>`;
+    } else {
+      s += `<circle cx="${p.x}" cy="${p.y}" r="52" fill="#303030" stroke="${stroke}" stroke-width="${on || hit ? 2.5 : 1.5}" ${hid ? 'stroke-dasharray="5"' : ''}/>
+        <foreignObject x="${p.x - 52}" y="${p.y - 52}" width="104" height="104" style="pointer-events:none"><div class="fo">${hid ? '<b style="font-size:22px">?</b>' : `<b>${esc(n.title)}</b>${n.memo ? '<small>메모</small>' : ''}${n.weak ? '<small class="w">헷갈림</small>' : ''}${under ? `<small>연관 ${under}</small>` : ''}`}</div></foreignObject>`;
+    }
+    if (hover === n.id && !practice) s += `<line data-node="${n.id}" x1="${p.x + r - 2}" y1="${p.y}" x2="${p.x + r + 9 / k}" y2="${p.y}" stroke="transparent" stroke-width="${10 / k}"/><circle data-handle="${n.id}" cx="${p.x + r + 9 / k}" cy="${p.y}" r="${6 / k}" fill="#6fb3d9" style="cursor:crosshair"/>`;
+    if (practice?.ids.includes(n.id) && !hid) s += ['알았어', '헷갈려'].map((t, i) => `<g data-grade="${n.id}:${i}" style="cursor:pointer" transform="translate(${p.x + (i ? 2 : -58) / k},${p.y + r + 34 / k}) scale(${1 / k})"><rect width="56" height="26" rx="6" fill="#191919" stroke="${practice.grade[n.id] === i ? (i ? '#d99484' : '#9ecfa5') : '#454545'}"/><text x="28" y="17" font-size="12" text-anchor="middle">${t}</text></g>`).join('');
+    s += '</g>';
+  }
+  if (drag?.type === 'link') { const a = P(by(drag.id)); s += `<line x1="${a.x}" y1="${a.y}" x2="${drag.wx}" y2="${drag.wy}" stroke="#6fb3d9" stroke-width="${3 / k}" style="pointer-events:none"/>`; }
+  s += '</g>';
+  if (drag?.type === 'box') s += `<rect x="${Math.min(drag.sx, drag.cx)}" y="${Math.min(drag.sy, drag.cy)}" width="${Math.abs(drag.cx - drag.sx)}" height="${Math.abs(drag.cy - drag.sy)}" fill="#6fb3d922" stroke="#6fb3d9"/>`;
+  $('svg').innerHTML = s;
+  $('zpct').textContent = Math.round(k * 100) + '%'; $('zr').value = k * 100;
+}
+
+function chrome() { // 지도 밖의 버튼·줄·트리·패널
+  $('opts').innerHTML = Object.entries(OPTS).map(([key, [t, d]]) => `<button class="opt${key === 'b' ? ' rec' : ''}" data-opt="${key}" aria-pressed="${opt === key}">${t}<small>${d}</small></button>`).join('');
+  $('note').textContent = `지금 보는 안: ${OPTS[opt][0]} — ${OPTS[opt][2]}`;
+  const lone = nodes.filter((n) => !degree(n.id)).length;
+  $('orphan').textContent = `연결 없음 ${lone}`; $('orphan').setAttribute('aria-pressed', filter.lone);
+  $('filterBtn').hidden = !fresh();
+  $('tree').innerHTML = Object.keys(COLORS).map((g) => (g ? `<button class="g" data-tg="${g}">▸ <span style="color:${COLORS[g]}">●</span> ${g}</button>` : '') + nodes.filter((n) => n.group === g).map((n) => `<button class="n${sel === n.id ? ' on' : ''}" data-tn="${n.id}">${practice?.ids.includes(n.id) && !practice.shown.includes(n.id) ? '?' : esc(n.title)}</button>`).join('')).join('');
+  let bars = '';
+  if (local) bars += `<div class="bar">「${esc(by(local.id).title)}」 주변 · 깊이 ${[1, 2, 3].map((d) => `<button data-depth="${d}" aria-pressed="${local.depth === d}">${d}</button>`).join('')}<button data-act="all">전체 보기</button></div>`;
+  if (practice) bars += `<div class="bar">「${esc(by(practice.root).title)}」 떠올리기 · 채점 ${Object.keys(practice.grade).length}/${practice.ids.length}<button data-act="stop">끝내기</button></div>`;
+  if (picked.length) bars += `<div class="bar">${picked.length}개 선택<button data-act="group">그룹으로 묶기</button><button data-act="delSel">삭제</button><button data-act="clear">선택 해제</button></div>`;
+  $('bars').innerHTML = bars;
+}
+function panel() {
+  const m = matches();
+  const slider = (key, label, min, max) => `<label>${label}<input type="range" data-force="${key}" min="${min}" max="${max}" value="${force[key]}"></label>`;
+  $('panel').innerHTML = `<b>필터</b><input type="text" id="fq" placeholder="제목에 든 말" value="${esc(filter.q)}">
+    <div class="row"><button data-f="weak" aria-pressed="${filter.weak}">헷갈림만</button><button data-f="lone" aria-pressed="${filter.lone}">연결 없음만</button></div>
+    <div class="row"><span class="mute">안 맞는 것</span><button data-f="dim" aria-pressed="${!filter.hide}">흐리게</button><button data-f="hide" aria-pressed="${filter.hide}">숨기기</button></div>
+    <span class="mute" id="fc">${m ? `맞는 지식 ${m.size}개` : `전체 ${nodes.length}개`}</span><button data-f="reset">필터 지우기</button>
+    ${opt === 'c' ? `<b>힘</b>${slider('center', '중심', 0, 100)}${slider('repel', '반발', 5, 100)}${slider('link', '당김', 5, 100)}${slider('dist', '거리', 50, 260)}` : ''}`;
+}
+const render = () => { chrome(); draw(); };
+
+function tick() {
+  const ps = nodes.map((n) => free.get(n.id));
+  for (const p of ps) { p.vx = (p.vx || 0) * 0.82 - p.x * force.center * 0.00006 * alpha; p.vy = (p.vy || 0) * 0.82 - p.y * force.center * 0.00012 * alpha; }
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+    const dx = ps[j].x - ps[i].x || 1, dy = ps[j].y - ps[i].y || 1, d2 = Math.max(400, dx * dx + dy * dy), f = force.repel * 160 / d2 * alpha, d = Math.sqrt(d2);
+    ps[i].vx -= dx / d * f; ps[i].vy -= dy / d * f; ps[j].vx += dx / d * f; ps[j].vy += dy / d * f;
+  }
+  for (const e of edges()) {
+    const a = free.get(e.a), b = free.get(e.b), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - force.dist) * force.link * 0.0006 * alpha;
+    a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+  }
+  for (const [id, p] of free) if (!(drag?.type === 'node' && drag.id === id)) { p.x += p.vx; p.y += p.vy; }
+  alpha *= 0.99; draw();
+  raf = alpha > 0.03 ? requestAnimationFrame(tick) : 0;
+}
+function heat(a = 1) { if (opt !== 'c') return; alpha = Math.max(alpha, a); if (!raf) raf = requestAnimationFrame(tick); }
+
+function fit() {
+  const vis = local || filter.hide ? visible() : nodes, ps = (vis.length ? vis : nodes).map(P), el = $('svg');
+  const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), l = Math.min(...xs) - 70, r = Math.max(...xs) + 70, t = Math.min(...ys) - 90, b = Math.max(...ys) + 70;
+  // 지금·A는 70% 아래에서 접히므로 처음에는 펼친 배율로 보여 준다
+  const k = Math.max(dot() ? 0 : 0.7, Math.min(1.1, el.clientWidth / (r - l), el.clientHeight / (b - t)));
+  view = { k, x: el.clientWidth / 2 - (l + r) / 2 * k, y: el.clientHeight / 2 - (t + b) / 2 * k }; draw();
+}
+function zoomTo(k, cx = $('svg').clientWidth / 2, cy = $('svg').clientHeight / 2) {
+  k = Math.max(0.15, Math.min(2, k));
+  view = { k, x: cx - (cx - view.x) / view.k * k, y: cy - (cy - view.y) / view.k * k }; draw();
+}
+const closePop = () => { $('pop').hidden = true; };
+function pop(e, html) { const el = $('pop'); el.innerHTML = html; el.hidden = false; el.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; el.style.top = Math.min(e.clientY, innerHeight - el.offsetHeight - 8) + 'px'; el.querySelector('input')?.focus(); }
+function ask(e, label, done) { pop(e, `<form><input type="text" aria-label="${label}" placeholder="${label}" maxlength="30"><button>확인</button></form>`); $('pop').querySelector('form').onsubmit = (ev) => { ev.preventDefault(); const v = ev.target[0].value.trim(); closePop(); done(v); render(); }; }
+function open(id) {
+  const n = by(id); sel = id;
+  $('win').hidden = false;
+  $('win').innerHTML = `<b>${esc(n.title)}</b><p class="mute">지식 창(실제 앱에서는 별도 창) · 예시<br>연결 ${degree(id)}개${n.weak ? ' · 헷갈림' : ''}</p><button data-act="close">닫기</button>`;
+}
+function remove(ids) {
+  if (!confirm(`지식 ${ids.length}개를 삭제할까? (목업: 새로 고치면 돌아옴)`)) return;
+  for (const id of ids) { const n = by(id); nodes.forEach((c) => { if (c.parent === id) c.parent = n.parent; }); nodes = nodes.filter((x) => x.id !== id); free.delete(id); links = links.filter((l) => l.a !== id && l.b !== id); }
+  picked = []; hover = null; sel = null; if (local && !by(local.id)) local = null; practice = null; $('win').hidden = true; heat(.6);
+}
+
+const world = (e) => { const r = $('svg').getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top; return { cx, cy, wx: (cx - view.x) / view.k, wy: (cy - view.y) / view.k }; };
+const dataOf = (el, a) => el?.closest?.(`[data-${a}]`)?.dataset[a];
+const target = (e, a) => dataOf(e.target, a);
+$('svg').addEventListener('pointerdown', (e) => {
+  closePop();
+  const w = world(e), h = +target(e, 'handle'), g = target(e, 'grade'), id = +target(e, 'node');
+  if (e.button === 2) { if (!id && !target(e, 'link')) { drag = { type: 'box', sx: w.cx, sy: w.cy, ...w }; $('svg').setPointerCapture(e.pointerId); } return; }
+  if (g) { const [n, i] = g.split(':').map(Number); practice.grade[n] = i; by(n).weak = !!i; render(); return; }
+  drag = h ? { type: 'link', id: h, ...w } : id ? { type: 'node', id, ox: P(by(id)).x - w.wx, oy: P(by(id)).y - w.wy, sx: w.cx, sy: w.cy } : { type: 'pan', sx: w.cx, sy: w.cy, vx: view.x, vy: view.y };
+  $('svg').setPointerCapture(e.pointerId);
+});
+$('svg').addEventListener('pointermove', (e) => {
+  const w = world(e);
+  if (!drag) { const id = +target(e, 'node') || +target(e, 'handle') || null; if (id !== hover) { hover = id; draw(); } return; }
+  Object.assign(drag, { cx: w.cx, cy: w.cy, wx: w.wx, wy: w.wy });
+  if (drag.type === 'pan') { view.x = drag.vx + w.cx - drag.sx; view.y = drag.vy + w.cy - drag.sy; }
+  if (drag.type === 'node' && (drag.moved || Math.hypot(w.cx - drag.sx, w.cy - drag.sy) > 4)) { drag.moved = true; Object.assign(P(by(drag.id)), { x: w.wx + drag.ox, y: w.wy + drag.oy }); heat(.5); }
+  draw();
+});
+$('svg').addEventListener('pointerup', (e) => {
+  const d = drag; drag = null; if (!d) return;
+  const w = world(e);
+  if (d.type === 'node' && !d.moved) {
+    if (practice?.ids.includes(d.id) && !practice.shown.includes(d.id)) practice.shown.push(d.id); else open(d.id);
+  }
+  if (d.type === 'link') {
+    const to = +dataOf(document.elementFromPoint(e.clientX, e.clientY), 'node');
+    if (to && to !== d.id) { if (nbrs(d.id).has(to)) say('이미 이어진 지식이에요.'); else { const l = { a: d.id, b: to, name: '' }; links.push(l); heat(.5); ask(e, '관계 이름(비우면 없음)', (v) => { l.name = v; }); } }
+  }
+  if (d.type === 'box') {
+    const x0 = Math.min(d.sx, w.cx), x1 = Math.max(d.sx, w.cx), y0 = Math.min(d.sy, w.cy), y1 = Math.max(d.sy, w.cy);
+    picked = visible().filter((n) => { const x = P(n).x * view.k + view.x, y = P(n).y * view.k + view.y; return x >= x0 && x <= x1 && y >= y0 && y <= y1; }).map((n) => n.id);
+  }
+  render();
+});
+$('svg').addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; draw(); } });
+$('svg').addEventListener('wheel', (e) => { e.preventDefault(); const w = world(e); zoomTo(view.k * Math.exp(-e.deltaY * 0.0015), w.cx, w.cy); }, { passive: false });
+$('svg').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const id = +target(e, 'node'), li = target(e, 'link');
+  if (id) pop(e, `${fresh() ? `<button data-act="local" data-id="${id}">주변만 보기 <small class="mid">새 기능</small></button>` : ''}<button data-act="practice" data-id="${id}" ${kids(id).length ? '' : 'disabled'}>가리고 떠올리기</button><button data-act="rename" data-id="${id}">주제 수정</button><button disabled>연관 바꾸기 (지금과 같음)</button><button disabled>다른 그룹에 복사 (지금과 같음)</button><button data-act="del" data-id="${id}" style="color:#ff453a">삭제</button>`);
+  else if (li !== undefined) pop(e, `<button data-act="cut" data-id="${li}">연결 끊기</button>`);
+});
+$('svg').addEventListener('keydown', (e) => { const id = +target(e, 'node'); if (id && e.key === 'Enter') { open(id); render(); } });
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset, id = +d.id;
+  if (d.opt) {
+    opt = d.opt; cancelAnimationFrame(raf); raf = 0; alpha = 0; hover = null;
+    if (!fresh()) { Object.assign(filter, { q: '', weak: false, hide: false }); local = null; $('panel').hidden = true; }
+    if (opt === 'c') { free.clear(); nodes.forEach((n) => free.set(n.id, { x: n.x, y: n.y })); }
+    panel(); render(); fit(); heat(); return;
+  }
+  if (b.id === 'filterBtn') { $('panel').hidden = !$('panel').hidden; panel(); return; }
+  if (b.id === 'fit') return fit();
+  if (b.id === 'orphan') { filter.lone = !filter.lone; panel(); return render(); }
+  if (b.id === 'add') {
+    const p = by(sel) || by(1), at = P(p); let x = at.x + 40, y = at.y + 130;
+    while (nodes.some((n) => Math.hypot(P(n).x - x, P(n).y - y) < 110)) x += 70;
+    const n = { id: nextId++, title: `새 지식(예시) ${nextId - 19}`, parent: p.id, group: p.group, x, y };
+    nodes.push(n); if (opt === 'c') free.set(n.id, { x, y }); sel = n.id;
+    say(`「${p.title}」 아래에 추가${opt === 'c' ? ' · 다른 점도 다시 움직여요' : ' · 다른 지식은 그대로'}`); render(); return heat();
+  }
+  if (d.f) {
+    if (d.f === 'reset') Object.assign(filter, { q: '', weak: false, lone: false, hide: false });
+    else if (d.f === 'dim' || d.f === 'hide') filter.hide = d.f === 'hide';
+    else filter[d.f] = !filter[d.f];
+    panel(); return render();
+  }
+  if (d.tn) { const n = by(+d.tn); sel = n.id; const p = P(n), el = $('svg'); if (!dot() && view.k < .7) view.k = .7; view.x = el.clientWidth / 2 - p.x * view.k; view.y = el.clientHeight / 2 - p.y * view.k; return render(); }
+  if (d.tg) { picked = nodes.filter((n) => n.group === d.tg).map((n) => n.id); return render(); }
+  if (d.depth) { local.depth = +d.depth; render(); return fit(); }
+  if (!d.act) return;
+  const at = { clientX: e.clientX, clientY: e.clientY };
+  closePop();
+  if (d.act === 'local') { local = { id, depth: 1 }; render(); return fit(); }
+  if (d.act === 'all') { local = null; render(); return fit(); }
+  if (d.act === 'practice') { practice = { root: id, ids: kids(id), shown: [], grade: {} }; hover = null; $('win').hidden = true; }
+  if (d.act === 'stop') practice = null;
+  if (d.act === 'rename') { ask(at, '새 주제', (v) => { if (v) by(id).title = v; }); }
+  if (d.act === 'del') remove([id]);
+  if (d.act === 'delSel') remove(picked);
+  if (d.act === 'cut') { links.splice(id, 1); heat(.5); }
+  if (d.act === 'clear') picked = [];
+  if (d.act === 'group') ask(at, '그룹 이름', (v) => { if (!v) return; COLORS[v] ||= '#d6c38f'; picked.forEach((i) => { by(i).group = v; }); picked = []; say('목업: 실제 앱은 고른 지식을 한곳으로 모아요'); });
+  if (d.act === 'close') { $('win').hidden = true; sel = null; }
+  render();
+});
+$('panel').addEventListener('input', (e) => {
+  if (e.target.id === 'fq') { filter.q = e.target.value; const m = matches(); $('fc').textContent = m ? `맞는 지식 ${m.size}개` : `전체 ${nodes.length}개`; draw(); }
+  if (e.target.dataset.force) { force[e.target.dataset.force] = +e.target.value; heat(); }
+});
+$('zr').addEventListener('input', (e) => zoomTo(e.target.value / 100));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closePop(); picked = []; local = null; render(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'a' && e.target.tagName !== 'INPUT') { e.preventDefault(); picked = visible().map((n) => n.id); render(); }
+});
+panel(); render(); fit();
+</script>
+</html>

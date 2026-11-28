@@ -116,39 +116,6 @@ const bounds = (ids, pos, pad = 0) => {
   return { l: Math.min(...xs) - pad, r: Math.max(...xs) + pad, t: Math.min(...ys) - pad, b: Math.max(...ys) + pad };
 };
 const FRAME = D / 2 + 20; // 그룹 테두리와 지식 중심의 거리
-// 테두리(box) 안의 구성원(all)이 아닌 지식은 아래로 빼고 pinned에 더한다
-function pushOut(nodes, pos, all, box, pinned) {
-  nodes.filter((n) => !all.has(n.id)).forEach((n) => {
-    const p = pos[n.id];
-    if (p.x < box.l - D / 2 || p.x > box.r + D / 2 || p.y < box.t - D / 2 || p.y > box.b + D / 2) return;
-    let next = { x: p.x, y: box.b + D / 2 + 30 };
-    while (nodes.some((o) => o.id !== n.id && !all.has(o.id) && Math.hypot(pos[o.id].x - next.x, pos[o.id].y - next.y) < D + 16)) next = { x: next.x + D + 24, y: next.y };
-    pos[n.id] = next;
-    pinned.add(n.id);
-  });
-}
-// 위치를 저장해야 하는 지식: 구성원과, 제자리에 남아야 하는 구성원의 하위
-const pinWith = (nodes, all) => new Set([...all, ...nodes.filter((n) => !all.has(n.id) && all.has(n.parentId)).map((n) => n.id)]);
-// 고른 지식(ids)을 한곳으로: 기존 구성원 old(없으면 가장 큰 가지)는 두고 나머지 가지를 오른쪽에 붙이며,
-// 테두리 안의 구성원이 아닌 지식은 아래로 뺀다. pinned: 위치를 저장해야 하는 지식
-function gather(nodes, start, ids, old) {
-  const pos = { ...start };
-  const by = new Map(nodes.map((n) => [n.id, n]));
-  const all = new Set([...old, ...ids]);
-  const pinned = pinWith(nodes, all);
-  const under = (root) => [root, ...nodes.filter((n) => n.parentId === root && ids.includes(n.id)).flatMap((n) => under(n.id))];
-  const clusters = ids.filter((i) => !all.has(by.get(i).parentId)).map(under).sort((a, b) => b.length - a.length);
-  const placed = old.length ? [...old] : clusters.shift() || [];
-  ids.filter((i) => !placed.includes(i) && !clusters.flat().includes(i)).forEach((i) => clusters.push([i])); // 기존 구성원의 하위
-  clusters.forEach((c) => {
-    const to = bounds(placed, pos), from = bounds(c, pos), dx = to.r + D + 30 - from.l, dy = to.t - from.t;
-    c.forEach((i) => { pos[i] = { x: pos[i].x + dx, y: pos[i].y + dy }; });
-    placed.push(...c);
-  });
-  pushOut(nodes, pos, all, bounds([...all], pos, FRAME), pinned);
-  return { pos, pinned };
-}
-
 // 그룹 트리. up: 그룹 이름 → 상위 그룹 이름(가장 바깥은 '')
 const subsOf = (up, name) => [...up.keys()].filter((g) => up.get(g) === name);
 const membersOf = (nodes, up, name) => nodes.filter((n) => n.label === name).map((n) => n.id).concat(subsOf(up, name).flatMap((g) => membersOf(nodes, up, g)));
@@ -168,21 +135,6 @@ const dropTargets = (list, frames, labelOf) => list.flatMap(({ id, position: { x
   if (!under.length || under.some((f) => f.name === from)) return [];
   return [{ id, from, to: under.sort((a, b) => area(a) - area(b))[0].name }];
 });
-// 묶는 그룹들(blocks: {ids, rect})을 첫 덩어리 오른쪽에 차례로 붙인다. 덩어리 안의 상대 위치는 그대로
-// shortcut: 밀려나는 지식은 하나씩 아래로 빼서 그 지식의 그룹 테두리가 늘어날 수 있다. 거슬리면 그룹째 옮긴다.
-function lineUp(nodes, start, blocks) {
-  const pos = { ...start };
-  const box = { ...blocks[0].rect };
-  blocks.slice(1).forEach(({ ids, rect }) => {
-    const dx = box.r + 30 - rect.l, dy = box.t - rect.t;
-    ids.forEach((i) => { pos[i] = { x: pos[i].x + dx, y: pos[i].y + dy }; });
-    box.r = rect.r + dx; box.b = Math.max(box.b, rect.b + dy);
-  });
-  const all = new Set(blocks.flatMap((b) => b.ids));
-  const pinned = pinWith(nodes, all);
-  pushOut(nodes, pos, all, grow(box), pinned);
-  return { pos, pinned };
-}
 
 const MIN_ZOOM = 0.05;
 const dotRadius = (count) => Math.min(42, 6 + 4.5 * count);
@@ -219,7 +171,7 @@ function PullLine({ fromNode, toX, toY }) {
   const px = cx + (toX - cx) * d / len, py = cy + (toY - cy) * d / len;
   return <><path className="react-flow__connection-path" fill="none" d={`M${px} ${py}L${toX} ${toY}`} /><circle className="pull" cx={px} cy={py} r={4.5 * k} /></>;
 }
-// 연관선의 굵기·이름과 점의 테두리·제목은 배율과 상관없는 크기를 쓰도록 --k를 지도에 둔다. 제목은 45~75%에서 흐려진다
+// 연관선의 이름과 점의 테두리·제목은 배율과 상관없는 크기를 쓰도록 --k를 지도에 둔다. 제목은 45~75%에서 흐려진다
 function Scale({ target }) {
   const { zoom } = useViewport();
   useEffect(() => {
@@ -233,7 +185,7 @@ function Scale({ target }) {
   return null;
 }
 const LINK = '#6fb3d9'; // app.css의 --link와 같은 색(화살표 색은 속성으로만 줄 수 있다)
-const WIRE = '#999999';
+const WIRE = '#bbbbbb';
 
 // 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
@@ -938,8 +890,7 @@ function App() {
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
   const [del, setDel] = useState(null); // 지우려는 지식
   const [sorting, setSorting] = useState(false); // 전체 새로 정렬 확인창
-  const [backup, setBackup] = useStored('placesBackup', null); // 직전 정렬이 비운 위치. null = 되돌릴 것 없음
-  const recenter = useRef(false); // 정렬·되돌리기 뒤에만 지도를 다시 가운데로
+  const recenter = useRef(false); // 정렬 뒤에만 지도를 다시 가운데로
   const [moving, setMoving] = useState(null); // 상위를 바꿀 지식: {x, y, node}
   const [drop, setDrop] = useState(null); // 지우려는 문답: {v, id, at}
   const [picked, setPicked] = useState([]); // 선택 줄에 올린 지식(⌘A·영역 선택)
@@ -1199,43 +1150,28 @@ function App() {
   };
   async function regroup(chosen, name) {
     const by = new Map(map.nodes.map((n) => [n.id, n]));
-    let ids = chosen, moved = { pos, pinned: new Set() };
+    let ids = chosen;
     if (name) {
       const extra = [...new Set(ids.flatMap(family))].filter((i) => !ids.includes(i) && !by.get(i).label);
       ids = await withKids(ids, extra, `딸린 연관 지식 ${extra.length}개도 함께 넣을까요?`);
       if (!ids) return;
-      moved = gather(map.nodes, pos, ids, membersOf(map.nodes, up, name).filter((i) => !ids.includes(i)));
     }
-    const changed = [...new Set([...ids, ...moved.pinned])].map((id) => by.get(id));
-    await api.batch([['arrange', changed.map(({ id, x, y, label }) => ({ id, ...(moved.pinned.has(id) ? moved.pos[id] : { x, y }), label: ids.includes(id) ? name : label }))]],
-      name ? `「${name}」 그룹으로 모으기` : '그룹에서 빼기');
+    await api.batch([['arrange', ids.map((id) => { const { x, y } = by.get(id); return { id, x, y, label: name }; })]],
+      name ? `「${name}」 그룹으로 묶기` : '그룹에서 빼기');
     choose([]);
-    if (name) { focus.current = [...new Set([...membersOf(map.nodes, up, name), ...ids])]; recenter.current = true; }
     await load();
-    say(name ? `「${name}」 그룹으로 모았어요` : '그룹에서 뺐어요');
+    say(name ? `「${name}」 그룹으로 묶었어요` : '그룹에서 뺐어요');
   }
-  // 고른 그룹들을 name 그룹 안으로 묶고 한곳으로 모은다
   async function nestGroups(names, name) {
     const to = name.trim().slice(0, 30);
     if (!to) return say('그룹 이름을 적어 주세요');
     if (up.has(to)) {
       for (let g = to; g; g = up.get(g)) if (names.includes(g)) return say('자기 자신이나 하위 그룹에는 넣을 수 없어요');
     } else if (names.some((g) => up.get(g) !== up.get(names[0]))) return say('같은 상위에 있는 그룹끼리만 묶을 수 있어요');
-    const level = (g) => (g ? 1 + level(up.get(g)) : 0);
-    const taken = new Set();
-    const block = (g) => {
-      const ids = membersOf(map.nodes, up, g).filter((i) => !taken.has(i));
-      ids.forEach((i) => taken.add(i));
-      return ids.length > 0 && { ids, rect: frame(map.nodes.filter((n) => ids.includes(n.id)), up, pos, g) };
-    };
-    // 깊은 그룹부터 자기 몫을 가져가고, 남은 것이 대상 그룹의 기존 구성원
-    const moving = [...names].sort((a, b) => level(b) - level(a)).map(block).filter(Boolean).sort((a, b) => a.rect.l - b.rect.l);
-    const moved = lineUp(map.nodes, pos, [up.has(to) && block(to), ...moving].filter(Boolean));
-    const changed = map.nodes.filter((n) => moved.pinned.has(n.id));
     try {
-      await api.batch([['nest', names, to], ['arrange', changed.map(({ id, label }) => ({ id, label, ...moved.pos[id] }))]], `「${to}」 그룹으로 묶기`);
+      await api.batch([['nest', names, to]], `「${to}」 그룹으로 묶기`);
     } catch { return say('묶지 못했어요. 지도를 확인해 주세요.'); }
-    setGsel([]); focus.current = [...taken]; recenter.current = true;
+    setGsel([]);
     await load();
     say(`「${to}」 그룹으로 묶었어요`);
   }
@@ -1541,10 +1477,8 @@ function App() {
     choose([]); setFind(''); setLocal(null); setRun((r) => (r?.ended ? null : r)); setTreeSel(key);
     center(b);
   };
-  // 옮긴 위치를 모두 비우고 items만 다시 놓는다. 성공한 뒤에만 백업을 바꾼다
-  const resetPlaces = async (items, nextBackup) => {
-    await api.resetPlaces(items);
-    setBackup(nextBackup);
+  const resetPlaces = async () => {
+    await api.resetPlaces([]);
     recenter.current = true;
     await load();
   };
@@ -1600,7 +1534,7 @@ function App() {
   const rfEdges = (map?.edges || []).filter(both).map((e) => edgeProps(e, `${e.source}>${e.target}`))
     .concat(linked.filter(both).map((l) => { const id = `link:${l.source}>${l.target}`; return { ...l,
       ...edgeProps(l, id, ['link', !l.name && 'attach', (chosen.has(l.source) || chosen.has(l.target)) && 'strong'].filter(Boolean).join(' ')), label: id === edgeSel ? undefined : l.name || undefined,
-      markerEnd: { type: MarkerType.ArrowClosed, color: l.name ? LINK : WIRE, width: 20, height: 20, markerUnits: 'userSpaceOnUse' } }; }));
+      markerEnd: { type: MarkerType.ArrowClosed, color: l.name ? LINK : WIRE, width: 16, height: 16, markerUnits: 'userSpaceOnUse' } }; }));
   const cutting = live || pick ? null : rfEdges.find((e) => e.id === edgeSel);
   const at = (id) => spot.get(id) || pos[id];
   const gpicked = gsel.filter((g) => up.has(g));
@@ -1739,7 +1673,6 @@ function App() {
               {has && !reviewing && <button className="ib on" id="reviewStart" aria-label={`${reviewLabel} ${pool.length}`} data-tip={`${reviewLabel} ${pool.length}개`} disabled={!pool.length || live || !!pick} aria-expanded={choosing}
                 onClick={() => { if (pool.length <= 5) startReview(pool); else setChoosing(!choosing); }}>{REVIEW}<b>{pool.length}</b></button>}
               {has && <button className="ib" id="sortAll" aria-label="전체 새로 정렬" data-tip="전체 새로 정렬: 직접 옮긴 자리를 비우고 다시 놓아요" disabled={!pinned.length} onClick={() => setSorting(true)}>{SORT}</button>}
-              {has && backup && <button className="btn" id="sortUndo" onClick={() => resetPlaces(backup, null)}>되돌리기</button>}
               {narrow && searchBtn}
               {map && <button className="ib" id="addNode" aria-label="노드 추가" data-tip="노드 추가" aria-haspopup="menu" disabled={live || !!pick}
                 onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGroup(null); setMenu({ x: r.right - 150, y: r.bottom + 6, add: true }); }}>{PLUS}</button>}
@@ -1906,8 +1839,8 @@ function App() {
       })()}
       {searching && <SearchBox text={find} onSearch={runSearch} onClose={() => setSearching(false)} />}
       {sorting && <DropDialog title="전체를 새로 정렬할까요?" ok="정렬" tone="pri" error={ERR_SORT}
-        note={`직접 옮긴 지식 ${pinned.length}개의 위치가 새 배치로 바뀌어요. 되돌리기를 누르면 정렬 전 배치로 돌아가요.${backup ? ' 이전 정렬의 되돌리기 기록은 사라져요.' : ''}`}
-        onDrop={async () => { await resetPlaces([], pinned.map(({ id, x, y }) => ({ id, x, y }))); setSorting(false); }} onClose={() => setSorting(false)} />}
+        note={`직접 옮긴 지식 ${pinned.length}개의 위치가 새 배치로 바뀌어요. ⌘Z로 되돌릴 수 있어요.`}
+        onDrop={async () => { await resetPlaces(); setSorting(false); }} onClose={() => setSorting(false)} />}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
       {drop && (drop.chat
         ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}

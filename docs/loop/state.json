@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 25,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -618,13 +618,32 @@
     {
       "event": "review-skipped",
       "iter": 25
+    },
+    {
+      "event": "improve",
+      "round": 25,
+      "items": "1 연결선 +1px·배율 따라감, 2 회색선 #bbbbbb·화살촉 16, 3 그룹 묶기 자동정렬 제거, 4 되돌리기 버튼 삭제",
+      "after_iter": 25
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T79"
+    },
+    {
+      "event": "skip",
+      "round": 25,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1795876921,
+  "updated": 1795878480,
   "gates": {
     "dev": {
-      "iter": 24,
-      "sid": "e60f9ce7-ceb1-4950-8745-70c3bb85664e"
+      "iter": 25,
+      "sid": "d12f39b2-e902-43e3-9d0d-7b1754eaa33d"
     },
     "tester": {
       "iter": 1,
@@ -636,7 +655,7 @@
     }
   },
   "tests_lock": {
-    "hash": "fe036bc7e6b57fae9060aaef0161fb61d689b5328545059c90a484a18d6eb33b",
+    "hash": "868f7f7d7f8e1c00eb1f03cf972cc2f4a07c8a183aa9a586aba2ecceca64226f",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -989,11 +1008,10 @@
       "T99"
     ]
   },
-  "round": 24,
-  "round_start": 24,
+  "round": 25,
+  "round_start": 25,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

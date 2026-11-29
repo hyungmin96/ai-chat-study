@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 31,
+  "iter": 32,
   "approach": 1,
   "status": "done",
   "history": [
@@ -860,13 +860,33 @@
     {
       "event": "review-skipped",
       "iter": 31
+    },
+    {
+      "event": "improve",
+      "round": 29,
+      "items": "1 제목 숨김, 2 호버 강조, 3 간격 설정, 4 점만 밀어내기, 5 원 아래 줄 삭제, 6 선 축소, 7 알고리즘선, 8 흩뜨리기, 9 그룹 원 끌기, 10 제목 약하게",
+      "after_iter": 31
+    },
+    {
+      "event": "skip",
+      "round": 29,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 32
     }
   ],
-  "updated": 1795954970,
+  "updated": 1795958732,
   "gates": {
     "dev": {
-      "iter": 30,
-      "sid": "75883037-485f-4a1b-97f9-667803e5594b"
+      "iter": 31,
+      "sid": "6cb74692-b0f3-4875-b9b6-088cfb7ef858"
     },
     "tester": {
       "iter": 1,
@@ -1231,8 +1251,8 @@
       "T99"
     ]
   },
-  "round": 28,
-  "round_start": 30,
+  "round": 29,
+  "round_start": 31,
   "skip": [
     "analyst",
     "review",

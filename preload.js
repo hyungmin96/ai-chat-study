@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   removeChat: (chatId) => ipcRenderer.invoke('removeChat', chatId),
   rename: (id, title) => ipcRenderer.invoke('rename', id, title),
   place: (items) => ipcRenderer.invoke('place', items),
+  scatter: (items) => ipcRenderer.invoke('scatter', items),
   vaultNotices: () => ipcRenderer.invoke('vaultNotices'),
   onVault: (cb) => on('vault', cb),
   pickMd: () => ipcRenderer.invoke('pickMd'),

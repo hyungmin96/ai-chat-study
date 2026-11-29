@@ -64,6 +64,9 @@ function dueDay(events) {
   return due;
 }
 
+const tagsOf = (text) => [...new Set([...text.matchAll(/^\s*- +알고리즘:(.*)$/gm)].flatMap((m) => m[1].split(',')).map((t) => t.trim()).filter(Boolean)
+  .map((t) => (t === '투포인터' ? '투 포인터' : t)))];
+
 function open(file) {
   const db = new Database(file);
   db.pragma('foreign_keys = ON');
@@ -74,6 +77,8 @@ function open(file) {
   const registerGroups = () => db.exec(`insert or ignore into group_parents(name, parent) select l.label, '' from current_nodes n join looks l on l.node_id = n.id where l.label <> '' order by n.ord;
     insert or ignore into group_parents(name, parent) select parent, '' from group_parents where parent <> ''`);
   registerGroups();
+  const unscattered = () => !db.pragma('user_version', { simple: true });
+  if (unscattered() && !db.prepare('select 1 from current_nodes limit 1').get()) db.pragma('user_version = 1');
 
   // 되돌리기: 지도 작업(step)이 바꾼 행의 반대 SQL을 임시 표에 쌓는다. 지운 내용이 디스크에 남지 않게 메모리에만 두고, 앱을 끄면 사라진다
   let step = null, count = 0;
@@ -115,18 +120,24 @@ function open(file) {
       const title = events.filter((e) => e.target === 0).at(-1);
       return { due: dueDay(events), checked: events.at(-1)?.day || null, titleUnsure: title?.result === 'unsure' ? title.day : null };
     };
+    const answers = new Map();
+    db.prepare("select node_id, answer from current_entries where answer like '%알고리즘:%'").all()
+      .forEach((r) => answers.set(r.node_id, `${answers.get(r.node_id) || ''}\n${r.answer}`));
     const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
       (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
       (exists(select 1 from current_entries e where e.node_id = n.id) and not exists(select 1 from current_entries e where e.node_id = n.id and e.question <> '')) as memo,
       (select count(*) from current_entries e where e.node_id = n.id) as turns,
       (exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure')
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
-      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, ...n }) => ({ ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }) }));
+      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, ...n }) => {
+        const tags = tagsOf(answers.get(n.id) || '');
+        return { ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }), ...(tags.length && { tags }) };
+      });
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
     const groups = [...groupTree([...nodes.map((n) => n.label), ...parents().keys()])].map(([name, parent]) => ({ name, parent }));
-    return { nodes, edges, links, groups };
+    return { nodes, edges, links, groups, ...(unscattered() && { unscattered: true }) };
   }
 
   const parents = () => new Map(db.prepare('select name, parent from group_parents').all().map((r) => [r.name, r.parent]));
@@ -564,6 +575,14 @@ function open(file) {
     return { op: last.op, label: last.label, failed };
   };
 
+  const spread = undoable('scatter', (items) => { place(items); db.pragma('user_version = 1'); }, '위치 흩뜨리기');
+  const scatter = (items) => {
+    if (!unscattered()) return false;
+    db.prepare('vacuum into ?').run(`${file}.bak-${new Date().toISOString().replace(/\D/g, '')}`);
+    spread(items);
+    return true;
+  };
+
   const vault = {
     rows: () => db.prepare('select node_id as id, path, body from vault_files').all(),
     put: (id, path, body) => db.prepare('insert into vault_files(node_id, path, body) values (?, ?, ?) on conflict(node_id) do update set path = excluded.path, body = excluded.body').run(id, path, body),
@@ -574,7 +593,7 @@ function open(file) {
     ops: { rename, editEntry, setParent, link, unlink, nameLink, arrange, addGroup, nest, ungroup, importNotes },
   };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, batch, undo, vault };
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, scatter, batch, undo, vault };
 }
 
 module.exports = { open };

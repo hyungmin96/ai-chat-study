@@ -155,6 +155,7 @@ ipcMain.on('saveNow', (e, name, ...args) => {
 });
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
+ipcMain.handle('scatter', (_e, items) => db.scatter(items));
 ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 // 선이 바뀌면 열려 있는 지식 창의 연관 지식 목록만 다시 읽게 한다
 const relink = (fn) => (_e, ...args) => { fn(...args); detail?.webContents.send('mapChanged'); };

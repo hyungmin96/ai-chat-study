@@ -3,16 +3,13 @@ import { memo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-
-// 도식 안 글자도 macOS 기본 글꼴(<img> 안의 SVG는 화면 CSS를 받지 못한다)
-const SVG_FONT = '<style>*{font-family:-apple-system,"Apple SD Gothic Neo",sans-serif!important}</style>';
+import { imgSrc, isSvg, svgSrc, underline, wikilinks } from './mdshared.js';
 
 // SVG 도식은 <img>로 그린다: 그 안의 스크립트와 외부 요청이 실행되지 않는다.
 function Svg({ code }) {
-  let svg = code.trim();
-  if (!svg.endsWith('</svg>')) return <span className="noimg">도식을 그리는 중…</span>;
-  if (!svg.includes('xmlns=')) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  return <Img className="svg" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace(/<\/svg>$/, `${SVG_FONT}</svg>`))}`} alt="도식" />;
+  const src = svgSrc(code);
+  if (!src) return <span className="noimg">도식을 그리는 중…</span>;
+  return <Img className="svg" src={src} alt="도식" />;
 }
 
 function Img({ src, alt, className }) {
@@ -44,10 +41,10 @@ const components = {
     const code = node.children[0];
     const lang = code?.properties?.className?.[0];
     const text = code?.children?.[0]?.value || '';
-    return (lang === 'language-svg' || lang === 'language-xml') && text.trimStart().startsWith('<svg') ? <Svg code={text} /> : <pre>{children}</pre>;
+    return isSvg(lang?.replace('language-', ''), text) ? <Svg code={text} /> : <pre>{children}</pre>;
   },
   // 웹 이미지는 https만
-  img: ({ src, alt }) => <Img src={src?.startsWith('https://') ? src : ''} alt={alt} />,
+  img: ({ src, alt }) => <Img src={imgSrc(src)} alt={alt} />,
   a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
   table: ({ children }) => <div className="scroll"><table>{children}</table></div>,
 };
@@ -83,7 +80,7 @@ function ask(tree) {
   });
 }
 
-export default memo(function Md({ text, className }) {
+export default memo(function Md({ text, className, wiki }) {
   // singleTilde: 물결표 하나(2~5일)는 범위 표기라 취소선으로 그리지 않는다
-  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], terms]} components={components}>{text}</ReactMarkdown></div>;
+  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], underline, terms, ...(wiki ? [wikilinks] : [])]} components={components}>{text}</ReactMarkdown></div>;
 });

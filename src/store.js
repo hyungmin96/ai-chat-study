@@ -23,6 +23,8 @@ create table if not exists deletions(node_id text primary key references nodes(i
 create table if not exists looks(node_id text primary key references nodes(id), x real, y real, z integer, label text);
 create table if not exists group_parents(name text primary key, parent text not null);
 create table if not exists links(source text not null references nodes(id), target text not null references nodes(id), source_side text not null, target_side text not null, primary key(source, target));
+create table if not exists vault_files(node_id text primary key, path text not null, body text not null);
+create table if not exists imports(source text primary key, node_id text not null);
 ${TRIGGERS}
 drop view if exists current_nodes;
 create view current_nodes as select n.rowid as ord, n.id, n.title,
@@ -69,6 +71,9 @@ function open(file) {
   db.exec(SCHEMA);
   // 선의 관계 이름(회차 18). 있던 선은 이름 없이 남는다
   if (!db.prepare('pragma table_info(links)').all().some((c) => c.name === 'name')) db.exec('alter table links add column name text');
+  const registerGroups = () => db.exec(`insert or ignore into group_parents(name, parent) select l.label, '' from current_nodes n join looks l on l.node_id = n.id where l.label <> '' order by n.ord;
+    insert or ignore into group_parents(name, parent) select parent, '' from group_parents where parent <> ''`);
+  registerGroups();
 
   // 되돌리기: 지도 작업(step)이 바꾼 행의 반대 SQL을 임시 표에 쌓는다. 지운 내용이 디스크에 남지 않게 메모리에만 두고, 앱을 끄면 사라진다
   let step = null, count = 0;
@@ -120,23 +125,18 @@ function open(file) {
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
-    const groups = [...groupTree(nodes.map((n) => n.label))].map(([name, parent]) => ({ name, parent }));
+    const groups = [...groupTree([...nodes.map((n) => n.label), ...parents().keys()])].map(([name, parent]) => ({ name, parent }));
     return { nodes, edges, links, groups };
   }
 
-  // 그룹의 상위 그룹(이름 → 상위). tree는 지식이 있는 그룹과 그 상위만, 상위가 없으면 ''
   const parents = () => new Map(db.prepare('select name, parent from group_parents').all().map((r) => [r.name, r.parent]));
   const groupTree = (labels, up = parents()) => {
     const tree = new Map();
     labels.forEach((label) => { for (let g = label; g && !tree.has(g); g = up.get(g)) tree.set(g, up.get(g) || ''); });
     return tree;
   };
-  const liveGroups = () => groupTree(db.prepare('select l.label from current_nodes n join looks l on l.node_id = n.id order by n.ord').all().map((r) => r.label));
-  const setAbove = (name, parent) => (parent
-    ? db.prepare('insert into group_parents(name, parent) values (?, ?) on conflict(name) do update set parent = excluded.parent').run(name, parent)
-    : db.prepare('delete from group_parents where name = ?').run(name));
-  // 지식이 남지 않은 그룹의 기록은 지운다(같은 이름을 다시 만들 때 옛 상위가 살아나지 않게)
-  const prune = () => { const live = liveGroups(); parents().forEach((_p, name) => { if (!live.has(name)) setAbove(name, ''); }); };
+  const liveGroups = () => groupTree([...db.prepare('select l.label from current_nodes n join looks l on l.node_id = n.id order by n.ord').all().map((r) => r.label), ...parents().keys()]);
+  const setAbove = (name, parent) => db.prepare('insert into group_parents(name, parent) values (?, ?) on conflict(name) do update set parent = excluded.parent').run(name, parent || '');
 
   // 지식에 붙어 있는 문답. from: 옮겨 온 문답이면 원래 있던 지식의 제목
   const getTimeline = (nodeId) =>
@@ -150,7 +150,8 @@ function open(file) {
   const search = (text) => {
     const q = typeof text === 'string' ? text.trim().toLowerCase() : '';
     if (!q) return [];
-    return db.prepare('select id from current_nodes where instr(lower(title), @q) order by ord').all({ q }).map((r) => r.id);
+    return db.prepare(`select id from current_nodes n where instr(lower(title), @q)
+      or exists(select 1 from current_entries e where e.node_id = n.id and (instr(lower(e.question), @q) or instr(lower(e.answer), @q))) order by ord`).all({ q }).map((r) => r.id);
   };
 
   const addNode = (title, parentId, now) => {
@@ -186,8 +187,11 @@ function open(file) {
     db.prepare('insert into reparents(node_id, parent_id, created_at) values (?, ?, ?)').run(id, parentId, now);
 
   const labelOf = (id) => (id && db.prepare('select label from looks where node_id = ?').get(id)?.label) || null;
-  const setLabel = (id, text) => db.prepare('insert into looks(node_id, label) values (?, ?) on conflict(node_id) do update set label = excluded.label')
-    .run(id, String(text || '').trim().slice(0, 30) || null);
+  const setLabel = (id, text) => {
+    const name = String(text || '').trim().slice(0, 30) || null;
+    if (name) db.prepare("insert or ignore into group_parents(name, parent) values (?, '')").run(name);
+    db.prepare('insert into looks(node_id, label) values (?, ?) on conflict(node_id) do update set label = excluded.label').run(id, name);
+  };
   const inherit = (id, parentId) => { const l = labelOf(parentId); if (l) setLabel(id, l); };
   // 두 지식을 잇는 선(방향 무관)
   const joined = (a, b) => !!db.prepare('select 1 from links where (source = ? and target = ?) or (source = ? and target = ?)').get(a, b, b, a);
@@ -271,7 +275,6 @@ function open(file) {
     });
     db.prepare('delete from links where source = ? or target = ?').run(s.id, s.id);
     db.prepare('insert into merges(from_node, into_node, created_at) values (?, ?, ?)').run(s.id, t.id, now);
-    prune();
     return t.id;
   });
 
@@ -301,7 +304,6 @@ function open(file) {
     db.prepare('delete from links where source = ? or target = ?').run(id, id);
     db.prepare('delete from looks where node_id = ?').run(id);
     db.prepare('insert into deletions(node_id, created_at) values (?, ?)').run(id, now);
-    prune();
   };
 
   // 지식과 그 문답을 완전히 지운다. spread면 다른 지식에 간 복사본(질문·답이 같고 나중에 생긴 문답)도 지운다.
@@ -337,7 +339,6 @@ function open(file) {
       gone.forEach(erase);
       doomed.forEach((id) => bury(id, now));
     });
-    prune();
     return turns;
   });
 
@@ -392,7 +393,6 @@ function open(file) {
       setParent(from, to);
       setLabel(from, labelOf(to));
       db.prepare('update looks set x = null, y = null where node_id = ?').run(from);
-      prune();
       return from;
     }
     if (from === to) throw new Error('same node');
@@ -422,16 +422,16 @@ function open(file) {
         for (let g = parent, steps = 0; g; g = up.get(g)) if (++steps > up.size) throw new Error('bad groups');
         setAbove(name, parent);
       });
+      registerGroups();
     }
-    prune();
   });
 
   // 그룹들을 target 그룹 안으로 넣는다. 새 이름이면 같은 상위의 그룹만 묶고 새 그룹이 그 자리의 한 단계 위가 된다
   const nest = db.transaction((names, target) => {
     const live = liveGroups();
     const to = String(target || '').trim().slice(0, 30);
-    if (!to || !Array.isArray(names) || !names.length || !names.every((n) => live.has(n))) throw new Error('bad groups');
-    if (live.has(to)) {
+    if (!Array.isArray(names) || !names.length || !names.every((n) => live.has(n))) throw new Error('bad groups');
+    if (!to || live.has(to)) {
       for (let g = to; g; g = live.get(g)) if (names.includes(g)) throw new Error('cannot nest into itself');
     } else {
       const parent = live.get(names[0]);
@@ -439,7 +439,25 @@ function open(file) {
       setAbove(to, parent);
     }
     names.forEach((n) => setAbove(n, to));
-    prune();
+  });
+  const addGroup = db.transaction((name, parent = '') => {
+    const to = String(name || '').trim().slice(0, 30), live = liveGroups();
+    if (!to || (parent && !live.has(parent))) throw new Error('bad groups');
+    if (live.has(to)) throw new Error('group exists');
+    setAbove(to, parent);
+    return to;
+  });
+  const importNotes = db.transaction((items, group = '') => {
+    const now = new Date().toISOString();
+    return items.map(({ title, answer, x, y }) => {
+      const t = text(title).trim(), a = text(answer);
+      if (!t || !a) throw new Error('missing text');
+      const id = addNode(t, null, now);
+      db.prepare("insert into entries(node_id, question, answer, situation, created_at) values (?, '', ?, '', ?)").run(id, a, now);
+      if (group) setLabel(id, group);
+      if (x != null) place([{ id, x, y }]);
+      return id;
+    });
   });
   // 그룹 하나만 없앤다. 안의 그룹과 지식은 한 단계 위로
   const ungroup = db.transaction((name) => {
@@ -448,7 +466,7 @@ function open(file) {
     const parent = live.get(name);
     live.forEach((p, child) => { if (p === name) setAbove(child, parent); });
     db.prepare('update looks set label = ? where label = ?').run(parent || null, name);
-    setAbove(name, '');
+    db.prepare('delete from group_parents where name = ?').run(name);
   });
 
   // 제목·문답만 따로 된 사본(상위·그룹·연결선·점검 결과 없음). 새 id를 같은 순서로 돌려준다
@@ -474,7 +492,7 @@ function open(file) {
     place(items.filter((i) => hasNode(i.id)));
   });
   // 그룹 이름. 빈 값이면 뺀다
-  const label = db.transaction((ids, text) => { ids.forEach((id) => setLabel(mustNode(id).id, text)); prune(); });
+  const label = db.transaction((ids, text) => { ids.forEach((id) => setLabel(mustNode(id).id, text)); });
 
   const link = ({ source, target, sourceHandle, targetHandle }) => {
     const a = mustNode(source).id, b = mustNode(target).id;
@@ -494,7 +512,7 @@ function open(file) {
     transfer: [transfer, ({ copy }) => (copy ? '문답 복사' : '문답 이동')],
     merge: [merge, '합치기'],
     remove: [remove, ({ nodeId }) => `「${getNode(nodeId)?.title}」 삭제`],
-    removeMany: [removeMany, (ids, dissolve) => (dissolve?.length ? '그룹 삭제' : `지식 ${ids.length}개 삭제`)],
+    removeMany: [removeMany, (ids, dissolve, whole) => (dissolve?.length && (!whole || !ids.length) ? '그룹 삭제' : `지식 ${ids.length}개 삭제`)],
     rename: [rename, '제목 수정'],
     place: [place, '이동'],
     resetPlaces: [resetPlaces, (items) => (items.length ? '정렬 되돌리기' : '전체 새로 정렬')],
@@ -508,6 +526,8 @@ function open(file) {
     ungroup: [ungroup, '그룹 삭제'],
     copyNodes: [copyNodes, '붙여넣기'],
     createNode: [createNode, '노드 추가'],
+    addGroup: [addGroup, '새 그룹'],
+    importNotes: [importNotes, 'md 가져오기'],
   };
   // 한 번의 사용자 작업 = 한 트랜잭션 = ⌘Z 한 번
   const undoable = (op, fn, label) => (...args) => {
@@ -544,7 +564,17 @@ function open(file) {
     return { op: last.op, label: last.label, failed };
   };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, batch, undo };
+  const vault = {
+    rows: () => db.prepare('select node_id as id, path, body from vault_files').all(),
+    put: (id, path, body) => db.prepare('insert into vault_files(node_id, path, body) values (?, ?, ?) on conflict(node_id) do update set path = excluded.path, body = excluded.body').run(id, path, body),
+    drop: (id) => db.prepare('delete from vault_files where node_id = ?').run(id),
+    imported: () => new Set(db.prepare('select source from imports').all().map((r) => r.source)),
+    mark: (source, id) => db.prepare('insert into imports(source, node_id) values (?, ?)').run(source, id),
+    apply: (fn) => db.transaction(fn)(),
+    ops: { rename, editEntry, setParent, link, unlink, nameLink, arrange, addGroup, nest, ungroup, importNotes },
+  };
+
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, batch, undo, vault };
 }
 
 module.exports = { open };

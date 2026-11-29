@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, protocol, shell, systemPreferences } = require('electron');
 const esbuild = require('esbuild');
 const store = require('./src/store');
 const ai = require('./src/ai');
@@ -8,6 +8,7 @@ const files = require('./src/files');
 const phone = require('./src/phone');
 const qrcode = require('qrcode-generator');
 const speech = require('./src/speech');
+const vaults = require('./src/vault');
 
 // shortcut: 개발 실행 전용 앱이라 시작할 때마다 화면을 번들한다(npm start·테스트 모두 `electron .` 한 경로). 배포하게 되면 빌드 단계로 뺀다.
 esbuild.buildSync({
@@ -17,7 +18,26 @@ esbuild.buildSync({
 });
 
 const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
-const db = store.open(dbFile);
+const base = store.open(dbFile);
+const vault = vaults.open(vaults.rootFor(process.env, dbFile, app.getPath('documents')), base);
+const READS = new Set(['listMap', 'getTimeline', 'getNode', 'recentQuestions', 'search', 'hasNode', 'saved']);
+let due;
+const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); }); };
+const db = Object.fromEntries(Object.entries(base).map(([name, fn]) => [name, READS.has(name) || typeof fn !== 'function' ? fn
+  : (...args) => { const result = fn(...args); touch(); return result; }]));
+const notices = { applied: [], rejected: [] };
+const syncVault = (startup) => {
+  const r = vault.sync(startup);
+  if (!r.applied.length && !r.rejected.length) return;
+  notices.applied.push(...r.applied);
+  notices.rejected.push(...r.rejected);
+  if (r.applied.length) {
+    main?.webContents.send('mapChanged', true);
+    detail?.webContents.send('mapChanged');
+  }
+  main?.webContents.send('vault');
+};
+protocol.registerSchemesAsPrivileged([{ scheme: 'vaultimg', privileges: { standard: true, secure: true } }]);
 const talkDir = path.join(path.dirname(dbFile), 'chats');
 const talks = chats.open(talkDir);
 const uploads = files.open(talkDir);
@@ -26,6 +46,34 @@ const uploads = files.open(talkDir);
 const hidden = process.env.APP_HIDDEN ? process.env.APP_HIDDEN === '1' : !!process.env.FAKE_CLI_DIR;
 if (hidden) app.dock?.hide();
 
+ipcMain.handle('vaultNotices', () => ({ applied: notices.applied.splice(0), rejected: notices.rejected.splice(0) }));
+let picked = [];
+ipcMain.handle('pickMd', async () => {
+  const r = await dialog.showOpenDialog(main, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Markdown', extensions: ['md'] }] });
+  if (r.canceled) return null;
+  const skipped = [];
+  picked = r.filePaths.flatMap((file) => {
+    try {
+      const note = vaults.readNote(file);
+      if (/\.md$/i.test(file) && note.title && note.answer) return [{ file, note }];
+    } catch {}
+    skipped.push(path.basename(file));
+    return [];
+  });
+  return { files: picked.map((f) => path.basename(f.file)), skipped };
+});
+ipcMain.handle('importMd', (_e, items, group) => {
+  const name = String(group || '').trim().slice(0, 30);
+  if (!name || !Array.isArray(items) || !items.length) throw new Error('bad import');
+  const notes = items.map(({ index, x, y }) => {
+    const { file, note } = picked[index];
+    return { title: note.title, answer: vault.localize(note.answer, path.dirname(file)), x, y };
+  });
+  const calls = [...(db.listMap().groups.some((g) => g.name === name) ? [] : [['addGroup', name]]), ['importNotes', notes, name]];
+  const ids = db.batch(calls, `md ${notes.length}개 가져오기`).at(-1);
+  detail?.webContents.send('mapChanged');
+  return ids;
+});
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
@@ -82,8 +130,8 @@ ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
 });
 // 지운 지식을 보던 지식 창은 닫고, 아니면 다시 읽게 한다
 const refresh = () => { if (detailNode && !db.hasNode(detailNode)) detail?.close(); else refreshDetail(); };
-ipcMain.handle('removeMany', (_e, ids, dissolve) => {
-  const turns = db.removeMany(ids, dissolve);
+ipcMain.handle('removeMany', (_e, ids, dissolve, whole) => {
+  const turns = db.removeMany(ids, dissolve, whole);
   refresh();
   return turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) }));
 });
@@ -95,11 +143,18 @@ ipcMain.handle('copyNodes', (_e, items) => db.copyNodes(items));
 ipcMain.handle('addNode', (_e, item) => db.createNode(item));
 ipcMain.handle('editEntry', (_e, entryId, value) => {
   db.editEntry(entryId, value);
+  if (_e.sender === main.webContents) detail?.webContents.send('mapChanged');
   main.webContents.send('mapChanged', true); // 고친 지식 창은 스스로 다시 읽는다
+});
+ipcMain.on('saveNow', (e, name, ...args) => {
+  try {
+    if (name !== 'rename' && name !== 'editEntry') throw new Error(`bad save: ${name}`);
+    db[name](...args);
+    e.returnValue = true;
+  } catch { e.returnValue = false; }
 });
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
-ipcMain.handle('resetPlaces', (_e, items) => db.resetPlaces(items));
 ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
 // 선이 바뀌면 열려 있는 지식 창의 연관 지식 목록만 다시 읽게 한다
 const relink = (fn) => (_e, ...args) => { fn(...args); detail?.webContents.send('mapChanged'); };
@@ -158,10 +213,10 @@ const createWindow = (options) => {
     show: !hidden, ...options,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: !hidden }, // 숨긴 창도 그리기·타이머가 돌게
   });
-  // AI 답의 링크가 앱 창을 바꾸지 못하게 하고 https만 기본 브라우저로 연다
+  // AI 답의 링크가 앱 창을 바꾸지 못하게 하고 http·https만 기본 브라우저로 연다
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) shell.openExternal(url);
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
   return win;
@@ -189,26 +244,29 @@ ipcMain.handle('sidePane', (_e, n) => {
   return { base, cols };
 });
 
-// 오늘 복습: 지도 창이 남은 대상(ids, 첫 것이 지금 차례)을 알려 주고, 지식 창의 `다음`은 지도 창으로 넘긴다
-let turn = null; // {ids, step: 'i/N'} | null
-ipcMain.handle('review', (_e, state) => { turn = state; detail?.webContents.send('review', turn); });
-ipcMain.handle('getReview', () => turn);
-ipcMain.handle('reviewNext', (_e, id) => main.webContents.send('reviewNext', id));
-ipcMain.handle('closeNode', () => detail?.close());
 
 ipcMain.handle('openNode', (_e, id, practice) => {
   if (!detail) {
     detail = createWindow({ width: 960, height: 600 });
     detail.on('closed', () => { detail = null; aside = null; });
   }
-  // 옆 칸을 열어 둔 지식을 다시 누르면 그대로 둔다(복습 차례·떠올리기는 새로 연다)
-  if (aside && String(id) === detailNode && !practice && !turn?.ids.includes(detailNode)) { if (!hidden) detail.show(); return; }
+  // 옆 칸을 열어 둔 지식을 다시 누르면 그대로 둔다(떠올리기는 새로 연다)
+  if (aside && String(id) === detailNode && !practice) { if (!hidden) detail.show(); return; }
   narrow(); // 다른 지식으로 바뀌면 옆 칸을 모두 닫고 원래 너비
   detailNode = String(id);
-  detail.loadFile(page, { query: { node: detailNode, ...(practice && { practice: '1' }), ...(turn?.ids.includes(detailNode) && { review: '1' }) } });
+  detail.loadFile(page, { query: { node: detailNode, ...(practice && { practice: '1' }) } });
   if (!hidden) detail.show();
 });
 app.whenReady().then(() => {
+  protocol.handle('vaultimg', (request) => {
+    const name = new URL(request.url).pathname.slice(1);
+    const data = vault.readImage(name);
+    const type = name.endsWith('.svg') ? 'image/svg+xml' : `image/${name.split('.').pop().replace('jpg', 'jpeg')}`;
+    return data ? new Response(data, { headers: { 'content-type': type } }) : new Response(null, { status: 404 });
+  });
+  syncVault(true);
+  try { vault.watch(() => syncVault()); } catch (e) { console.error('vault', e.message); }
+  app.on('will-quit', () => vault.sync());
   main = createWindow({ width: 1280, height: 800, title: 'map' });
   main.on('closed', () => app.quit());
   main.loadFile(page);

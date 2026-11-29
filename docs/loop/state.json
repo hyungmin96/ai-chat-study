@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 29,
+  "iter": 30,
   "approach": 1,
   "status": "done",
   "history": [
@@ -812,13 +812,37 @@
           "ts": "2026-11-29 13:14"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 27,
+      "items": "1 그룹 접기, 2 파스텔 색, 3 그룹 점선 밝게, 4 헷갈림 빨강, 5 트리 아이콘, 6 더블클릭 패널, 7 패널 바로 수정·서식 도구, 8 트리 선택 확대",
+      "after_iter": 29
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T45 T46 T50 T51 T52 T53 T56 T70 T71 T72 T97 T115"
+    },
+    {
+      "event": "skip",
+      "round": 27,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 30
     }
   ],
-  "updated": 1795925642,
+  "updated": 1795947825,
   "gates": {
     "dev": {
-      "iter": 28,
-      "sid": "25687b36-049c-4fe7-84bb-63e57b8a75eb"
+      "iter": 29,
+      "sid": "982bbc26-4e94-4d95-931b-a5784e362aa8"
     },
     "tester": {
       "iter": 1,
@@ -830,7 +854,7 @@
     }
   },
   "tests_lock": {
-    "hash": "3d0f606bb5f7ce58e4c6c464452b9aa73b0a78f72a2cdc5c3d1a6c08b2ee4301",
+    "hash": "a285b426fef416cc5c793112af660c9d76a8523dc5091de9dc431e68e0c3729f",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -1183,10 +1207,11 @@
       "T99"
     ]
   },
-  "round": 26,
-  "round_start": 28,
+  "round": 27,
+  "round_start": 29,
   "skip": [
     "analyst",
+    "review",
     "tdd"
   ]
 }

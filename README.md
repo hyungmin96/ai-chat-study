@@ -15,7 +15,7 @@
 | 질문·답 | 답이 오는 대로 마크다운으로 그린다(GPT-6-Luna는 한 번에). 모르거나 최신 정보가 필요하면 AI가 웹을 검색한다 |
 | 모델 선택 | GPT-6-Luna(기본), Gemini 4 Hydrogen, Sonnet, Haiku. 대화 도중에 바꿔도 이전 문답이 함께 전달된다 |
 | 도식·이미지 | `svg` 코드 블록은 도식으로, `https` 이미지는 그림으로 보이고 누르면 크게 본다 |
-| 생각해 볼 질문 | 답 끝에 `함께 알아보면 좋은 내용` 질문 4개를 붙인다(`답변지침.md`) |
+| 생각해 볼 질문 | 답 끝에 `함께 알아보면 좋은 내용` 질문 4개를 붙인다(`answer-rule.md`) |
 | 입력 | Enter 전송, Shift+Enter 줄바꿈(한글 조합 중 Enter 무시) |
 | 음성 입력 | 마이크로 녹음하면 로컬 whisper.cpp가 받아써 입력창에 넣는다(자동 전송 안 함, 최대 5분) |
 | 첨부 | 클립(이미지·PDF·글 파일), 이미지 버튼(맥의 사진 또는 휴대폰 QR), 끌어다 놓기. 최대 5개, 파일당 20MB, 사진은 긴 변 2000px로 줄여 보낸다. 글 없이는 전송하지 않고, 이어 묻기에는 이전 첨부도 보낸다. GPT-6-Luna는 PDF를 못 읽는다. 문답을 지우면 첨부도 지운다 |
@@ -83,9 +83,9 @@ npm start          # electron . (시작할 때마다 화면을 dist/로 번들)
 
 AI 호출은 각 CLI의 구독 로그인을 쓴다. 앱은 CLI를 부를 때 `ANTHROPIC_API_KEY`·`OPENAI_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`를 환경에서 뺀다.
 
-답의 말투와 형식은 `답변지침.md`에서 고친다. 다음 질문부터 적용된다.
+답의 말투와 형식은 `answer-rule.md`에서 고친다. 다음 질문부터 적용된다.
 
-입력창 아래 `템플릿`에서 개념 질문의 답 형식(기본·뼈대·잇기·예·비유·합침)을 고른다. 고른 템플릿의 규칙은 `답변지침.md` 뒤에 붙는다. 창의 예시는 `src/template-examples.json`에 저장한 답이라, 규칙을 고치면 예시도 다시 받는다.
+입력창 아래 `템플릿`에서 개념 질문의 답 형식(기본·뼈대·잇기·예·비유·합침)을 고른다. 고른 템플릿의 규칙은 `answer-rule.md` 뒤에 붙는다. 창의 예시는 `src/template-examples.json`에 저장한 답이라, 규칙을 고치면 예시도 다시 받는다.
 
 | 환경변수 | 용도 |
 |---|---|
@@ -109,7 +109,7 @@ node --test --test-force-exit tests/e2e/round18.test.mjs   # 파일 하나
 ```
 main.js              Electron 메인: 시작 시 esbuild로 화면 번들(dist/), 창·IPC
 preload.js           window.api 브리지
-답변지침.md           질문마다 AI에게 함께 보내는 답 작성 지침
+answer-rule.md       질문마다 AI에게 함께 보내는 답 작성 지침
 src/
   ai.js              ask(...): 고른 모델의 CLI 하위 프로세스, 스트림 파싱, 답·저장 제안
   models.js          화면의 모델 이름 → CLI·모델 인자

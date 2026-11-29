@@ -7,7 +7,7 @@ const MODELS = require('./models');
 const TEMPLATES = require('./templates');
 
 const KEYS = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
-const GUIDE = path.join(__dirname, '..', '답변지침.md');
+const GUIDE = path.join(__dirname, '..', 'answer-rule.md');
 const META = '<<<META>>>'; // 답 본문과 저장 정보(JSON)의 경계
 
 // 사용량 항목의 합. 사용량이 없으면 undefined(토큰 표시 안 함)

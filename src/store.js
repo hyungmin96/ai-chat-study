@@ -8,7 +8,7 @@ const TABLES = ['nodes', 'entries', 'moves', 'reparents', 'merges', 'grades', 'n
 const TRIGGERS = TABLES.map((t) => ['update', 'delete'].map((op) =>
   `create trigger if not exists ${t}_no_${op} before ${op} on ${t} begin select raise(abort, 'append-only'); end;`).join('\n')).join('\n');
 const UNLOCK = TABLES.map((t) => `drop trigger ${t}_no_update; drop trigger ${t}_no_delete;`).join('');
-const TRACKED = [...TABLES, 'deletions', 'looks', 'group_parents', 'links']; // 되돌리기가 기록하는 표
+const TRACKED = [...TABLES, 'deletions', 'looks', 'group_parents', 'links', 'algo_cuts']; // 되돌리기가 기록하는 표
 const SIDES = ['t', 'r', 'b', 'l'];
 const SCHEMA = `
 create table if not exists nodes(id text primary key, title text not null, parent_id text references nodes(id), created_at text not null);
@@ -23,6 +23,7 @@ create table if not exists deletions(node_id text primary key references nodes(i
 create table if not exists looks(node_id text primary key references nodes(id), x real, y real, z integer, label text);
 create table if not exists group_parents(name text primary key, parent text not null);
 create table if not exists links(source text not null references nodes(id), target text not null references nodes(id), source_side text not null, target_side text not null, primary key(source, target));
+create table if not exists algo_cuts(a text not null, b text not null, primary key(a, b));
 create table if not exists vault_files(node_id text primary key, path text not null, body text not null);
 create table if not exists imports(source text primary key, node_id text not null);
 ${TRIGGERS}
@@ -137,7 +138,8 @@ function open(file) {
     const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
     const groups = [...groupTree([...nodes.map((n) => n.label), ...parents().keys()])].map(([name, parent]) => ({ name, parent }));
-    return { nodes, edges, links, groups, ...(unscattered() && { unscattered: true }) };
+    const algoCuts = db.prepare('select a, b from algo_cuts').all();
+    return { nodes, edges, links, groups, algoCuts, ...(unscattered() && { unscattered: true }) };
   }
 
   const parents = () => new Map(db.prepare('select name, parent from group_parents').all().map((r) => [r.name, r.parent]));
@@ -516,6 +518,8 @@ function open(file) {
     .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
   const unlink = (source, target) => { db.prepare('delete from links where source = ? and target = ?').run(String(source), String(target)); };
 
+  const cutAlgo = (source, target) => { db.prepare('insert or ignore into algo_cuts(a, b) values (?, ?)').run(...[mustNode(source).id, mustNode(target).id].sort()); };
+
   // 되돌릴 수 있는 지도 작업 [함수, 알림에 쓰는 이름]. 답 저장·채점·문답 수정·채팅 삭제는 여기 없다
   const mapOps = {
     setParent: [setParent, '연관 바꾸기'],
@@ -530,6 +534,7 @@ function open(file) {
     label: [label, '그룹 변경'],
     link: [link, '선 긋기'],
     unlink: [unlink, '선 삭제'],
+    cutAlgo: [cutAlgo, '선 삭제'],
     nameLink: [nameLink, '선 이름'],
     relocate: [relocate, '저장 위치 바꾸기'],
     arrange: [arrange, '그룹 변경'],

@@ -51,7 +51,9 @@ button:disabled{cursor:not-allowed}
 #d1{background:var(--line);border-right:0}
 :is(#d1,#d3):hover{border-right:2px solid var(--line)}
 :is(#d1,#d3):focus-visible{border-right:3px solid var(--accent)}
-#d2,#d3{margin-top:calc(-1 * var(--title))}
+#d2,#d3,#d4{margin-top:calc(-1 * var(--title))}
+#d4+.panel{border-left:0}
+#chatbar{right:6px}
 .tree.min+#d3{visibility:hidden}
 .main{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;padding-top:var(--title)}
 /* 접은 채팅: 접은 메뉴와 같은 폭의 띠에 버튼만 남긴다 */
@@ -208,6 +210,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .gr .fold{display:flex;align-items:center;width:24px;height:30px;flex:none;margin-right:-3px;padding:0 0 0 6px;border:0;background:none;border-radius:var(--ctl)}
 .gr .fold:hover{background:var(--hover)}
 .gr .tn{flex:1;padding-left:0}
+.tbody .gr+ul{position:relative}
+.tbody .gr+ul::before{content:"";position:absolute;left:9.5px;top:0;bottom:0;width:1px;background:var(--line);pointer-events:none}
 /* 지도 */
 /* 지도는 창 위까지 올려 오른쪽 위 버튼을 메뉴 접기 버튼 높이에 맞춘다 */
 .map{position:relative;overflow:hidden;background:var(--bg);touch-action:none;margin-top:calc(-1 * var(--title))}
@@ -247,7 +251,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
 .map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent);opacity:1}
 .map .react-flow__edge.link.sel:not(.attach) .react-flow__edge-path{stroke-width:calc(3.2px*var(--s,1))}
-.map .react-flow__edge.algo,.map .react-flow__edge.algo *{cursor:default;pointer-events:none}
+.map .react-flow__edge.algo.balled{cursor:default;pointer-events:none}
 .cut{position:absolute;z-index:1001;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--accent);border-radius:50%;background:var(--deep);color:var(--accent);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1))}
 .cut.nopan svg{width:14px;height:14px}
 /* 지식은 점(--d 지름, --c 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
@@ -258,6 +262,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .node b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:400}
 .node small{font-size:.9em;color:var(--mute)}
 .node .mark{color:var(--weak);font-size:calc(.9em - .5px)}
+.map .react-flow__node.key small{font-size:max(.9em,calc(11px*var(--k,1)))}
 /* 덧붙임 버튼(제목 길이)과 펼친 문답. 펼친 동안에는 제목이 흐려지지 않고 다른 노드 위에 놓인다 */
 .map .react-flow__node.weak:not(.selected,.hit,.tsel) .node:not(:focus-visible){outline:calc(2.5px*var(--k,1)) dotted var(--weak);outline-offset:0}
 .node.hid{background:var(--bg);border:calc(1.5px*var(--k,1)) dashed var(--accent)}
@@ -278,7 +283,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .ball.miss{opacity:.3}
 .ball.far{opacity:.13}
 .map .react-flow__node.tucked{visibility:hidden!important;pointer-events:none!important}
-.faded .node .lbl,.faded .gname,.faded .ball .lbl{opacity:0;pointer-events:none}
+.faded .react-flow__node:not(.key) .lbl,.keyfaded .node .lbl,.keyfaded .gname,.keyfaded .ball .lbl{opacity:0;pointer-events:none}
 .faded .react-flow__node:is(:hover,.front,.selected,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl{opacity:1;pointer-events:auto}
 #layoutPanel{position:absolute;right:14px;top:44px;z-index:6;width:250px;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
 #layoutPanel label{display:grid;grid-template-columns:1fr auto;gap:2px}
@@ -402,8 +407,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .page .know[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
 .page .unsure[aria-pressed=true]{border-color:var(--err);color:var(--err)}
 .page:focus-visible{outline:none}
-#toTop{position:fixed;right:20px;bottom:16px;z-index:2;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--box)}
-#toTop:hover{background:var(--hover)}
+#toTop,#panelTop{position:fixed;right:20px;bottom:16px;z-index:2;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--box)}
+#panelTop{position:absolute;right:16px;color:var(--ink)}
+.pscroll:focus-visible{outline:none}
+#toTop:hover,#panelTop:hover{background:var(--hover)}
 .tl>li.subhead{border-top:1px solid var(--divider);padding-top:10px}
 .tl .sub{margin:0;font-size:16px}
 .sub button{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:4px 6px;border:0;background:none;border-radius:var(--ctl);text-align:left}
@@ -454,7 +461,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .cell .a{line-height:1.8;overflow-wrap:anywhere}
 .pop #reparentForm{flex-direction:column;align-items:stretch;gap:10px;width:280px;padding:8px}
 .note{margin:0;font-size:var(--fs);color:var(--mute)}
-.panel{--bg:#252525;--ink:#f0f0f0;--mute:#bdbdbd;--line:#484848;--divider:#333;--hover:#383838;--accent:#f0946f;--link:#86c1ff;--code:#363636;--pre:#1b1b1b;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);color:var(--ink);border-left:1px solid var(--edge);margin-top:calc(-1 * var(--title))}
+.panel{--bg:#252525;--ink:#cfcfcf;--mute:#bdbdbd;--line:#484848;--divider:#333;--hover:#383838;--accent:#f0946f;--link:#86c1ff;--code:#363636;--pre:#1b1b1b;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);color:var(--ink);border-left:1px solid var(--edge);margin-top:calc(-1 * var(--title))}
 .panel.fold{align-items:center}
 .panel.fold>:not(.pbtn){display:none}
 .pbtn{--mute:#a0a0a0;--hover:#3b3b3b;position:relative;z-index:10;align-self:flex-end;margin:4px 8px 0;-webkit-app-region:no-drag}

@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 32,
+  "iter": 33,
   "approach": 1,
   "status": "done",
   "history": [
@@ -880,13 +880,33 @@
     {
       "event": "review-skipped",
       "iter": 32
+    },
+    {
+      "event": "improve",
+      "round": 30,
+      "items": "1 패널 폭 조절, 2 접은 채팅 48px, 3 그룹·중요 글자 배율, 4 트리 세로선, 5 선 영역 삭제, 6 알고리즘선·양방향 삭제, 7 당기기, 8 패널 맨 위로, 9 패널 글자색",
+      "after_iter": 32
+    },
+    {
+      "event": "skip",
+      "round": 30,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "간단수정이지만 목업·review 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 33
     }
   ],
-  "updated": 1795958732,
+  "updated": 1795996709,
   "gates": {
     "dev": {
-      "iter": 31,
-      "sid": "6cb74692-b0f3-4875-b9b6-088cfb7ef858"
+      "iter": 32,
+      "sid": "e06133e5-e5b3-4619-a315-d0164756874b"
     },
     "tester": {
       "iter": 1,
@@ -1251,8 +1271,8 @@
       "T99"
     ]
   },
-  "round": 29,
-  "round_start": 31,
+  "round": 30,
+  "round_start": 32,
   "skip": [
     "analyst",
     "review",

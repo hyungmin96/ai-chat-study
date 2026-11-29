@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   label: (ids, text) => ipcRenderer.invoke('label', ids, text),
   link: (item) => ipcRenderer.invoke('link', item),
   unlink: (source, target) => ipcRenderer.invoke('unlink', source, target),
-  removeMany: (ids) => ipcRenderer.invoke('removeMany', ids),
+  removeMany: (ids, dissolve) => ipcRenderer.invoke('removeMany', ids, dissolve),
   relocate: (item) => ipcRenderer.invoke('relocate', item),
   arrange: (items, groups) => ipcRenderer.invoke('arrange', items, groups),
   nest: (names, target) => ipcRenderer.invoke('nest', names, target),

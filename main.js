@@ -82,8 +82,8 @@ ipcMain.handle('remove', (_e, { nodeId, chats, spread }) => {
 });
 // 지운 지식을 보던 지식 창은 닫고, 아니면 다시 읽게 한다
 const refresh = () => { if (detailNode && !db.hasNode(detailNode)) detail?.close(); else refreshDetail(); };
-ipcMain.handle('removeMany', (_e, ids) => {
-  const turns = db.removeMany(ids);
+ipcMain.handle('removeMany', (_e, ids, dissolve) => {
+  const turns = db.removeMany(ids, dissolve);
   refresh();
   return turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) }));
 });

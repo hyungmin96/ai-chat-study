@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 28,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -743,13 +743,28 @@
           "ts": "2026-11-29 02:32"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 26,
+      "items": "1 연결선 +1px·화살표 10%, 4 그룹 삭제 확인창, 5 헷갈림 점선 테두리·글자, 6 노드 파란색 제거, 7 연관선 색",
+      "after_iter": 28
+    },
+    {
+      "event": "skip",
+      "round": 26,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1795887158,
+  "updated": 1795925395,
   "gates": {
     "dev": {
-      "iter": 27,
-      "sid": "435a6cdc-afd4-4ef1-8da7-ca55e71cf23c"
+      "iter": 28,
+      "sid": "25687b36-049c-4fe7-84bb-63e57b8a75eb"
     },
     "tester": {
       "iter": 1,
@@ -1114,8 +1129,8 @@
       "T99"
     ]
   },
-  "round": 25,
-  "round_start": 25,
+  "round": 26,
+  "round_start": 28,
   "skip": [
     "analyst",
     "tdd"

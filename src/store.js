@@ -326,9 +326,10 @@ function open(file) {
   });
 
   // 고른 지식을 한 번에 지운다(채팅·복사본은 남긴다). 남는 하위 가지는 위로 올라간다
-  const removeMany = db.transaction((nodeIds) => {
+  const removeMany = db.transaction((nodeIds, dissolve = []) => {
     const doomed = new Set(nodeIds.map((id) => mustNode(id).id));
-    if (!doomed.size) throw new Error('nothing to remove');
+    if (!doomed.size && !dissolve.length) throw new Error('nothing to remove');
+    dissolve.forEach((name) => ungroup(name));
     const now = new Date().toISOString();
     const gone = [...doomed].flatMap(getTimeline).map((e) => e.id);
     const turns = gone.flatMap(contents);
@@ -336,6 +337,7 @@ function open(file) {
       gone.forEach(erase);
       doomed.forEach((id) => bury(id, now));
     });
+    prune();
     return turns;
   });
 
@@ -492,7 +494,7 @@ function open(file) {
     transfer: [transfer, ({ copy }) => (copy ? '문답 복사' : '문답 이동')],
     merge: [merge, '합치기'],
     remove: [remove, ({ nodeId }) => `「${getNode(nodeId)?.title}」 삭제`],
-    removeMany: [removeMany, (ids) => `지식 ${ids.length}개 삭제`],
+    removeMany: [removeMany, (ids, dissolve) => (dissolve?.length ? '그룹 삭제' : `지식 ${ids.length}개 삭제`)],
     rename: [rename, '제목 수정'],
     place: [place, '이동'],
     resetPlaces: [resetPlaces, (items) => (items.length ? '정렬 되돌리기' : '전체 새로 정렬')],
@@ -503,7 +505,7 @@ function open(file) {
     relocate: [relocate, '저장 위치 바꾸기'],
     arrange: [arrange, '그룹 변경'],
     nest: [nest, '그룹 중첩'],
-    ungroup: [ungroup, '그룹 풀기'],
+    ungroup: [ungroup, '그룹 삭제'],
     copyNodes: [copyNodes, '붙여넣기'],
     createNode: [createNode, '노드 추가'],
   };

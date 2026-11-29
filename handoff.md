@@ -1,3 +1,41 @@
+# HANDOFF (2026-11-29, 회차 28, from Claude)
+
+## 목표
+`/update ai-chat-study` 단독 호출(개선 회차 28) 8개 항목을 구현·확인받고 종료·커밋·push.
+
+## 결정 사항
+- 확정 조건 원본: `docs/analyst/approved.md` 끝 `## 개선 회차 28` (뒤집지 말 것)
+- 승인 목업: `docs/pm/mockup-28.html`, 움직임은 `docs/pm/mockup-28-2.html`이 우선. 점 겹침 B(일찍 접기), 놓은 뒤 제자리 복귀, 연관 노드 따라오기 없음
+- 생략: tdd·review·analyst(사용자 지시). 화면 테스트는 생략 아님. T109는 `## 제외`로 이동
+- 구현은 서브에이전트에 위임, 완료 알림 받음. approved.md `구현: 완료`, `차단:` 줄 없음. 보고 내용·동작은 main이 아직 확인 못 함
+
+## 관련 파일
+- `src/renderer/app.jsx`, `src/renderer/app.css`: 항목 1·3~7
+- `scripts/dummy.js`: 항목 2 / `scripts/urlmap.js`(신규), `scripts/notion.js`: 항목 8
+- `docs/loop/31-dev.md`(신규): 구현·화면 테스트 기록
+- `.gitignore`, `README.md`, `docs/screens.md`, `docs/dev/test-cases.md`, `docs/loop/state.json`, `docs/loop/proxy.md`: 수정됨(미커밋)
+
+## 남은 일
+- [ ] `docs/loop/31-dev.md`에서 남은 문제·차단, 배치 화면 테스트 결과, URL 매핑 확실/후보/없음 개수 확인
+- [x] 매핑표 확인·실제 DB 반영(30개, 사용자 승인, 후보 2개 포함)
+- [ ] 3줄 이내 보고(B안은 두 점이 가까우면 그룹이 더 일찍 접힘도 알리기) 후 AskUserQuestion `개선 단계를 끝낼까?`(`종료 승인`/`계속 개선`)
+- [ ] 종료 승인 시 `~/.claude/skills/create/stages/update.md` §4: `루프:` 줄 갱신 → `~/.claude/skills/create/bin/loop dev-done .` → `[update 28]` commit·push(`stages/git.md`) → `loop next`
+
+## 완료 판정
+- `grep -n '^구현:' docs/analyst/approved.md | tail -1` → `구현: 완료`
+- `~/.claude/skills/create/bin/loop status .` → 개선 28, 종료 처리 뒤 완료
+
+## 금지·주의
+- 매핑표 확인 전 실제 DB(`~/Library/Application Support/ai-chat-study`) 쓰기 금지. `url-map-28.csv`는 커밋 제외
+- `tests/` 수정 금지, 코드 주석 금지, 커밋 요청에는 테스트 없이 커밋만
+- 앱 확인은 임시 DB·임시 `--user-data-dir`·숨긴 창. 삭제·force push는 확인 후
+
+## 진행 기록
+- 2026-11-29 20:47 Claude: 실제 DB에 URL 30개 반영(백업 `knowledge.db.bak-20261129114712186`) / 사용자 `계속 개선` 선택, 추가 요청 대기
+- 2026-11-29 20:43 Claude: 31-dev.md·매핑표(확실 28/후보 2/없음 122)·추가 주석·번들 빌드 확인 / 실제 DB 반영과 종료 승인은 사용자 답 대기
+
+---
+
 # Handoff (2026-11-29 19:07)
 
 ## 목표

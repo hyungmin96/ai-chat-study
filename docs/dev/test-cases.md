@@ -117,13 +117,13 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 | T86 | 복사·붙여넣기 | 항목19 | `원본`(그룹 갑)·하위 `딸림` | `원본` 클릭 → ⌘C → ⌘V → 원본에 덧붙임 | `1개를 붙여넣었어요`, 지식 3개, 사본은 상위·그룹 없음·원래 문답, 덧붙인 뒤에도 사본 문답 불변 | 자동 | tests/e2e/round18.test.mjs::T86 |
 | T87 | 점 노드 | 항목20(graph-view로 대체) | 긴 제목 포함 3개 | 트리 접고 지도 → 떠올리기 → `?` | 지름 14+6.4×연결 수(최대 56) 점, 제목 2줄 생략, 반지름 182·덩어리 224, 채점 버튼 점 아래 | 자동 | tests/e2e/round18.test.mjs::T87 |
 | T88 | 미니맵 원 | 항목21 | 3개 | 지도 열기 | `.mini circle.dot` 3개, r=52, 중심=지식 중심, rect 점 0 (필수) | 자동 | tests/e2e/round18.test.mjs::T88 |
-| T109 | 보이는 것만 선택 | 항목31(graph-view로 대체) | 두 그룹 | 30% ⌘A → `주변만 보기` ⌘A | `4개 선택`, `2개 선택` | 자동 | tests/e2e/round18-fold.test.mjs::T109 |
 
 선택자(항목 22~27): `#reviewStart` `#reviewChoose`(버튼 `5개`·`10개`·`전부 n개`, 마지막에 고른 값 `aria-pressed`) `#review`(`이어서`·`끝내기`·`닫기`) `.react-flow__node.cur`, 지식 창 `#reviewNext` `#titleRow`.
 
 선택자(항목 28~34, graph-view로 갱신): `.node`(`.lbl`·`.keep`·`.hid`) `.react-flow__handle[data-handleid="r"]` `.react-flow__edge.link`(`.strong`) `#localView`.
 
 ## 제외
+- T109: 개선 회차 28 항목 3으로 대체
 - T79: 개선 회차 25 항목 3으로 대체
 - T59: 개선 회차 24 항목 1로 대체
 - T110: 개선 회차 21 항목 1로 대체

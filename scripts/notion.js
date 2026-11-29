@@ -110,6 +110,8 @@ function walk(dir, out = []) {
   return out;
 }
 
+const sourceOf = (name) => path.basename(name).match(/([0-9a-f]{32})\.md$/i)?.[1] || name.normalize('NFC');
+
 function holders(file) {
   try { return execFileSync('/usr/sbin/lsof', ['-t', '--', file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) {
     if (e.status === 1) return '';
@@ -130,7 +132,7 @@ function run(exportDir, dbFile) {
   const small = (f) => fs.statSync(f).size <= 2 * 1024 * 1024;
   const pages = files.filter((f) => /\.md$/i.test(f) && small(f)).sort().map((file) => ({
     file,
-    source: path.basename(file).match(/([0-9a-f]{32})\.md$/i)?.[1] || path.relative(root, file).normalize('NFC'),
+    source: sourceOf(path.relative(root, file)),
     ...page(fs.readFileSync(file, 'utf8')),
   }));
   const rows = files.filter((f) => /_all\.csv$/i.test(f) && small(f)).map((f) => csv(fs.readFileSync(f, 'utf8')))
@@ -190,7 +192,7 @@ function run(exportDir, dbFile) {
   };
 }
 
-module.exports = { csv, quote, page, titleOf, match, run };
+module.exports = { csv, quote, page, titleOf, match, run, walk, sourceOf, holders, backup };
 
 if (require.main === module) {
   const [exportDir, dbFile] = process.argv.slice(2);

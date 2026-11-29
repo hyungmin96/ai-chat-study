@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 30,
+  "iter": 31,
   "approach": 1,
   "status": "done",
   "history": [
@@ -836,13 +836,37 @@
     {
       "event": "review-skipped",
       "iter": 30
+    },
+    {
+      "event": "improve",
+      "round": 28,
+      "items": "1 패널 접기 버튼 flat · 2 더미 15그룹 · 3 전체 선택 · 4 채팅 최소폭·설정 · 5 배치 깨짐 · 6 점·그룹 원 크기 · 7 밀어내기 움직임 · 8 Notion URL",
+      "after_iter": 30
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T109"
+    },
+    {
+      "event": "skip",
+      "round": 28,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "테스트·리뷰 생략, 분석 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 31
     }
   ],
-  "updated": 1795947825,
+  "updated": 1795954970,
   "gates": {
     "dev": {
-      "iter": 29,
-      "sid": "982bbc26-4e94-4d95-931b-a5784e362aa8"
+      "iter": 30,
+      "sid": "75883037-485f-4a1b-97f9-667803e5594b"
     },
     "tester": {
       "iter": 1,
@@ -854,7 +878,7 @@
     }
   },
   "tests_lock": {
-    "hash": "a285b426fef416cc5c793112af660c9d76a8523dc5091de9dc431e68e0c3729f",
+    "hash": "f35eff1e7d43203c1cd12a69d7b7d24b4d5b511ced8e6a660bd938d10c047551",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -1207,8 +1231,8 @@
       "T99"
     ]
   },
-  "round": 27,
-  "round_start": 29,
+  "round": 28,
+  "round_start": 30,
   "skip": [
     "analyst",
     "review",

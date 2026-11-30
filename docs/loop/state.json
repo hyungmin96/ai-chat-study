@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 36,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -1006,13 +1006,28 @@
           "ts": "2026-11-30 16:50"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 34,
+      "items": "34: 지도 선 1px·삼각형 10% 축소·알고리즘 선만 점선, 접힌 그룹을 형태로 표시(최소 지름 100px·색 영역·올리면 2배·큰 그룹 이름·미니맵)",
+      "after_iter": 36
+    },
+    {
+      "event": "skip",
+      "round": 34,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1796025026,
+  "updated": 1796082820,
   "gates": {
     "dev": {
-      "iter": 35,
-      "sid": "8f297259-93bb-4500-84a6-4bae3fdfc812"
+      "iter": 36,
+      "sid": "264dd97f-e4ae-49c1-9b63-d51ee9461d40"
     },
     "tester": {
       "iter": 1,
@@ -1377,8 +1392,8 @@
       "T99"
     ]
   },
-  "round": 33,
-  "round_start": 35,
+  "round": 34,
+  "round_start": 36,
   "skip": [
     "analyst",
     "tdd"

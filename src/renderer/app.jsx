@@ -263,7 +263,7 @@ function paint(saved, names) {
   return next;
 }
 const pale = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.65 + 255 * 0.35).toString(16).padStart(2, '0')).join('');
-const OPEN_AT = 220, SHUT_BELOW = 180;
+const OPEN_AT = 220, SHUT_BELOW = 180, SUB_OPEN = 0.3;
 const DOT_ZOOM = 0.8;
 const dotScale = (zoom) => Math.sqrt(Math.max(1, DOT_ZOOM / zoom));
 const wantScale = (zoom) => 1.2 * 1.4 * Math.max(dotScale(zoom), 2 * dotScale(0.2) * (0.2 / zoom) ** 0.79);
@@ -288,11 +288,36 @@ const roomsOf = (dots) => {
   return out;
 };
 const longSide = ({ l, r, t, b }) => Math.max(r - l, b - t);
-const opening = (frames, zoom, opened) => new Map(frames.map(({ name, rect }) => [name, longSide(rect) * zoom >= (opened?.get(name) ? SHUT_BELOW : OPEN_AT)]));
+const opening = (frames, up, zoom, opened) => new Map(frames.map(({ name, rect }) => [name, up.get(name) ? zoom >= SUB_OPEN : longSide(rect) * zoom >= (opened?.get(name) ? SHUT_BELOW : OPEN_AT)]));
 const chain = (up, name) => { const out = []; for (let g = name; up.has(g); g = up.get(g)) out.unshift(g); return out; };
-const shutAt = (up, opened, forced, name) => chain(up, name).slice(0, 1).find((g) => !opened?.get(g) && !forced.has(g));
+const shutAt = (up, opened, forced, name) => chain(up, name).find((g) => !opened?.get(g) && !forced.has(g));
+function unpile(circles) {
+  const out = circles.map((c) => ({ ...c }));
+  for (let n = 0, hit = true; hit && n < 200; n++) {
+    hit = false;
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j], d = Math.hypot(b.x - a.x, b.y - a.y), push = (a.r + b.r - d) / 2;
+      if (push < 0.5) continue;
+      const ux = d ? (b.x - a.x) / d : 1, uy = d ? (b.y - a.y) / d : 0;
+      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+      hit = true;
+    }
+  }
+  return out;
+}
+function oval(circles, pad) {
+  const l = Math.min(...circles.map((c) => c.x - c.r)), r = Math.max(...circles.map((c) => c.x + c.r));
+  const t = Math.min(...circles.map((c) => c.y - c.r)), b = Math.max(...circles.map((c) => c.y + c.r));
+  const x = (l + r) / 2, y = (t + b) / 2, w = (r - l) / 2, h = (b - t) / 2;
+  const k = Math.max(1, ...circles.map((c) => Math.hypot((c.x - x) / w, (c.y - y) / h) + c.r / Math.min(w, h)));
+  return { x, y, rx: w * k + pad, ry: h * k + pad };
+}
 const ballBase = (avg) => Math.max(36, Math.min(150, 54 + 60.8 * (avg - 1.4)));
 const ballSize = ({ base, l }, k) => 1.3 * Math.min(base * k, Math.max(28 * k, l)) / dotScale(1 / k);
+const shape = ({ far, grow }, zoom) => {
+  const dot = Math.min(7, Math.max(2.5, 34 * zoom * grow)) / zoom;
+  return { s: grow, dot, rim: far * grow + dot + 8 / zoom };
+};
 const nodeZoom = (now, sides) => Math.min(2, Math.max(now, 1, ...sides.map((side) => (OPEN_AT + 1) / side)));
 function merge(wires, keyOf) {
   const out = new Map();
@@ -369,22 +394,26 @@ function crosses(path, r) {
   return from <= to;
 }
 // 두 점의 중심을 잇는 선을 점의 가장자리에서 끊는다(화살표가 점에 가리지 않게)
-function DotEdge({ sourceX, sourceY, targetX, targetY, data, label }) {
-  const zoom = useViewportStore((s) => s.transform[2]), k = 1 / zoom;
-  const heads = zoom < 0.3 ? 0 : data.heads;
-  const end = ({ r, room, ball }, x, y) => (ball ? { x: ball.x, y: ball.y, r: ballSize(ball, k) / 2 } : { x, y, r: r * fitScale(1 / k, room) });
-  const a = end(data.from, sourceX, sourceY), b = end(data.to, targetX, targetY);
+function cutLine(a, b, heads, long) {
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const x1 = a.x + ux * a.r, y1 = a.y + uy * a.r;
   const x2 = b.x - ux * b.r, y2 = b.y - uy * b.r;
-  const long = (data.named ? 17 : 15) * k * headScale(1 / k, Math.min(data.from.room ?? 1e6, data.to.room ?? 1e6)), cut = Math.min(long * .68, Math.hypot(x2 - x1, y2 - y1) / 2);
+  const cut = Math.min(long * .68, Math.hypot(x2 - x1, y2 - y1) / 2);
   const tail = heads > 1 ? cut : 0, tip = heads ? cut : 0;
   const turn = Math.atan2(dy, dx) * 180 / Math.PI;
   const head = (x, y, deg) => <path className="head" d="M-9-8L10 0L-9 8L-3 0Z" transform={`translate(${x} ${y}) rotate(${deg}) scale(${long / 19}) translate(-10 0)`} />;
+  return { d: `M${x1 + ux * tail} ${y1 + uy * tail}L${x2 - ux * tip} ${y2 - uy * tip}`, x: (x1 + x2) / 2, y: (y1 + y2) / 2,
+    tips: <>{heads > 0 && head(x2, y2, turn)}{heads > 1 && head(x1, y1, turn + 180)}</> };
+}
+function DotEdge({ sourceX, sourceY, targetX, targetY, data, label }) {
+  const zoom = useViewportStore((s) => s.transform[2]), k = 1 / zoom;
+  const end = ({ r, room, ball }, x, y) => (ball ? { x: ball.x, y: ball.y, r: shape(ball, zoom).rim } : { x, y, r: r * fitScale(1 / k, room) });
+  const long = .72 * (data.named ? 17 : 15) * k * headScale(Math.max(zoom, 0.4), Math.min(data.from.room ?? 1e6, data.to.room ?? 1e6));
+  const line = cutLine(end(data.from, sourceX, sourceY), end(data.to, targetX, targetY), data.heads, long);
   return (<>
-    <BaseEdge path={`M${x1 + ux * tail} ${y1 + uy * tail}L${x2 - ux * tip} ${y2 - uy * tip}`} label={label} labelX={(x1 + x2) / 2} labelY={(y1 + y2) / 2} />
-    {heads > 0 && head(x2, y2, turn)}{heads > 1 && head(x1, y1, turn + 180)}
+    <BaseEdge path={line.d} label={label} labelX={line.x} labelY={line.y} />
+    {line.tips}
   </>);
 }
 const edgeTypes = { dot: DotEdge };
@@ -402,13 +431,12 @@ function Scale({ target, fade, keyFade }) {
   const { zoom } = useViewport();
   useEffect(() => {
     target.current?.style.setProperty('--k', 1 / zoom);
-    target.current?.style.setProperty('--s', Math.max(1, 0.6 / zoom));
     target.current?.style.setProperty('--ds', dotScale(zoom));
     target.current?.style.setProperty('--want', wantScale(zoom));
     target.current?.style.setProperty('--low', smallScale(zoom));
     target.current?.style.setProperty('--floor', floorScale(zoom));
     target.current?.style.setProperty('--hub', hubWidth(zoom));
-    target.current?.style.setProperty('--head', 0.4 * ramp(zoom, 0.3, 0.7));
+    target.current?.style.setProperty('--head', 0.4 * ramp(Math.max(zoom, 0.4), 0.3, 0.7));
     target.current?.classList.toggle('zmid', zoom >= 0.3 && zoom < 0.7);
     target.current?.classList.toggle('zfar', zoom < 0.3);
     target.current?.classList.toggle('faded', zoom * 100 < fade);
@@ -416,10 +444,42 @@ function Scale({ target, fade, keyFade }) {
   }, [zoom, fade, keyFade]);
   return null;
 }
-function Opening({ frames, opened, onChange }) {
+function Folded({ balls, namedFrom, mood, onHover, onDown, onMove, onOpen }) {
+  const zoom = useViewportStore((s) => s.transform[2]), k = 1 / zoom;
+  const crowded = zoom * 100 < namedFrom, taken = [], shown = new Set();
+  if (crowded) [...balls].sort((a, b) => b.dots.length - a.dots.length).forEach((b) => {
+    const w = b.name.length * 13, x = b.x * zoom - w / 2, y = (b.y + shape(b, zoom).rim) * zoom + 4;
+    if (taken.some((o) => x < o.x + o.w && o.x < x + w && Math.abs(y - o.y) < 18)) return;
+    taken.push({ x, y, w }); shown.add(b.name);
+  });
+  return balls.map((b) => {
+    const { s, dot, rim } = shape(b, zoom);
+    const put = (p) => ({ x: rim + p.dx * s, y: rim + p.dy * s });
+    const dots = new Map(b.dots.map((p) => [p.id, { ...put(p), r: dot }]));
+    return (
+      <button key={b.name} data-ball={b.name} className={'ball nopan' + mood(b) + (shown.has(b.name) ? ' top' : '')} aria-label={`${b.name} 그룹 확대`}
+        style={{ '--c': b.color, left: b.x, top: b.y, width: 2 * rim, height: 2 * rim }} onMouseDownCapture={noFocus}
+        onPointerEnter={() => onHover(b.name)} onPointerLeave={() => onHover(null)}
+        onPointerDown={(e) => onDown(e, b.name)} onPointerMove={onMove}
+        onClick={(e) => onOpen(e, b.rect, b.name)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+        <svg viewBox={`0 0 ${2 * rim} ${2 * rim}`} aria-hidden="true">
+          {b.subs.flatMap((g) => { const hub = put(g); return g.ids.map((id) => <line key={`${g.name}:${id}`} className="spoke" x1={hub.x} y1={hub.y} x2={dots.get(id).x} y2={dots.get(id).y} />); })}
+          {b.ties.map(({ first, both }) => {
+            const a = dots.get(first.source), z = dots.get(first.target);
+            const line = cutLine(a, z, first.link ? (both ? 2 : 1) : 0, Math.min(8 * k, Math.hypot(z.x - a.x, z.y - a.y) * .48));
+            return <g key={`${first.link}:${first.source}>${first.target}`} className={first.name ? 'tie named' : 'tie'}><path d={line.d} />{line.tips}</g>;
+          })}
+          {b.subs.map((g) => <circle key={g.name} className="knot" cx={put(g).x} cy={put(g).y} r={1.8 * dot} style={{ fill: g.color, stroke: g.color }} />)}
+          {b.dots.map((p) => <circle key={p.id} className="bit" cx={dots.get(p.id).x} cy={dots.get(p.id).y} r={dot} style={{ fill: p.fill }} />)}
+        </svg>
+        <span className="lbl">{b.name}</span></button>
+    );
+  });
+}
+function Opening({ frames, up, opened, onChange }) {
   const zoom = useViewportStore((s) => s.transform[2]);
   useLayoutEffect(() => {
-    const next = opening(frames, zoom, opened);
+    const next = opening(frames, up, zoom, opened);
     if (!opened || next.size !== opened.size || [...next].some(([name, on]) => opened.get(name) !== on)) onChange(next);
   });
   return null;
@@ -579,7 +639,7 @@ function SaveCard({ item, nodes, onSaved, onSkip, onFail }) {
   );
 }
 
-function Zoom() {
+function Zoom({ onAll }) {
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const pct = Math.round(zoom * 100);
@@ -591,24 +651,28 @@ function Zoom() {
       <input id="zRange" type="range" min={MIN_ZOOM * 100} max="200" value={pct} aria-label="지도 배율" onChange={(e) => to(Number(e.target.value))} />
       <button id="zIn" aria-label="확대" onClick={() => step(1)}>+</button>
       <output id="zPct">{pct}%</output>
+      <button id="zAll" onClick={onAll}>전체 보기</button>
     </div>
   );
 }
 
-// 미니맵. 보는 영역을 가운데 두고 그 3배 범위를 그려, 배율에 따라 노드와 간격이 함께 커지고 작아진다.
-function Mini({ dots }) {
+function Mini({ balls, dots }) {
   const rf = useReactFlow();
   const { x, y, zoom } = useViewport();
   const pw = useViewportStore((s) => s.width), ph = useViewportStore((s) => s.height);
   const [size, setSize] = useStored('miniSize', { w: 160, h: 110 });
   const grab = useRef(null); // 끄는 동안의 시작값: 보는 중심, 포인터, 화면 1px의 지도 거리
   const from = useRef(null); // 상자 크기를 바꾸는 동안의 시작값
+  const [held, setHeld] = useState(null);
   const v = { x: -x / zoom, y: -y / zoom, w: pw / zoom, h: ph / zoom };
-  const W = v.w * 3, H = v.h * 3;
-  const left = v.x + v.w / 2 - W / 2, top = v.y + v.h / 2 - H / 2;
+  const spots = [{ x: v.x, y: v.y }, { x: v.x + v.w, y: v.y + v.h }, ...dots,
+    ...balls.flatMap((b) => { const { rim } = shape(b, zoom); return [{ x: b.x - rim, y: b.y - rim }, { x: b.x + rim, y: b.y + rim }]; })];
+  const xs = spots.map((p) => p.x), ys = spots.map((p) => p.y);
+  const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys), pad = 0.04 * Math.max(r - l, b - t);
+  const range = held || { left: l - pad, top: t - pad, W: r - l + 2 * pad, H: b - t + 2 * pad };
+  const { left, top, W, H } = range;
   const far = 10 * Math.max(W, H); // 상자 비율이 달라 남는 가장자리까지 어둡게
   const move = (c) => rf.setViewport({ x: pw / 2 - c.x * zoom, y: ph / 2 - c.y * zoom, zoom });
-  // 범위가 보는 영역을 따라 움직이므로, 끌기는 시작점에서 움직인 거리로 계산한다
   const down = (e) => {
     const m = e.currentTarget.getScreenCTM();
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
@@ -616,17 +680,19 @@ function Mini({ dots }) {
     const c = inside ? { x: v.x + v.w / 2, y: v.y + v.h / 2 } : p;
     grab.current = { ...c, px: e.clientX, py: e.clientY, k: 1 / m.a };
     e.currentTarget.setPointerCapture(e.pointerId);
+    setHeld(range);
     if (!inside) move(c);
   };
   const resize = (w, h) => setSize({ w: clamp(w, 120, 420), h: clamp(h, 80, 300) });
   const shown = { w: Math.min(size.w, pw - 28), h: Math.min(size.h, ph - 110) };
   const px = Math.max(W / shown.w, H / shown.h);
   return (
-    <Panel position="bottom-left" className="mini" style={{ width: shown.w, height: shown.h, bottom: pw < shown.w + 280 ? 56 : 0 }}>
+    <Panel position="bottom-left" className="mini" style={{ width: shown.w, height: shown.h, bottom: pw < 270 ? 125 : pw < shown.w + 360 ? 56 : 0 }}>
       <svg viewBox={`${left} ${top} ${W} ${H}`} role="img" aria-label="지도 미니맵" onPointerDown={down}
         onPointerMove={(e) => { const g = grab.current; if (g) move({ x: g.x + (e.clientX - g.px) * g.k, y: g.y + (e.clientY - g.py) * g.k }); }}
-        onLostPointerCapture={() => { grab.current = null; }}>
-        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={p.ball ? Math.max(ballSize(p.ball, 1 / zoom) / 2, 3 * px) : Math.max(D / 2, 3 * px)} style={{ fill: p.fill }} />)}
+        onLostPointerCapture={() => { grab.current = null; setHeld(null); }}>
+        {balls.flatMap((b) => { const { s, dot } = shape(b, zoom); return b.dots.map((p) => <circle key={p.id} className="dot" cx={b.x + p.dx * s} cy={b.y + p.dy * s} r={Math.max(dot, 1.5 * px)} style={{ fill: p.fill }} />); })}
+        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={Math.max(D / 2, 1.5 * px)} style={{ fill: p.fill }} />)}
         <path className="shade" d={`M${left - far} ${top - far}h${W + 2 * far}v${H + 2 * far}h${-W - 2 * far}zM${v.x} ${v.y}h${v.w}v${v.h}h${-v.w}z`} />
         <rect className="view-rect" x={v.x} y={v.y} width={v.w} height={v.h} />
       </svg>
@@ -1498,7 +1564,7 @@ function App() {
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
   const [panelFolded, setPanelFolded] = useState(false);
-  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setPanelFolded(false); setOpened(null); setReady(false); setAim(null); } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setPanelFolded(false); setOpened(null); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -1526,6 +1592,8 @@ function App() {
   const [importing, setImporting] = useState(null);
   const fitGroup = useRef(null);
   const recenter = useRef(false);
+  const placed = useRef(false);
+  const piled = useRef({});
   const [moving, setMoving] = useState(null); // 상위를 바꿀 지식: {x, y, node}
   const [drop, setDrop] = useState(null); // 지우려는 문답: {v, id, at}
   const [picked, setPicked] = useState([]); // 선택 줄에 올린 지식(⌘A·영역 선택)
@@ -1646,6 +1714,7 @@ function App() {
   const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
   const [hover, setHover] = useState(null); // 마우스를 올린 지식
   const [hubHover, setHubHover] = useState(null);
+  const [ballHover, setBallHover] = useState(null);
   const pending = useConnectionStore((s) => s.connectionClickStartHandle?.nodeId);
   const source = useConnectionStore((s) => (s.connection.inProgress ? s.connection.fromNode.id : null));
   const dest = useConnectionStore((s) => (s.connection.inProgress && s.connection.isValid ? s.connection.toNode?.id : null));
@@ -1692,6 +1761,7 @@ function App() {
   const sought = [...(treeHits.length ? treeKeys.filter((k) => k[0] === 'n').map((k) => k.slice(2)) : hits || []), aimed];
   const forced = new Set([...sought.flatMap((id) => chain(up, byId.get(id)?.label)), ...treeKeys.filter((k) => k[0] === 'g').flatMap((k) => chain(up, k.slice(2)))]);
   const shut = (name) => shutAt(up, opened, forced, name);
+  const farZoom = useViewportStore((s) => (s.transform[2] < SUB_OPEN ? Math.round(s.transform[2] * 100) / 100 : 0));
   const tucked = new Map((map?.nodes || []).flatMap((n) => { const g = shut(n.label); return g ? [[n.id, g]] : []; }));
   const chosenNodes = nodes.filter((n) => n.selected);
   const over = hover && byId.has(hover) && shows(hover) && !tucked.has(hover) && !nodes.some((n) => n.dragging) ? hover : null;
@@ -1736,9 +1806,18 @@ function App() {
       : rf.getZoom();
     rf.setViewport({ x: el.clientWidth / 2 - (b.l + b.r) / 2 * z, y: el.clientHeight / 2 - (b.t + b.b) / 2 * z, zoom: z });
   };
-  // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
-  useEffect(() => { setLocal(null); if (!recenter.current && !stay.current) place(); stay.current = false; }, [map?.nodes.map((n) => n.id).join()]);
-  useEffect(() => { const on = () => place(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, [map]);
+  const overview = () => center(bounds(Object.keys(pos).filter(shows), pos, FRAME), MIN_ZOOM);
+  const land = () => {
+    if (!mapRef.current || !map?.nodes.length) { placed.current = false; return; }
+    if (focus.current) place(); else overview();
+    placed.current = true;
+  };
+  useEffect(() => {
+    setLocal(null);
+    if (!map?.nodes.length) placed.current = false;
+    else if (!recenter.current && !stay.current && (focus.current || !placed.current)) land();
+    stay.current = false;
+  }, [map?.nodes.map((n) => n.id).join()]);
   useEffect(() => {
     if (!map) return;
     dragFrames.current = null;
@@ -1756,7 +1835,7 @@ function App() {
     const name = fitGroup.current, rect = frame(map.nodes, up, pos, name);
     if (!rect) return;
     fitGroup.current = null;
-    zoomInto(rect);
+    zoomInto(rect, name);
   }, [map, ready]);
   const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
   // 선택 줄에 올릴 지식을 고른다(빈 목록이면 해제)
@@ -2364,7 +2443,7 @@ function App() {
     choose([]); setFind(''); setLocal(null); setRun((r) => (r?.ended ? null : r)); setTreeSel(next);
     if (many) return;
     const name = key.slice(2);
-    if (key[0] === 'g') { const rect = frame(map.nodes, up, pos, name); if (rect) zoomInto(rect); return; }
+    if (key[0] === 'g') { const rect = frame(map.nodes, up, pos, name); if (rect) zoomInto(rect, name); return; }
     center(bounds([name], pos), nodeZoom(rf.getZoom(), chain(up, byId.get(name).label).slice(0, 1).map((g) => longSide(frame(map.nodes, up, pos, g)))));
   };
   const openTree = (key) => {
@@ -2372,9 +2451,9 @@ function App() {
     if (pick || key[0] !== 'n' || hidden(id)) return;
     openPanel(id); setTreeSel([key]);
   };
-  const zoomInto = (rect) => {
+  const zoomInto = (rect, name) => {
     const el = mapRef.current, w = rect.r - rect.l, h = rect.b - rect.t;
-    center(rect, Math.min(2, Math.max((OPEN_AT + 1) / longSide(rect), Math.min((el.clientWidth - 60) / w, (el.clientHeight - 100) / h))));
+    center(rect, Math.min(2, Math.max((OPEN_AT + 1) / longSide(rect), up.get(name) ? SUB_OPEN : 0, Math.min((el.clientWidth - 60) / w, (el.clientHeight - 100) / h))));
   };
   const treeMenu = (key, e) => {
     if (pick || live) { e.preventDefault(); return; }
@@ -2464,6 +2543,7 @@ function App() {
   const linked = (map?.links || []).filter((l) => !hidden(l.source) && !hidden(l.target));
   const chosen = new Set([hover, ...nodes.filter((n) => n.selected).map((n) => n.id)]); // 연관선을 진하게 할 지식
   const both = (e) => shows(e.source) && shows(e.target);
+  const wires = [...(map?.edges || []).map((e) => ({ ...e, link: false })), ...linked.map((l) => ({ ...l, link: true }))].filter(both);
   const drawn = dragFrames.current || frames;
   const baseOf = (seen) => ballBase(seen.reduce((sum, id) => sum + countOf(id), 0) / (seen.length || 1));
   const marks = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
@@ -2472,12 +2552,34 @@ function App() {
     const to = dragging?.now.get(`g:${name}`), from = dragging?.start.get(`g:${name}`);
     const dx = to ? to.x - from.x : 0, dy = to ? to.y - from.y : 0;
     const moved = { l: rect.l + dx, r: rect.r + dx, t: rect.t + dy, b: rect.b + dy };
-    return [name, { name, rect: moved, ids, x: (moved.l + moved.r) / 2, y: (moved.t + moved.b) / 2, l: longSide(moved), base: baseOf(ids.filter((id) => shows(id))) }];
+    const x = (moved.l + moved.r) / 2, y = (moved.t + moved.b) / 2;
+    const seen = ids.filter((id) => byId.has(id) && shows(id));
+    const off = (p) => ({ dx: p.x - x, dy: p.y - y });
+    const dots = seen.map((id) => ({ id, ...off(at(id)), fill: fillOf(id) }));
+    const subs = groupsUnder(up, name).slice(1).flatMap((g) => {
+      const own = seen.filter((id) => byId.get(id).label === g);
+      return own.length ? [{ name: g, ids: own, color: colorOf(g), ...off(meanSpot(own.map(at))) }] : [];
+    });
+    const inside = new Set(seen);
+    const ties = merge(wires.filter((w) => inside.has(w.source) && inside.has(w.target)), (id) => id);
+    return [name, { name, rect: moved, ids, x, y, l: longSide(moved), base: baseOf(seen), color: colorOf(name), dots, subs, ties, far: Math.max(1, ...dots.map((p) => Math.hypot(p.dx, p.dy))) }];
   }));
+  const subBalls = farZoom ? [...balls.values()].filter((b) => up.get(b.name)) : [];
+  const rimOf = (b) => shape({ far: b.far, grow: 1 }, farZoom).rim;
+  const pileKey = farZoom + subBalls.map((b) => `/${b.name}:${b.ids.length}`).join('');
+  if (piled.current.key !== pileKey) {
+    const homes = subBalls.map((b) => ({ x: b.x, y: b.y, r: rimOf(b) + 2 / farZoom }));
+    piled.current = { key: pileKey, shift: new Map(unpile(homes).map((to, i) => [subBalls[i].name, { x: to.x - homes[i].x, y: to.y - homes[i].y }])) };
+  }
+  subBalls.forEach((b) => { const by = piled.current.shift.get(b.name); b.x += by.x; b.y += by.y; });
+  const areas = [...new Set(subBalls.map((b) => up.get(b.name)))].map((name) => ({ name,
+    ...oval(subBalls.filter((b) => up.get(b.name) === name).map((b) => ({ x: b.x, y: b.y, r: rimOf(b) })), 8 / farZoom) }));
+  const dimmed = (name) => (looked ? (groupsUnder(up, treeHover).includes(name) ? '' : ' far') : near ? ' far' : linking ? ' aside' : '');
+  balls.forEach((b) => { b.grow = ballHover === b.name ? 2 : 1; });
+  useEffect(() => { if (ballHover && !balls.has(ballHover)) setBallHover(null); });
   const keyOf = (id) => (tucked.has(id) ? `g:${tucked.get(id)}` : id);
   const rooms = new Map(marked.map((n) => [n.id, n.data.room]));
   const endOf = (id) => (balls.has(tucked.get(id)) ? { ball: balls.get(tucked.get(id)) } : { r: radiusOf(id), room: rooms.get(id) });
-  const wires = [...(map?.edges || []).map((e) => ({ ...e, link: false })), ...linked.map((l) => ({ ...l, link: true }))].filter(both);
   const sel = (id) => !!edgeSel?.ids.includes(id);
   const rfEdges = merge(wires, keyOf).map(({ first: { link, ...e }, list, both: back }) => {
     const id = `${link ? 'link:' : ''}${e.source}>${e.target}`;
@@ -2486,7 +2588,7 @@ function App() {
     return { ...(link && e), id, source: e.source, target: e.target, type: 'dot', sourceHandle: 'c', targetHandle: 'c',
       data: { from: endOf(e.source), to: endOf(e.target), balled, ties: list, heads: link ? (back ? 2 : 1) : 0, named: !!e.name },
       className: [link && 'link', link && !e.name && 'attach', touches((x) => chosen.has(x)) && 'strong', balled && 'balled', sel(id) && 'sel',
-        linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far')].filter(Boolean).join(' ') || undefined,
+        linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far faint')].filter(Boolean).join(' ') || undefined,
       ...(link && { label: sel(id) || balled ? undefined : e.name || undefined }) };
   });
   const lit = (id) => chosen.has(id);
@@ -2498,7 +2600,7 @@ function App() {
     const id = `algo:${source}>${target}`;
     return { id, source, target, type: 'dot', sourceHandle: 'c', targetHandle: 'c', selectable: false, focusable: false,
       data: { from: endOf(source), to: endOf(target), balled, algo: true, ties: list },
-      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', linking ? 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far')].filter(Boolean).join(' '),
+      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', linking ? 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far faint')].filter(Boolean).join(' '),
       label: on && !balled && !sel(id) ? '알고리즘' : undefined };
   });
   const hubs = [...up.keys()].flatMap((name) => {
@@ -2608,7 +2710,7 @@ function App() {
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onPointerDownCapture={(e) => { const el = document.activeElement; if (e.target.closest('.react-flow__renderer') && (el?.tagName === 'TEXTAREA' || el?.isContentEditable)) el.blur(); }}>
-            <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { place(); setReady(true); }}
+            <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { land(); setReady(true); }}
               onNodeDoubleClick={(e, n) => { if (!pick && !hidden(n.id) && !e.target.closest('.g')) openPanel(n.id); }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
@@ -2629,15 +2731,14 @@ function App() {
               onEdgeClick={(_e, edge) => { if (!live && !pick && !edge.data.balled) { choose([]); setEdgeSel({ ids: [edge.id] }); } }}
               minZoom={MIN_ZOOM} maxZoom={2} proOptions={{ hideAttribution: true }}>
               <Scale target={mapRef} fade={titleZoom} keyFade={keyZoom} />
-              {ready && <Opening frames={drawn} opened={opened} onChange={setOpened} />}
-              <ViewportPortal>{frames.filter((f) => !shut(f.name) && !hubs.some((h) => h.name === f.name)).map(({ name, rect }) => (
-                <div className={looked ? (groupsUnder(up, treeHover).includes(name) ? 'gname' : 'gname far') : near ? 'gname far' : linking ? 'gname aside' : 'gname'} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
-                {[...balls.values()].map(({ name, rect, ids, x, y, base, l }) => (
-                  <button key={`ball:${name}`} data-ball={name} className={'ball nopan' + (linking ? ' aside' : ids.some((id) => marks.has(id)) ? ' sel' : '') + (looked ? (ids.some((id) => looked.has(id)) ? '' : ' miss') : (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : ''))} aria-label={`${name} 그룹 확대`}
-                    style={{ '--c': colorOf(name), '--base': `${base}px`, '--l': `${l}px`, left: x, top: y }} onMouseDownCapture={noFocus}
-                    onPointerDown={(e) => ballDown(e, name)} onPointerMove={ballMove}
-                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(rect); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                    <span className="lbl">{name}</span></button>))}
+              {ready && <Opening frames={drawn} up={up} opened={opened} onChange={setOpened} />}
+              <ViewportPortal>{areas.map(({ name, x, y, rx, ry }) => (
+                <div className={'area' + dimmed(name)} key={`area:${name}`} data-area={name} style={{ '--g': colorOf(name), left: x, top: y, width: 2 * rx, height: 2 * ry }}><span>{name}</span></div>))}
+                {frames.filter((f) => !shut(f.name) && !hubs.some((h) => h.name === f.name) && !areas.some((a) => a.name === f.name)).map(({ name, rect }) => (
+                <div className={'gname' + dimmed(name)} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
+                <Folded balls={[...balls.values()]} namedFrom={Math.min(titleZoom, keyZoom)} onHover={setBallHover} onDown={ballDown} onMove={ballMove}
+                  onOpen={(e, rect, name) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(rect, name); }}
+                  mood={({ ids }) => (linking ? ' aside' : ids.some((id) => marks.has(id)) ? ' sel' : '') + (looked ? (ids.some((id) => looked.has(id)) ? '' : ' miss') : (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : ''))} />
                 <svg className="spokes" aria-hidden="true">{hubs.map(({ name, ids, spots, dim, x, y }) => (
                   <g key={name} className={dim.trim() || undefined}>{spots.map((p, i) => <line key={ids[i]} x1={x} y1={y} x2={p.x} y2={p.y} />)}</g>))}</svg>
                 {hubs.map(({ name, dim, x, y }) => (
@@ -2645,14 +2746,13 @@ function App() {
                     style={{ '--c': colorOf(name), left: x, top: y }} onMouseDownCapture={noFocus}
                     onPointerEnter={() => setHubHover(name)} onPointerLeave={() => setHubHover(null)}
                     onPointerDown={(e) => ballDown(e, name)} onPointerMove={ballMove}
-                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(frames.find((f) => f.name === name).rect); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(frames.find((f) => f.name === name).rect, name); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                     <span className="lbl">{name}</span></button>))}
                 {one && <div className="cut nopan" style={{ left: (at(one.source).x + at(one.target).x) / 2, top: (at(one.source).y + at(one.target).y) / 2 }}>
                   {one.data.heads === 1 && <button aria-label="방향 반전" title="방향 반전" onClick={() => flip(one)}>⇄</button>}
                   <button aria-label="선 삭제" title="선 삭제" onClick={() => cut([one])}>{XI}</button></div>}
               </ViewportPortal>
-              {has && <Mini dots={[...[...balls.values()].map((b) => ({ x: b.x, y: b.y, ball: b, fill: colorOf(b.name) })),
-                ...Object.entries(pos).filter(([id]) => shows(id) && !tucked.has(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))]} />}
+              {has && <Mini balls={[...balls.values()]} dots={Object.entries(pos).filter(([id]) => shows(id) && !tucked.has(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))} />}
             </ReactFlow>
             {map && !has && (
               <div className="empty" id="empty">
@@ -2680,7 +2780,7 @@ function App() {
                 <button className="btn" id="layoutReset" onClick={() => { setTitleZoom(70); setKeyZoom(8); relayout(100, 180); }}>기본값</button>
               </div>
             )}
-            <Zoom />
+            <Zoom onAll={overview} />
             <div className="bars">
             {local && byId.has(local.id) && <div className="practice" id="localBar" role="status"><span>「{titleOf(local.id)}」 주변 · 깊이</span>
               {[1, 2, 3].map((d) => <button key={d} className="btn" aria-pressed={local.depth === d} onClick={() => showLocal(local.id, d)}>{d}</button>)}

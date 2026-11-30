@@ -20,7 +20,6 @@ const ERR_ADD = '추가하지 못했어요. 앱을 다시 켜고 확인해 주�
 const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_PANEL = '저장하지 못했어요. 쓴 글은 남겨 뒀어요. 그 칸을 눌렀다 벗어나면 다시 저장해요.';
-const PANEL_TIP = '글을 눌러 바로 입력해요. 벗어나면 저장, Esc는 취소. #, -, 1. 뒤에 띄어쓰기하거나 **굵게**를 입력해 보세요.';
 const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
@@ -175,6 +174,59 @@ function respread(dots, ties, ratio, repel, dist) {
   }
   return to.map(({ id, x, y }) => ({ id, x: Math.round(x), y: Math.round(y) }));
 }
+const HUB_REACH = 120, DOT_SPACE = 48, CLUSTER_GAP = 120, CENTER_PULL = 0.03;
+const meanSpot = (list) => ({ x: list.reduce((sum, p) => sum + p.x, 0) / list.length, y: list.reduce((sum, p) => sum + p.y, 0) / list.length });
+function ringSpots(list) {
+  const at = meanSpot(list), n = list.length, widest = Math.max(...list.map((p) => p.r));
+  if (n === 1) return { ...at, size: widest, spots: [{ id: list[0].id, dx: 0, dy: 0 }] };
+  const space = Math.max(DOT_SPACE, 2 * widest + 8), rings = [];
+  for (let radius = HUB_REACH * Math.sqrt(Math.max(1, n / 10)), room = 0; room < n; radius += space) {
+    const cap = Math.max(2, Math.floor(2 * Math.PI * radius / space));
+    room += cap; rings.push({ radius, upTo: room });
+  }
+  const near = [...list].sort((a, b) => apart(a, at) - apart(b, at));
+  const angle = (p) => Math.atan2(p.y - at.y, p.x - at.x), total = rings[rings.length - 1].upTo;
+  const spots = rings.flatMap(({ radius, upTo }, i) => {
+    const part = near.slice(Math.round(n * (rings[i - 1]?.upTo || 0) / total), Math.round(n * upTo / total)).sort((a, b) => angle(a) - angle(b));
+    return part.map((p, j) => { const a = angle(part[0]) + 2 * Math.PI * j / part.length; return { id: p.id, dx: Math.cos(a) * radius, dy: Math.sin(a) * radius }; });
+  });
+  return { ...at, size: rings[rings.length - 1].radius + widest, spots };
+}
+function clusterSpots(dots, up) {
+  const groups = new Map();
+  dots.filter((p) => up.get(p.label)).forEach((p) => groups.set(p.label, [...(groups.get(p.label) || []), p]));
+  const discs = [...groups.values()].map(ringSpots);
+  const home = meanSpot(discs);
+  const pack = (pull) => {
+    let moved = false;
+    discs.forEach((c) => { c.x += (home.x - c.x) * pull; c.y += (home.y - c.y) * pull; });
+    for (let m = 0; m < discs.length; m++) for (let n = m + 1; n < discs.length; n++) {
+      const a = discs[m], b = discs[n], d = apart(a, b), short = a.size + b.size + CLUSTER_GAP - d;
+      if (short <= 0.5) continue;
+      const ux = d ? (b.x - a.x) / d : Math.cos(m + n), uy = d ? (b.y - a.y) / d : Math.sin(m + n), f = short / 2;
+      a.x -= ux * f; a.y -= uy * f; b.x += ux * f; b.y += uy * f;
+      moved = true;
+    }
+    return moved;
+  };
+  for (let i = 0; i < 200; i++) pack(CENTER_PULL);
+  for (let i = 0; i < 1000 && pack(0); i++);
+  const out = new Map(discs.flatMap((c) => c.spots.map(({ id, dx, dy }) => [id, { x: c.x + dx, y: c.y + dy }])));
+  const loose = dots.filter((p) => !out.has(p.id));
+  const outside = (p, r) => discs.every((c) => apart(p, c) >= c.size + r + DOT_SPACE);
+  const placed = loose.filter((p) => outside(p, p.r));
+  placed.forEach((p) => out.set(p.id, p));
+  loose.filter((p) => !out.has(p.id)).forEach((p) => {
+    const free = (q) => outside(q, p.r) && placed.every((o) => apart(q, o) >= Math.max(DOT_SPACE, o.r + p.r + 8));
+    let spot = null;
+    for (let ring = 1; !spot; ring++) for (let k = 0; k < ring * 8 && !spot; k++) {
+      const a = 2 * Math.PI * k / (ring * 8), q = { x: p.x + Math.cos(a) * ring * DOT_SPACE, y: p.y + Math.sin(a) * ring * DOT_SPACE };
+      if (free(q)) spot = q;
+    }
+    placed.push({ ...spot, r: p.r }); out.set(p.id, spot);
+  });
+  return dots.map(({ id }) => ({ id, x: Math.round(out.get(id).x), y: Math.round(out.get(id).y) }));
+}
 function algoPairs(nodes) {
   const tagged = nodes.filter((n) => n.tags);
   return tagged.flatMap((a, i) => tagged.slice(i + 1).filter((b) => a.tags.filter((t) => b.tags.includes(t)).length >= 2).map((b) => ({ source: a.id, target: b.id })));
@@ -195,7 +247,7 @@ function spots(taken, n, x0, y0) {
 }
 
 const MIN_ZOOM = 0.05;
-const dotRadius = (count) => Math.min(54.6, 7.8 + 5.85 * count);
+const dotRadius = (extra, links = 0) => Math.min(54.6, 7.8 + 5.85 * extra) * (1 + Math.min(0.5, 0.05 * links));
 const GROUP_COLORS = ['#a3d4b4', '#aac4ee', '#d3b8ee', '#ecd69c', '#9ddede', '#eeb3ca', '#f0bfa0', '#c6de9c', '#bcbcf2', '#e8a9a9'];
 const NO_GROUP = '#dcdcdc';
 function paint(saved, names) {
@@ -214,17 +266,31 @@ const pale = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i
 const OPEN_AT = 220, SHUT_BELOW = 180;
 const DOT_ZOOM = 0.8;
 const dotScale = (zoom) => Math.sqrt(Math.max(1, DOT_ZOOM / zoom));
-const overlapZoom = (dots) => {
-  let most = 0;
-  for (let i = 0; i < dots.length && most < DOT_ZOOM; i++) for (let j = i + 1; j < dots.length; j++) {
-    most = Math.max(most, (dots[i].r + dots[j].r) * DOT_ZOOM / (apart(dots[i], dots[j]) || 1));
+const wantScale = (zoom) => 1.2 * 1.4 * Math.max(dotScale(zoom), 2 * dotScale(0.2) * (0.2 / zoom) ** 0.79);
+const BASE_D = 2 * dotRadius(0);
+const ramp = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+const smallScale = (zoom) => {
+  if (zoom >= 0.7) return 1e6;
+  const px = zoom >= 0.3 ? 10 + (BASE_D * wantScale(0.7) * 0.7 - 10) * ramp(zoom, 0.3, 0.7) : 8 + 2 * ramp(zoom, 0.1, 0.3);
+  return px / (BASE_D * zoom);
+};
+const floorScale = (zoom) => (zoom >= 0.7 ? 0 : Math.min(smallScale(zoom), 10 / (BASE_D * zoom)));
+const fitScale = (zoom, room) => Math.max(Math.min(smallScale(zoom), Math.max(dotScale(zoom), Math.min(wantScale(zoom), room))), floorScale(zoom));
+const hubWidth = (zoom) => BASE_D * Math.min(wantScale(zoom), smallScale(zoom)) * (3 - 1.5 * ramp(zoom, 0.3, 0.7));
+const headScale = (zoom, room) => Math.min(1, Math.max(dotScale(zoom) * zoom, Math.min(wantScale(zoom), room) * zoom / wantScale(1)));
+const roomsOf = (dots) => {
+  const out = new Map(dots.map((p) => [p.id, 1e6]));
+  for (let i = 0; i < dots.length; i++) for (let j = i + 1; j < dots.length; j++) {
+    const a = dots[i], b = dots[j], room = apart(a, b) / (a.r + b.r);
+    if (room < out.get(a.id)) out.set(a.id, room);
+    if (room < out.get(b.id)) out.set(b.id, room);
   }
-  return Math.min(DOT_ZOOM, most);
+  return out;
 };
 const longSide = ({ l, r, t, b }) => Math.max(r - l, b - t);
-const opening = (frames, zoom, opened) => new Map(frames.map(({ name, rect, over }) => [name, longSide(rect) * zoom >= (opened?.get(name) ? SHUT_BELOW : OPEN_AT) && zoom >= over]));
+const opening = (frames, zoom, opened) => new Map(frames.map(({ name, rect }) => [name, longSide(rect) * zoom >= (opened?.get(name) ? SHUT_BELOW : OPEN_AT)]));
 const chain = (up, name) => { const out = []; for (let g = name; up.has(g); g = up.get(g)) out.unshift(g); return out; };
-const shutAt = (up, opened, forced, name) => chain(up, name).find((g) => !opened?.get(g) && !forced.has(g));
+const shutAt = (up, opened, forced, name) => chain(up, name).slice(0, 1).find((g) => !opened?.get(g) && !forced.has(g));
 const ballBase = (avg) => Math.max(36, Math.min(150, 54 + 60.8 * (avg - 1.4)));
 const ballSize = ({ base, l }, k) => 1.3 * Math.min(base * k, Math.max(28 * k, l)) / dotScale(1 / k);
 const nodeZoom = (now, sides) => Math.min(2, Math.max(now, 1, ...sides.map((side) => (OPEN_AT + 1) / side)));
@@ -304,20 +370,21 @@ function crosses(path, r) {
 }
 // 두 점의 중심을 잇는 선을 점의 가장자리에서 끊는다(화살표가 점에 가리지 않게)
 function DotEdge({ sourceX, sourceY, targetX, targetY, data, label }) {
-  const k = 1 / useViewportStore((s) => s.transform[2]);
-  const end = ({ r, ball }, x, y) => (ball ? { x: ball.x, y: ball.y, r: ballSize(ball, k) / 2 } : { x, y, r: r * dotScale(1 / k) });
+  const zoom = useViewportStore((s) => s.transform[2]), k = 1 / zoom;
+  const heads = zoom < 0.3 ? 0 : data.heads;
+  const end = ({ r, room, ball }, x, y) => (ball ? { x: ball.x, y: ball.y, r: ballSize(ball, k) / 2 } : { x, y, r: r * fitScale(1 / k, room) });
   const a = end(data.from, sourceX, sourceY), b = end(data.to, targetX, targetY);
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const x1 = a.x + ux * a.r, y1 = a.y + uy * a.r;
   const x2 = b.x - ux * b.r, y2 = b.y - uy * b.r;
-  const long = (data.named ? 17 : 15) * k, cut = Math.min(long * .68, Math.hypot(x2 - x1, y2 - y1) / 2);
-  const tail = data.heads > 1 ? cut : 0, tip = data.heads ? cut : 0;
+  const long = (data.named ? 17 : 15) * k * headScale(1 / k, Math.min(data.from.room ?? 1e6, data.to.room ?? 1e6)), cut = Math.min(long * .68, Math.hypot(x2 - x1, y2 - y1) / 2);
+  const tail = heads > 1 ? cut : 0, tip = heads ? cut : 0;
   const turn = Math.atan2(dy, dx) * 180 / Math.PI;
   const head = (x, y, deg) => <path className="head" d="M-9-8L10 0L-9 8L-3 0Z" transform={`translate(${x} ${y}) rotate(${deg}) scale(${long / 19}) translate(-10 0)`} />;
   return (<>
     <BaseEdge path={`M${x1 + ux * tail} ${y1 + uy * tail}L${x2 - ux * tip} ${y2 - uy * tip}`} label={label} labelX={(x1 + x2) / 2} labelY={(y1 + y2) / 2} />
-    {data.heads > 0 && head(x2, y2, turn)}{data.heads > 1 && head(x1, y1, turn + 180)}
+    {heads > 0 && head(x2, y2, turn)}{heads > 1 && head(x1, y1, turn + 180)}
   </>);
 }
 const edgeTypes = { dot: DotEdge };
@@ -326,7 +393,7 @@ function PullLine({ fromNode, toX, toY }) {
   const k = 1 / useViewport().zoom;
   const { x, y } = fromNode.internals.positionAbsolute;
   const cx = x + fromNode.measured.width / 2, cy = y + fromNode.measured.height / 2;
-  const len = Math.hypot(toX - cx, toY - cy) || 1, d = fromNode.data.r * dotScale(1 / k) + 8 * k;
+  const len = Math.hypot(toX - cx, toY - cy) || 1, d = fromNode.data.r * fitScale(1 / k, fromNode.data.room) + 8 * k;
   const px = cx + (toX - cx) * d / len, py = cy + (toY - cy) * d / len;
   return <><path className="react-flow__connection-path" fill="none" d={`M${px} ${py}L${toX} ${toY}`} /><circle className="pull" cx={px} cy={py} r={8 * k} /><path className="pull-plus" d={`M${px - 4 * k} ${py}h${8 * k}M${px} ${py - 4 * k}v${8 * k}`} strokeWidth={2 * k} /></>;
 }
@@ -337,6 +404,13 @@ function Scale({ target, fade, keyFade }) {
     target.current?.style.setProperty('--k', 1 / zoom);
     target.current?.style.setProperty('--s', Math.max(1, 0.6 / zoom));
     target.current?.style.setProperty('--ds', dotScale(zoom));
+    target.current?.style.setProperty('--want', wantScale(zoom));
+    target.current?.style.setProperty('--low', smallScale(zoom));
+    target.current?.style.setProperty('--floor', floorScale(zoom));
+    target.current?.style.setProperty('--hub', hubWidth(zoom));
+    target.current?.style.setProperty('--head', 0.4 * ramp(zoom, 0.3, 0.7));
+    target.current?.classList.toggle('zmid', zoom >= 0.3 && zoom < 0.7);
+    target.current?.classList.toggle('zfar', zoom < 0.3);
     target.current?.classList.toggle('faded', zoom * 100 < fade);
     target.current?.classList.toggle('keyfaded', zoom * 100 < Math.min(fade, keyFade));
   }, [zoom, fade, keyFade]);
@@ -379,9 +453,9 @@ function KNode({ id, data }) {
     const dot = tip.getBoundingClientRect(), room = dot.top - tip.closest('.react-flow').getBoundingClientRect().top;
     setBelow(room < p.parentElement.offsetHeight + 10 ? tip.querySelector('.lbl').getBoundingClientRect().bottom - dot.bottom + 6 : 0);
   };
-  const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.memo && <small>메모</small>}{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
+  const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
   const cls = ['node', data.color === NO_GROUP && 'plain', data.hid && 'hid', data.open && 'open'].filter(Boolean).join(' ');
-  const style = { '--d': `${data.r * 2}px`, '--c': data.color };
+  const style = { '--d': `${data.r * 2}px`, '--c': data.color, '--room': data.room };
   return (<>
     {data.open
       ? <div className={cls} style={style} {...hover}><button className="t" aria-label={data.title} onMouseDownCapture={noFocus} />{label}
@@ -580,6 +654,8 @@ function Divider({ id, label, dir, width, onWidth }) {
   );
 }
 
+const metaLine = (e) => <small className="meta">{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
+
 // onEdit가 있으면(지식 창) 문답마다 수정 버튼
 // subs: 자손 지식들. 제목 줄을 눌러 펴고 접는다(처음에는 접힘)
 // only: '헷갈린 것만'에서 보일 문답 id. 대상이 없는 묶음은 머리도 빼고, 있는 묶음은 펴 둔다
@@ -591,7 +667,7 @@ const Timeline = ({ entries, subs = [], only, onGrade, onEdit, edit, beforeFold,
   };
   const shown = (e) => !only || only.has(e.id);
   const row = (e, i) => {
-    const meta = <small className="meta">{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
+    const meta = metaLine(e);
     return (
       <li key={e.id} className={i ? 'added' : ''}>
         {edit ? edit(e, meta) : <Entry e={e} meta={meta} onEdit={onEdit}
@@ -1184,7 +1260,7 @@ function PanelEntry({ e, meta, ctx }) {
     },
   });
   return (<>
-    {e.question ? <PlainField label="질문" className="q" value={e.question} ctx={ctx} {...put('question')} /> : <span className="q memo">메모</span>}
+    {e.question && <PlainField label="질문" className="q" value={e.question} ctx={ctx} {...put('question')} />}
     {meta}
     <RichField value={e.answer} ctx={ctx} {...put('answer')} />
   </>);
@@ -1248,7 +1324,7 @@ function Bubble({ view, ctx }) {
 
 function NodePanel({ id, map, leave, folded, onFold, onWiki, onGo, onClose, onChanged }) {
   const [data, setData] = useState(null);
-  const [status, setStatus] = useState({ text: PANEL_TIP });
+  const [status, setStatus] = useState({ text: '' });
   const [view, setView] = useState(null);
   const [, setTick] = useState(0);
   const scroll = useRef(null);
@@ -1290,6 +1366,7 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onGo, onClose, onCh
         {!folded && <button className="x pbtn" id="pclose" aria-label="패널 닫기" title="패널 닫기" onClick={onClose}>{XI}</button>}
       </div>
       <div className="pscroll" ref={scroll} tabIndex={-1} onScroll={watch}>
+        {data?.entries[0] && metaLine(data.entries[0])}
         <div className="ph">
           <h1><PlainField label="제목" value={titleOf(id)} ctx={ctx}
             save={async (text) => { await api.rename(id, text.replace(/\s*\n\s*/g, ' ')); await onChanged(); }}
@@ -1298,7 +1375,7 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onGo, onClose, onCh
         <p className={status.err ? 'status err' : 'status'} role="status">{status.text}</p>
         <Related id={id} base={id} nodes={map.nodes} links={map.links} cells={[]} onAdd={onGo} />
         {data && <>
-          <Timeline entries={data.entries} subs={data.subs} beforeFold={flushAll} edit={(e, meta) => <PanelEntry e={e} meta={meta} ctx={ctx} />} />
+          <Timeline entries={data.entries} subs={data.subs} beforeFold={flushAll} edit={(e, meta) => <PanelEntry e={e} meta={e === data.entries[0] ? null : meta} ctx={ctx} />} />
           <Attach items={map.links.filter((l) => !l.name && l.target === id).map((l) => ({ id: l.source, title: titleOf(l.source) }))} />
         </>}
       </div>
@@ -1310,9 +1387,11 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onGo, onClose, onCh
 
 // 지도 왼쪽의 그룹 트리: 하위 그룹 → 그 그룹의 지식 순, 그룹 없는 지식은 맨 아래. 상위가 같은 그룹이면 들여쓴다
 // mask: 제목을 가릴 지식(떠올리는 중). onPick이 없으면 누를 수 없다.
-function Tree({ nodes, up, colorOf, picked, mask, still, onPick, onOpen, onMenu, onMove }) {
+function Tree({ nodes, up, colorOf, picked, mask, still, onPick, onOpen, onMenu, onMove, onPeek }) {
   const [shut, setShut] = useStored('treeShut', []); // 접은 그룹 이름
   const [over, setOver] = useState(null);
+  useEffect(() => () => onPeek(null), []);
+  const peeks = (g) => ({ onMouseEnter: () => onPeek(g), onMouseLeave: () => onPeek(null), onFocus: (e) => { if (e.target.matches(':focus-visible')) onPeek(g); }, onBlur: () => onPeek(null) });
   const by = new Map(nodes.map((n) => [n.id, n]));
   const target = (key, to) => (onMove ? {
     onDragOver: (e) => { if (!e.dataTransfer.types.includes(TREE_DRAG)) return; e.preventDefault(); e.stopPropagation(); setOver(key); },
@@ -1321,6 +1400,7 @@ function Tree({ nodes, up, colorOf, picked, mask, still, onPick, onOpen, onMenu,
   } : {});
   const row = (key, ic, text, to, tone = '', style) => (
     <button className={`tn${tone}${picked.includes(key) ? ' on' : ''}${over === key ? ' over' : ''}`} style={style} data-key={key} title={text} aria-pressed={picked.includes(key)} disabled={!onPick}
+      {...(key[0] === 'g' && peeks(key.slice(2)))}
       draggable={!!onMove} onDragStart={(e) => { e.dataTransfer.setData(TREE_DRAG, key); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => setOver(null)} {...target(key, to)}
       onClick={(e) => { if (!still) onPick(key, e); }} onDoubleClick={() => onOpen(key)} onContextMenu={(e) => { e.stopPropagation(); onMenu(key, e); }}>{ic}<span>{text}</span></button>);
   const list = (items) => items.length > 0 && <ul>{items}</ul>;
@@ -1467,7 +1547,7 @@ function App() {
   const [repel, setRepel] = useStored('repel', 100);
   const [linkDist, setLinkDist] = useStored('linkDistance', 180);
   const [titleZoom, setTitleZoom] = useStored('titleZoom', 70);
-  const [keyZoom, setKeyZoom] = useStored('keyZoom', 10);
+  const [keyZoom, setKeyZoom] = useStored('groupZoom', (() => { const old = Number(localStorage.getItem('keyZoom')); return old && old !== 10 ? old : 8; })());
   const [tuning, setTuning] = useState(false);
   useEffect(() => {
     if (!tuning) return undefined;
@@ -1565,6 +1645,7 @@ function App() {
   const circle = (id) => new Set([id, ...(adj.get(id) || []), ...(algo.adj.get(id) || [])]);
   const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
   const [hover, setHover] = useState(null); // 마우스를 올린 지식
+  const [hubHover, setHubHover] = useState(null);
   const pending = useConnectionStore((s) => s.connectionClickStartHandle?.nodeId);
   const source = useConnectionStore((s) => (s.connection.inProgress ? s.connection.fromNode.id : null));
   const dest = useConnectionStore((s) => (s.connection.inProgress && s.connection.isValid ? s.connection.toNode?.id : null));
@@ -1590,10 +1671,9 @@ function App() {
   const spot = new Map(nodes.map((n) => [n.id, n.position])); // 끄는 동안에도 선의 변이 따라 바뀌게 화면 위치를 본다
   const at = (id) => spot.get(id) || pos[id];
   const countOf = (id) => (adj.get(id)?.size || 0) + Math.max(0, (byId.get(id)?.turns || 0) - 1);
-  const radiusOf = (id) => dotRadius(countOf(id));
+  const radiusOf = (id) => dotRadius(Math.max(0, (byId.get(id)?.turns || 0) - 1), adj.get(id)?.size || 0);
   const counts = (map?.nodes || []).map((n) => countOf(n.id)).sort((a, b) => b - a);
   const keyFrom = Math.max(1, counts[Math.ceil(counts.length / 10) - 1] || 0);
-  const overOf = (name) => overlapZoom(membersOf(map.nodes, up, name).filter((id) => shows(id)).map((id) => ({ ...at(id), r: radiusOf(id) })));
   // 그룹 테두리. 주변만 보기·숨기기에서는 보이는 지식만 감싼다
   const frames = [];
   if (map) {
@@ -1601,11 +1681,13 @@ function App() {
     const visible = map.nodes.filter((n) => shows(n.id));
     const walk = (name) => {
       const rect = frame(visible, up, where, name);
-      if (rect) frames.push({ name, rect, ids: membersOf(map.nodes, up, name), over: overOf(name) });
+      if (rect) frames.push({ name, rect, ids: membersOf(map.nodes, up, name) });
       subsOf(up, name).forEach(walk);
     };
     subsOf(up, '').forEach(walk);
   }
+  const [treeHover, setTreeHover] = useState(null);
+  const looked = map && up.has(treeHover) ? new Set(membersOf(map.nodes, up, treeHover)) : null;
   const aimed = aim && nodes.some((n) => n.id === aim && n.selected) ? aim : null;
   const sought = [...(treeHits.length ? treeKeys.filter((k) => k[0] === 'n').map((k) => k.slice(2)) : hits || []), aimed];
   const forced = new Set([...sought.flatMap((id) => chain(up, byId.get(id)?.label)), ...treeKeys.filter((k) => k[0] === 'g').flatMap((k) => chain(up, k.slice(2)))]);
@@ -1613,15 +1695,22 @@ function App() {
   const tucked = new Map((map?.nodes || []).flatMap((n) => { const g = shut(n.label); return g ? [[n.id, g]] : []; }));
   const chosenNodes = nodes.filter((n) => n.selected);
   const over = hover && byId.has(hover) && shows(hover) && !tucked.has(hover) && !nodes.some((n) => n.dragging) ? hover : null;
-  const spotlit = live || pick || linking ? null : over || (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
-  const near = spotlit ? circle(spotlit) : null;
-  const marked = useMemo(() => nodes.map((n) => {
-    const hid = hidden(n.id), open = live && !hid && run.ids.includes(n.id);
-    const tsel = treeHits.includes(n.id);
-    const shade = banned ? banned.has(n.id) && 'miss' : linking ? (ends.includes(n.id) ? 'front end' : 'aside') : near ? (near.has(n.id) ? 'front' : 'far') : found && (!found.includes(n.id) ? 'miss' : !tsel && 'hit');
-    return { ...n, ...(shade === 'front' && { zIndex: n.zIndex + nodes.length * (n.id === spotlit ? 2 : 1) }), hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, tsel && 'tsel', tucked.has(n.id) && 'tucked', countOf(n.id) >= keyFrom && 'key'].filter(Boolean).join(' '),
-      data: { ...n.data, live, hid, open, r: radiusOf(n.id), color: fillOf(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
-  }), [nodes, hits, run, pick, adj, byId, hover, treeSel, local, opened, aim, painted, ends.join()]);
+  const hubOver = hubHover && !(live || pick || linking) && up.get(hubHover) && !shut(hubHover) ? hubHover : null;
+  const hubSet = hubOver && !over ? new Set(membersOf(map.nodes, up, hubOver)) : null;
+  useEffect(() => { if (hubHover && !hubOver) setHubHover(null); }, [hubHover, hubOver]);
+  const spotlit = live || pick || linking || hubSet ? null : over || (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
+  const near = hubSet ? new Set([...hubSet].flatMap((id) => [...circle(id)])) : spotlit ? circle(spotlit) : null;
+  const isLit = (id) => id === spotlit || !!hubSet?.has(id);
+  const marked = useMemo(() => {
+    const rooms = roomsOf(nodes.filter((n) => shows(n.id) && !tucked.has(n.id)).map((n) => ({ id: n.id, r: radiusOf(n.id), ...n.position })));
+    return nodes.map((n) => {
+      const hid = hidden(n.id), open = live && !hid && run.ids.includes(n.id);
+      const tsel = treeHits.includes(n.id);
+      const shade = banned ? banned.has(n.id) && 'miss' : linking ? (ends.includes(n.id) ? 'front end' : 'aside') : looked ? !looked.has(n.id) && 'miss' : near ? (near.has(n.id) ? 'front' : 'far') : found && (!found.includes(n.id) ? 'miss' : !tsel && 'hit');
+      return { ...n, ...(shade === 'front' && { zIndex: n.zIndex + nodes.length * (n.id === spotlit ? 2 : 1) }), hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, tsel && 'tsel', tucked.has(n.id) && 'tucked', countOf(n.id) >= keyFrom && 'key'].filter(Boolean).join(' '),
+        data: { ...n.data, live, hid, open, r: radiusOf(n.id), room: rooms.get(n.id), color: fillOf(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
+    });
+  }, [nodes, hits, run, pick, adj, byId, hover, treeSel, local, opened, aim, painted, treeHover, hubOver, ends.join()]);
 
   const freed = min ? sideW + 1 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const titleOf = (id) => map.nodes.find((n) => n.id === id)?.title;
@@ -1644,7 +1733,7 @@ function App() {
     focus.current = null;
     const b = bounds(wanted.length ? wanted : Object.keys(pos), pos, FRAME);
     const z = fit === true ? Math.max(0.4, Math.min(1, (el.clientWidth - 40) / (b.r - b.l), (el.clientHeight - 130) / (b.b - b.t)))
-      : Math.max(rf.getZoom(), ...wanted.flatMap((id) => chain(up, byId.get(id)?.label)).map(overOf));
+      : rf.getZoom();
     rf.setViewport({ x: el.clientWidth / 2 - (b.l + b.r) / 2 * z, y: el.clientHeight / 2 - (b.t + b.b) / 2 * z, zoom: z });
   };
   // 지식이 늘거나 줄 때만 가운데로 다시 맞춘다(끌기·라벨·선 변경에는 화면을 움직이지 않는다)
@@ -1658,7 +1747,7 @@ function App() {
     setNodes((old) => stacked(map.nodes).map((n, z) => {
       const was = old.find((o) => o.id === n.id);
       // zIndex 1부터: 0이면 다른 그룹의 테두리·이름이 점 위에 깔려 끌기를 가로챈다
-      return { ...was, id: n.id, type: 'k', position: tween.current?.now.get(n.id) || pos[n.id], zIndex: z + 1, data: { title: n.title, summary: n.summary, weak: n.weak, memo: n.memo }, ...(made && { selected: made.includes(n.id) }) };
+      return { ...was, id: n.id, type: 'k', position: tween.current?.now.get(n.id) || pos[n.id], zIndex: z + 1, data: { title: n.title, summary: n.summary, weak: n.weak }, ...(made && { selected: made.includes(n.id) }) };
     }));
     if (recenter.current) { recenter.current = false; place(); }
   }, [map]);
@@ -1667,7 +1756,7 @@ function App() {
     const name = fitGroup.current, rect = frame(map.nodes, up, pos, name);
     if (!rect) return;
     fitGroup.current = null;
-    zoomInto(rect, name);
+    zoomInto(rect);
   }, [map, ready]);
   const select = (...ids) => setNodes((old) => old.map((n) => ({ ...n, selected: ids.includes(n.id) })));
   // 선택 줄에 올릴 지식을 고른다(빈 목록이면 해제)
@@ -2065,7 +2154,7 @@ function App() {
     if (s.released && (speed < 0.15 || ++s.frames > 240)) finishSim();
     else s.raf = requestAnimationFrame(stepSim);
   };
-  const startSim = (list, ball) => {
+  const startSim = (list, ball, title) => {
     const done = finishSim();
     dragFrames.current = frames;
     const held = new Set(ball ? [`g:${ball.name}`] : list.map((n) => n.id));
@@ -2079,7 +2168,7 @@ function App() {
       members.set(k, b.ids); now.set(k, { x: b.x, y: b.y }); size.set(k, ballSize(b, 1 / z) / 2);
     });
     const pushers = still ? [] : [...size.keys()].filter((k) => held.has(k)), free = still ? [] : [...size.keys()].filter((k) => !held.has(k));
-    const label = ball ? `「${ball.name}」 그룹 이동` : held.size > 1 ? `지식 ${held.size}개 이동` : `「${titleOf(list[0].id)}」 이동`;
+    const label = title || (ball ? `「${ball.name}」 그룹 이동` : held.size > 1 ? `지식 ${held.size}개 이동` : `「${titleOf(list[0].id)}」 이동`);
     sim.current = { held, pushers, free, size, members, moved: new Set(), now, start: new Map(now), speed: new Map(), nodes: map.nodes, label, frames: 0 };
     if (pushers.length) sim.current.raf = requestAnimationFrame(stepSim);
   };
@@ -2107,13 +2196,15 @@ function App() {
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
       d.moved = true;
       setPicked([]);
-      startSim([], balls.get(d.name));
+      const ball = balls.get(d.name);
+      if (ball) startSim([], ball);
+      else startSim(membersOf(map.nodes, up, d.name).map((id) => ({ id })), null, `「${d.name}」 그룹 이동`);
     }
-    const s = sim.current, key = `g:${d.name}`, home = s?.start.get(key);
-    if (!home) return;
-    const to = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    s.now.set(key, { x: home.x + to.x - d.from.x, y: home.y + to.y - d.from.y });
-    positions(s, [key]);
+    const s = sim.current;
+    if (!s) return;
+    const to = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }), keys = [...s.held];
+    keys.forEach((key) => { const home = s.start.get(key); s.now.set(key, { x: home.x + to.x - d.from.x, y: home.y + to.y - d.from.y }); });
+    positions(s, keys);
   };
   const stopGlide = () => { cancelAnimationFrame(tween.current?.raf); tween.current = null; setGliding(false); };
   const glide = (from, to) => {
@@ -2142,6 +2233,19 @@ function App() {
       tuned.current.pop(); stopGlide(); setRepel(repel); setLinkDist(linkDist);
       await load();
       say('다시 배치하지 못했어요. 지도를 확인해 주세요.', true);
+    }
+  };
+  const tidy = async () => {
+    if (!map.nodes.some((n) => up.get(n.label))) return say('정리할 하위 그룹이 없어요');
+    const done = finishSim();
+    const from = new Map(map.nodes.map((n) => [n.id, done?.get(n.id) || at(n.id)]));
+    const to = clusterSpots(map.nodes.map((n) => ({ id: n.id, label: n.label, r: radiusOf(n.id), ...from.get(n.id) })), up);
+    if (to.every((p) => byId.get(p.id).x === p.x && byId.get(p.id).y === p.y)) return say('이미 정리돼 있어요');
+    glide(from, to);
+    say('군집을 정리했어요 · ⌘Z로 되돌리기');
+    try { await savePlaces(to, '군집 정리'); } catch {
+      stopGlide(); await load();
+      say('정리하지 못했어요. 지도를 확인해 주세요.', true);
     }
   };
   const pull = async (id) => {
@@ -2260,17 +2364,17 @@ function App() {
     choose([]); setFind(''); setLocal(null); setRun((r) => (r?.ended ? null : r)); setTreeSel(next);
     if (many) return;
     const name = key.slice(2);
-    if (key[0] === 'g') { const rect = frame(map.nodes, up, pos, name); if (rect) center(rect, Math.max(rf.getZoom(), ...chain(up, name).map(overOf))); return; }
-    center(bounds([name], pos), nodeZoom(rf.getZoom(), chain(up, byId.get(name).label).map((g) => longSide(frame(map.nodes, up, pos, g)))));
+    if (key[0] === 'g') { const rect = frame(map.nodes, up, pos, name); if (rect) zoomInto(rect); return; }
+    center(bounds([name], pos), nodeZoom(rf.getZoom(), chain(up, byId.get(name).label).slice(0, 1).map((g) => longSide(frame(map.nodes, up, pos, g)))));
   };
   const openTree = (key) => {
     const id = key.slice(2);
     if (pick || key[0] !== 'n' || hidden(id)) return;
     openPanel(id); setTreeSel([key]);
   };
-  const zoomInto = (rect, name) => {
+  const zoomInto = (rect) => {
     const el = mapRef.current, w = rect.r - rect.l, h = rect.b - rect.t;
-    center(rect, Math.min(2, Math.max((OPEN_AT + 1) / longSide(rect), ...chain(up, name).map(overOf), Math.min((el.clientWidth - 60) / w, (el.clientHeight - 100) / h))));
+    center(rect, Math.min(2, Math.max((OPEN_AT + 1) / longSide(rect), Math.min((el.clientWidth - 60) / w, (el.clientHeight - 100) / h))));
   };
   const treeMenu = (key, e) => {
     if (pick || live) { e.preventDefault(); return; }
@@ -2371,7 +2475,8 @@ function App() {
     return [name, { name, rect: moved, ids, x: (moved.l + moved.r) / 2, y: (moved.t + moved.b) / 2, l: longSide(moved), base: baseOf(ids.filter((id) => shows(id))) }];
   }));
   const keyOf = (id) => (tucked.has(id) ? `g:${tucked.get(id)}` : id);
-  const endOf = (id) => (balls.has(tucked.get(id)) ? { ball: balls.get(tucked.get(id)) } : { r: radiusOf(id) });
+  const rooms = new Map(marked.map((n) => [n.id, n.data.room]));
+  const endOf = (id) => (balls.has(tucked.get(id)) ? { ball: balls.get(tucked.get(id)) } : { r: radiusOf(id), room: rooms.get(id) });
   const wires = [...(map?.edges || []).map((e) => ({ ...e, link: false })), ...linked.map((l) => ({ ...l, link: true }))].filter(both);
   const sel = (id) => !!edgeSel?.ids.includes(id);
   const rfEdges = merge(wires, keyOf).map(({ first: { link, ...e }, list, both: back }) => {
@@ -2381,7 +2486,7 @@ function App() {
     return { ...(link && e), id, source: e.source, target: e.target, type: 'dot', sourceHandle: 'c', targetHandle: 'c',
       data: { from: endOf(e.source), to: endOf(e.target), balled, ties: list, heads: link ? (back ? 2 : 1) : 0, named: !!e.name },
       className: [link && 'link', link && !e.name && 'attach', touches((x) => chosen.has(x)) && 'strong', balled && 'balled', sel(id) && 'sel',
-        linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : near && (touches((x) => x === spotlit) ? 'on' : 'far')].filter(Boolean).join(' ') || undefined,
+        linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far')].filter(Boolean).join(' ') || undefined,
       ...(link && { label: sel(id) || balled ? undefined : e.name || undefined }) };
   });
   const lit = (id) => chosen.has(id);
@@ -2393,8 +2498,17 @@ function App() {
     const id = `algo:${source}>${target}`;
     return { id, source, target, type: 'dot', sourceHandle: 'c', targetHandle: 'c', selectable: false, focusable: false,
       data: { from: endOf(source), to: endOf(target), balled, algo: true, ties: list },
-      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', linking ? 'aside' : near && (touches((x) => x === spotlit) ? 'on' : 'far')].filter(Boolean).join(' '),
+      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', linking ? 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && (touches(isLit) ? 'on' : 'far')].filter(Boolean).join(' '),
       label: on && !balled && !sel(id) ? '알고리즘' : undefined };
+  });
+  const hubs = [...up.keys()].flatMap((name) => {
+    if (!up.get(name) || shut(name)) return [];
+    const ids = map.nodes.filter((n) => n.label === name && shows(n.id)).map((n) => n.id);
+    if (!ids.length) return [];
+    const spots = ids.map(at);
+    const dim = linking ? ' aside' : looked ? (ids.some((id) => looked.has(id)) ? '' : ' miss')
+      : (near && !ids.some((id) => (hubSet || near).has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : '');
+    return [{ name, ids, spots, dim, ...meanSpot(spots) }];
   });
   const cutting = live || pick ? [] : [...rfEdges, ...algoEdges].filter((e) => sel(e.id) && !e.data.balled);
   const boxed = !!edgeSel?.boxed && cutting.length > 0;
@@ -2485,7 +2599,7 @@ function App() {
           {!narrow && (<>
             <aside className={'tree' + (treeMin ? ' min' : '')} id="tree" ref={treeRef} aria-label="지식 트리">
               <div className="thead"><button className="x" id="treeFold" aria-label={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} title={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} aria-expanded={!treeMin} onClick={() => setTreeMin(!treeMin)}>{PANEL}</button>{searchBtn}</div>
-              {!treeMin && map && <Tree nodes={map.nodes} up={up} colorOf={colorOf} picked={treeSel} mask={hidden} still={live} onPick={pick ? null : pickTree} onOpen={openTree} onMenu={treeMenu} onMove={live || pick ? null : moveInTree} />}
+              {!treeMin && map && <Tree nodes={map.nodes} up={up} colorOf={colorOf} picked={treeSel} mask={hidden} still={live} onPick={pick ? null : pickTree} onOpen={openTree} onMenu={treeMenu} onMove={live || pick ? null : moveInTree} onPeek={setTreeHover} />}
             </aside>
             <Divider id="d3" label="트리 메뉴 폭 조절" dir={1} width={() => width(treeRef)} onWidth={(w) => setTreeW(clamp(w, 200, 420))} />
           </>)}
@@ -2516,13 +2630,22 @@ function App() {
               minZoom={MIN_ZOOM} maxZoom={2} proOptions={{ hideAttribution: true }}>
               <Scale target={mapRef} fade={titleZoom} keyFade={keyZoom} />
               {ready && <Opening frames={drawn} opened={opened} onChange={setOpened} />}
-              <ViewportPortal>{frames.filter((f) => !shut(f.name)).map(({ name, rect }) => (
-                <div className={near ? 'gname far' : linking ? 'gname aside' : 'gname'} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
+              <ViewportPortal>{frames.filter((f) => !shut(f.name) && !hubs.some((h) => h.name === f.name)).map(({ name, rect }) => (
+                <div className={looked ? (groupsUnder(up, treeHover).includes(name) ? 'gname' : 'gname far') : near ? 'gname far' : linking ? 'gname aside' : 'gname'} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
                 {[...balls.values()].map(({ name, rect, ids, x, y, base, l }) => (
-                  <button key={`ball:${name}`} data-ball={name} className={'ball nopan' + (linking ? ' aside' : ids.some((id) => marks.has(id)) ? ' sel' : '') + (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : '')} aria-label={`${name} 그룹 확대`}
+                  <button key={`ball:${name}`} data-ball={name} className={'ball nopan' + (linking ? ' aside' : ids.some((id) => marks.has(id)) ? ' sel' : '') + (looked ? (ids.some((id) => looked.has(id)) ? '' : ' miss') : (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : ''))} aria-label={`${name} 그룹 확대`}
                     style={{ '--c': colorOf(name), '--base': `${base}px`, '--l': `${l}px`, left: x, top: y }} onMouseDownCapture={noFocus}
                     onPointerDown={(e) => ballDown(e, name)} onPointerMove={ballMove}
-                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(rect, name); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(rect); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                    <span className="lbl">{name}</span></button>))}
+                <svg className="spokes" aria-hidden="true">{hubs.map(({ name, ids, spots, dim, x, y }) => (
+                  <g key={name} className={dim.trim() || undefined}>{spots.map((p, i) => <line key={ids[i]} x1={x} y1={y} x2={p.x} y2={p.y} />)}</g>))}</svg>
+                {hubs.map(({ name, dim, x, y }) => (
+                  <button key={`hub:${name}`} data-hub={name} className={'hub nopan' + dim} aria-label={`${name} 군집 확대`}
+                    style={{ '--c': colorOf(name), left: x, top: y }} onMouseDownCapture={noFocus}
+                    onPointerEnter={() => setHubHover(name)} onPointerLeave={() => setHubHover(null)}
+                    onPointerDown={(e) => ballDown(e, name)} onPointerMove={ballMove}
+                    onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(frames.find((f) => f.name === name).rect); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                     <span className="lbl">{name}</span></button>))}
                 {one && <div className="cut nopan" style={{ left: (at(one.source).x + at(one.target).x) / 2, top: (at(one.source).y + at(one.target).y) / 2 }}>
                   {one.data.heads === 1 && <button aria-label="방향 반전" title="방향 반전" onClick={() => flip(one)}>⇄</button>}
@@ -2552,8 +2675,9 @@ function App() {
                 <Slide id="dist" text="링크 거리 (Link distance)" min="120" max="420" step="10" value={linkDist} onDone={(v) => relayout(repel, v)} />
                 <small>두 값은 손을 떼면 한 번 다시 배치해요. 링크 거리는 직접 만든 선에만 적용돼요.</small>
                 <Slide id="fade" text="글자가 보이는 배율" unit="%" min="10" max="150" step="5" value={titleZoom} onSlide={setTitleZoom} />
-                <Slide id="keyFade" text="그룹·중요 노드 글자가 보이는 배율" unit="%" min="5" max="150" step="5" value={keyZoom} onSlide={setKeyZoom} />
-                <button className="btn" id="layoutReset" onClick={() => { setTitleZoom(70); setKeyZoom(10); relayout(100, 180); }}>기본값</button>
+                <Slide id="keyFade" text="그룹·중요 노드 글자가 보이는 배율" unit="%" min="5" max="150" step="1" value={keyZoom} onSlide={setKeyZoom} />
+                <button className="btn" id="tidyBtn" onClick={tidy}>군집 정리</button>
+                <button className="btn" id="layoutReset" onClick={() => { setTitleZoom(70); setKeyZoom(8); relayout(100, 180); }}>기본값</button>
               </div>
             )}
             <Zoom />

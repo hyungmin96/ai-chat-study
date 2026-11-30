@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 35,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -967,13 +967,28 @@
     {
       "event": "review-skipped",
       "iter": 35
+    },
+    {
+      "event": "improve",
+      "round": 33,
+      "items": "1 배율 20%에서 지식 점 2배, 확대 시 완만하게 커짐, 겹침 방지",
+      "after_iter": 35
+    },
+    {
+      "event": "skip",
+      "round": 33,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1796016131,
+  "updated": 1796024642,
   "gates": {
     "dev": {
-      "iter": 34,
-      "sid": "a5182675-c3d8-4659-87b7-c5b99a804e63"
+      "iter": 35,
+      "sid": "8f297259-93bb-4500-84a6-4bae3fdfc812"
     },
     "tester": {
       "iter": 1,
@@ -1338,11 +1353,10 @@
       "T99"
     ]
   },
-  "round": 32,
-  "round_start": 34,
+  "round": 33,
+  "round_start": 35,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

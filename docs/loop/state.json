@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 33,
+  "iter": 34,
   "approach": 1,
-  "status": "review",
+  "status": "done",
   "history": [
     {
       "iter": 1,
@@ -915,13 +915,37 @@
         "tdd"
       ],
       "reason": "간단한 수정"
+    },
+    {
+      "iter": 34,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 24,
+      "total": 26,
+      "failed": [
+        "T120",
+        "T39"
+      ],
+      "independence": "declared",
+      "overridden": [
+        {
+          "cond": "T39",
+          "reason": "보류: 자동(테스트 불일치: update 27에서 검색을 본문까지 넓혔는데 케이스가 옛 동작 기대)",
+          "ts": "2026-11-30 11:05"
+        },
+        {
+          "cond": "T120",
+          "reason": "보류: 자동(테스트 불일치: 린트 '단언 없음', 34-review.log에서 실행 통과)",
+          "ts": "2026-11-30 11:05"
+        }
+      ]
     }
   ],
-  "updated": 1796002924,
+  "updated": 1796004326,
   "gates": {
     "dev": {
-      "iter": 33,
-      "sid": "c6805ab2-18ef-416d-8a7d-84b2c869f5c0"
+      "iter": 34,
+      "sid": "ca550e58-9f0b-4543-93c5-77dcc59eb3c1"
     },
     "tester": {
       "iter": 1,

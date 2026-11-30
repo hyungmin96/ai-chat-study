@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 34,
+  "iter": 35,
   "approach": 1,
   "status": "done",
   "history": [
@@ -939,13 +939,41 @@
           "ts": "2026-11-30 11:05"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 32,
+      "items": "1 미니맵 낱개 노드, 2 선 점선·화살촉·55%, 3 + 연결점, 4 Alt 드래그, 5 선 툴바, 6 선택 흐림, 7 끄는 중 이동·확대, 8 선택 노드 맥동",
+      "after_iter": 34
+    },
+    {
+      "event": "skip",
+      "round": 32,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "테스트·리뷰 생략, 분석 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T88"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T87"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 35
     }
   ],
-  "updated": 1796004326,
+  "updated": 1796016131,
   "gates": {
     "dev": {
       "iter": 34,
-      "sid": "ca550e58-9f0b-4543-93c5-77dcc59eb3c1"
+      "sid": "a5182675-c3d8-4659-87b7-c5b99a804e63"
     },
     "tester": {
       "iter": 1,
@@ -957,7 +985,7 @@
     }
   },
   "tests_lock": {
-    "hash": "f35eff1e7d43203c1cd12a69d7b7d24b4d5b511ced8e6a660bd938d10c047551",
+    "hash": "c641a2e53fd261a753afe2553df88844702062932091dcc1622209538d2deada",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -1310,10 +1338,11 @@
       "T99"
     ]
   },
-  "round": 31,
-  "round_start": 33,
+  "round": 32,
+  "round_start": 34,
   "skip": [
     "analyst",
+    "review",
     "tdd"
   ]
 }

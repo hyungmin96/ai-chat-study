@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
-import { BaseEdge, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, MarkerType, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore } from '@xyflow/react';
+import { BaseEdge, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore, useConnectionStore, useOptionsStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
@@ -195,7 +195,7 @@ function spots(taken, n, x0, y0) {
 }
 
 const MIN_ZOOM = 0.05;
-const dotRadius = (count) => Math.min(42, 6 + 4.5 * count);
+const dotRadius = (count) => Math.min(54.6, 7.8 + 5.85 * count);
 const GROUP_COLORS = ['#a3d4b4', '#aac4ee', '#d3b8ee', '#ecd69c', '#9ddede', '#eeb3ca', '#f0bfa0', '#c6de9c', '#bcbcf2', '#e8a9a9'];
 const NO_GROUP = '#dcdcdc';
 function paint(saved, names) {
@@ -226,7 +226,7 @@ const opening = (frames, zoom, opened) => new Map(frames.map(({ name, rect, over
 const chain = (up, name) => { const out = []; for (let g = name; up.has(g); g = up.get(g)) out.unshift(g); return out; };
 const shutAt = (up, opened, forced, name) => chain(up, name).find((g) => !opened?.get(g) && !forced.has(g));
 const ballBase = (avg) => Math.max(36, Math.min(150, 54 + 60.8 * (avg - 1.4)));
-const ballSize = ({ base, l }, k) => Math.min(base * k, Math.max(28 * k, l)) / dotScale(1 / k);
+const ballSize = ({ base, l }, k) => 1.3 * Math.min(base * k, Math.max(28 * k, l)) / dotScale(1 / k);
 const nodeZoom = (now, sides) => Math.min(2, Math.max(now, 1, ...sides.map((side) => (OPEN_AT + 1) / side)));
 function merge(wires, keyOf) {
   const out = new Map();
@@ -303,14 +303,22 @@ function crosses(path, r) {
   return from <= to;
 }
 // 두 점의 중심을 잇는 선을 점의 가장자리에서 끊는다(화살표가 점에 가리지 않게)
-function DotEdge({ sourceX, sourceY, targetX, targetY, data, label, markerStart, markerEnd }) {
+function DotEdge({ sourceX, sourceY, targetX, targetY, data, label }) {
   const k = 1 / useViewportStore((s) => s.transform[2]);
   const end = ({ r, ball }, x, y) => (ball ? { x: ball.x, y: ball.y, r: ballSize(ball, k) / 2 } : { x, y, r: r * dotScale(1 / k) });
   const a = end(data.from, sourceX, sourceY), b = end(data.to, targetX, targetY);
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-  const x1 = a.x + dx * a.r / len, y1 = a.y + dy * a.r / len;
-  const x2 = b.x - dx * b.r / len, y2 = b.y - dy * b.r / len;
-  return <BaseEdge path={`M${x1} ${y1}L${x2} ${y2}`} label={label} labelX={(x1 + x2) / 2} labelY={(y1 + y2) / 2} markerStart={markerStart} markerEnd={markerEnd} />;
+  const ux = dx / len, uy = dy / len;
+  const x1 = a.x + ux * a.r, y1 = a.y + uy * a.r;
+  const x2 = b.x - ux * b.r, y2 = b.y - uy * b.r;
+  const long = (data.named ? 17 : 15) * k, cut = Math.min(long * .68, Math.hypot(x2 - x1, y2 - y1) / 2);
+  const tail = data.heads > 1 ? cut : 0, tip = data.heads ? cut : 0;
+  const turn = Math.atan2(dy, dx) * 180 / Math.PI;
+  const head = (x, y, deg) => <path className="head" d="M-9-8L10 0L-9 8L-3 0Z" transform={`translate(${x} ${y}) rotate(${deg}) scale(${long / 19}) translate(-10 0)`} />;
+  return (<>
+    <BaseEdge path={`M${x1 + ux * tail} ${y1 + uy * tail}L${x2 - ux * tip} ${y2 - uy * tip}`} label={label} labelX={(x1 + x2) / 2} labelY={(y1 + y2) / 2} />
+    {data.heads > 0 && head(x2, y2, turn)}{data.heads > 1 && head(x1, y1, turn + 180)}
+  </>);
 }
 const edgeTypes = { dot: DotEdge };
 // 선을 긋는 동안 파란 점과 선의 시작이 끄는 방향의 점 가장자리를 따라간다
@@ -318,9 +326,9 @@ function PullLine({ fromNode, toX, toY }) {
   const k = 1 / useViewport().zoom;
   const { x, y } = fromNode.internals.positionAbsolute;
   const cx = x + fromNode.measured.width / 2, cy = y + fromNode.measured.height / 2;
-  const len = Math.hypot(toX - cx, toY - cy) || 1, d = fromNode.data.r * dotScale(1 / k) + 4.5 * k;
+  const len = Math.hypot(toX - cx, toY - cy) || 1, d = fromNode.data.r * dotScale(1 / k) + 8 * k;
   const px = cx + (toX - cx) * d / len, py = cy + (toY - cy) * d / len;
-  return <><path className="react-flow__connection-path" fill="none" d={`M${px} ${py}L${toX} ${toY}`} /><circle className="pull" cx={px} cy={py} r={4.5 * k} /></>;
+  return <><path className="react-flow__connection-path" fill="none" d={`M${px} ${py}L${toX} ${toY}`} /><circle className="pull" cx={px} cy={py} r={8 * k} /><path className="pull-plus" d={`M${px - 4 * k} ${py}h${8 * k}M${px} ${py - 4 * k}v${8 * k}`} strokeWidth={2 * k} /></>;
 }
 // 연관선의 이름과 점의 테두리·제목은 배율과 상관없는 크기를 쓰도록 --k를 지도에 둔다
 function Scale({ target, fade, keyFade }) {
@@ -342,9 +350,6 @@ function Opening({ frames, opened, onChange }) {
   });
   return null;
 }
-const LINK = '#4da3ff'; // app.css의 --link와 같은 색(화살표 색은 속성으로만 줄 수 있다)
-const WIRE = '#bbbbbb';
-
 // 겹침 순서(뒤 → 앞). 순서를 정한 적 없는 새 노드는 맨 앞
 const stacked = (nodes) => [...nodes].sort((a, b) => (a.z ?? Infinity) - (b.z ?? Infinity) || 0);
 
@@ -387,7 +392,7 @@ function KNode({ id, data }) {
     <NodeToolbar isVisible={!!tip && !data.live && !!data.summary} position={below ? Position.Bottom : Position.Top} offset={below || 10} className="tip"><p ref={fit}>{data.summary.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))}</p></NodeToolbar>
     {/* c: 선이 닿는 중심, r: 끌어서 선을 긋는 점 */}
     <Handle id="c" type="source" position={Position.Top} />
-    <Handle id="r" type="source" position={Position.Right} />
+    <div onClickCapture={(e) => { if (e.altKey) e.stopPropagation(); }} onClick={(e) => e.stopPropagation()}><Handle id="r" type="source" position={Position.Right} /></div>
   </>);
 }
 const nodeTypes = { k: KNode };
@@ -547,7 +552,7 @@ function Mini({ dots }) {
       <svg viewBox={`${left} ${top} ${W} ${H}`} role="img" aria-label="지도 미니맵" onPointerDown={down}
         onPointerMove={(e) => { const g = grab.current; if (g) move({ x: g.x + (e.clientX - g.px) * g.k, y: g.y + (e.clientY - g.py) * g.k }); }}
         onLostPointerCapture={() => { grab.current = null; }}>
-        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={p.ball ? Math.max(ballSize(p.ball, 1 / zoom) / 2, 3 * px) : D / 2} style={{ fill: p.fill }} />)}
+        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={p.ball ? Math.max(ballSize(p.ball, 1 / zoom) / 2, 3 * px) : Math.max(D / 2, 3 * px)} style={{ fill: p.fill }} />)}
         <path className="shade" d={`M${left - far} ${top - far}h${W + 2 * far}v${H + 2 * far}h${-W - 2 * far}zM${v.x} ${v.y}h${v.w}v${v.h}h${-v.w}z`} />
         <rect className="view-rect" x={v.x} y={v.y} width={v.w} height={v.h} />
       </svg>
@@ -1526,6 +1531,15 @@ function App() {
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
   }, [edgeSel]);
+  useEffect(() => {
+    if (live || pick) return undefined;
+    const on = (e) => mapRef.current?.toggleAttribute('data-alt', e.altKey);
+    const off = () => mapRef.current?.removeAttribute('data-alt');
+    const types = ['keydown', 'keyup', 'pointermove'];
+    types.forEach((t) => window.addEventListener(t, on, true));
+    window.addEventListener('blur', off);
+    return () => { types.forEach((t) => window.removeEventListener(t, on, true)); window.removeEventListener('blur', off); off(); };
+  }, [live, pick]);
   const [hits, setHits] = useState(null); // 검색에 맞는 지식 id. null = 검색 안 함
   useEffect(() => {
     let stale = false; // 늦게 온 이전 검색 결과는 버린다
@@ -1551,9 +1565,17 @@ function App() {
   const circle = (id) => new Set([id, ...(adj.get(id) || []), ...(algo.adj.get(id) || [])]);
   const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
   const [hover, setHover] = useState(null); // 마우스를 올린 지식
+  const pending = useConnectionStore((s) => s.connectionClickStartHandle?.nodeId);
+  const source = useConnectionStore((s) => (s.connection.inProgress ? s.connection.fromNode.id : null));
+  const dest = useConnectionStore((s) => (s.connection.inProgress && s.connection.isValid ? s.connection.toNode?.id : null));
+  const endClick = useOptionsStore((s) => s.updateConnectionClickStart);
+  const fresh = naming?.fresh ? naming : null;
+  const ends = [source || pending || fresh?.source, source ? dest : fresh?.target].filter(Boolean);
+  const linking = ends.length > 0;
   const up = useMemo(() => new Map((map?.groups || []).map((g) => [g.name, g.parent])), [map]);
   const byId = useMemo(() => new Map((map?.nodes || []).map((n) => [n.id, n])), [map]);
   const around = local && within(adj, local.id, local.depth);
+  useEffect(() => { if (pending && (!mapOpen || pick || (map && !byId.has(pending)))) endClick(null); }, [pending, mapOpen, pick, map]);
   const shows = (id) => !around || around.has(id);
   const treeKeys = treeSel.filter((k) => (k[0] === 'g' ? up : byId).has(k.slice(2)));
   const idsOf = (keys) => [...new Set(keys.flatMap((k) => (k[0] === 'g' ? membersOf(map.nodes, up, k.slice(2)) : [k.slice(2)])))];
@@ -1589,17 +1611,17 @@ function App() {
   const forced = new Set([...sought.flatMap((id) => chain(up, byId.get(id)?.label)), ...treeKeys.filter((k) => k[0] === 'g').flatMap((k) => chain(up, k.slice(2)))]);
   const shut = (name) => shutAt(up, opened, forced, name);
   const tucked = new Map((map?.nodes || []).flatMap((n) => { const g = shut(n.label); return g ? [[n.id, g]] : []; }));
-  // 마우스를 올린 지식과 이어진 지식만 밝게. 떠올리기·바꾸기·끌기 중에는 하지 않는다
-  const near = hover && !live && !pick && byId.has(hover) && shows(hover) && !tucked.has(hover) && !nodes.some((n) => n.dragging) ? circle(hover) : null;
   const chosenNodes = nodes.filter((n) => n.selected);
-  const kin = chosenNodes.length === 1 && !live && !pick ? circle(chosenNodes[0].id) : null;
+  const over = hover && byId.has(hover) && shows(hover) && !tucked.has(hover) && !nodes.some((n) => n.dragging) ? hover : null;
+  const spotlit = live || pick || linking ? null : over || (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
+  const near = spotlit ? circle(spotlit) : null;
   const marked = useMemo(() => nodes.map((n) => {
     const hid = hidden(n.id), open = live && !hid && run.ids.includes(n.id);
     const tsel = treeHits.includes(n.id);
-    const shade = banned ? banned.has(n.id) && 'miss' : near ? (near.has(n.id) ? 'front' : 'far') : found ? (!found.includes(n.id) ? 'miss' : !tsel && 'hit') : kin && !kin.has(n.id) && 'ghost';
-    return { ...n, ...(shade === 'front' && { zIndex: n.zIndex + nodes.length * (n.id === hover ? 2 : 1) }), hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, tsel && 'tsel', tucked.has(n.id) && 'tucked', countOf(n.id) >= keyFrom && 'key'].filter(Boolean).join(' '),
+    const shade = banned ? banned.has(n.id) && 'miss' : linking ? (ends.includes(n.id) ? 'front end' : 'aside') : near ? (near.has(n.id) ? 'front' : 'far') : found && (!found.includes(n.id) ? 'miss' : !tsel && 'hit');
+    return { ...n, ...(shade === 'front' && { zIndex: n.zIndex + nodes.length * (n.id === spotlit ? 2 : 1) }), hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, tsel && 'tsel', tucked.has(n.id) && 'tucked', countOf(n.id) >= keyFrom && 'key'].filter(Boolean).join(' '),
       data: { ...n.data, live, hid, open, r: radiusOf(n.id), color: fillOf(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
-  }), [nodes, hits, run, pick, adj, byId, hover, treeSel, local, opened, aim, painted]);
+  }), [nodes, hits, run, pick, adj, byId, hover, treeSel, local, opened, aim, painted, ends.join()]);
 
   const freed = min ? sideW + 1 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const titleOf = (id) => map.nodes.find((n) => n.id === id)?.title;
@@ -1738,6 +1760,7 @@ function App() {
   };
   // 바꾸기 중에는 붙일 곳을 묻고, 가린 지식의 첫 클릭은 제목만 펼친다
   const clickNode = (id, e) => {
+    if (pending) endClick(null);
     if (pick) return banned.has(id) ? say('자기 자신과 딸린 연관 지식에는 붙일 수 없어요') : setPickAt({ x: e.clientX, y: e.clientY, target: id });
     if (hidden(id)) setRun((r) => ({ ...r, shown: [...r.shown, id] }));
     else if (!e.detail) openPanel(id); // 키보드(Enter)는 연다
@@ -1811,6 +1834,18 @@ function App() {
     } catch { say('선을 지우지 못했어요. 지도를 확인해 주세요.'); }
     await load();
   }
+  async function flip(line) {
+    const { ties } = line.data;
+    try {
+      await api.batch([
+        ...ties.map(({ source, target }) => ['unlink', source, target]),
+        ...ties.flatMap(({ source, target, name }) => [['link', { source: target, target: source, sourceHandle: 'r', targetHandle: 'l' }], ['nameLink', target, source, name]]),
+      ], '선 방향 반전');
+      setEdgeSel({ ids: [line.id, `link:${line.target}>${line.source}`] });
+      say('선 방향을 뒤집었어요 · ⌘Z로 되돌리기');
+    } catch { say('선 방향을 뒤집지 못했어요. 지도를 확인해 주세요.'); }
+    await load();
+  }
   // 새로 놓을 지식들의 가운데를 화면의 점(없으면 지도 가운데)에 맞춘다. 있는 지식과 겹치면 오른쪽으로 민다
   const landing = (items, client) => {
     const r = mapRef.current.getBoundingClientRect();
@@ -1854,6 +1889,7 @@ function App() {
     if (!mapOpen) return undefined;
     const key = (e) => {
       if (document.querySelector('dialog[open], .pop, .attPop, .sets.open') || e.target.closest?.('[contenteditable], .bubble')) return;
+      if (e.key === 'Escape' && pending) { e.preventDefault(); e.stopPropagation(); endClick(null); return; }
       if (e.key === 'Escape') { setTuning(false); setPick(null); setLocal(null); setEdgeSel(null); setTreeSel([]); setPicked([]); select(); if (local) place(true); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && cutting.length && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); cut(cutting); return; }
       if (!(e.metaKey || e.ctrlKey) || e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
@@ -2263,7 +2299,7 @@ function App() {
     const ends = [c.source, c.target];
     if (map.links.some((l) => ends.includes(l.source) && ends.includes(l.target))) { say('이미 이어진 지식이에요'); return; }
     await api.link({ source: c.source, target: c.target, sourceHandle: 'r', targetHandle: 'l' }); await load(); // 변은 표시에 쓰지 않는다
-    setNaming({ ...dropAt.current, source: c.source, target: c.target, name: '' }); // 긋자마자 관계 이름을 묻는다
+    setNaming({ ...dropAt.current, source: c.source, target: c.target, name: '', fresh: true }); // 긋자마자 관계 이름을 묻는다
   };
   const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
   // 바탕 오른쪽 끌기: 영역에 걸린 노드를 고른다(React Flow의 영역 선택은 왼쪽 버튼 전용)
@@ -2342,13 +2378,11 @@ function App() {
     const id = `${link ? 'link:' : ''}${e.source}>${e.target}`;
     const balled = tucked.has(e.source) || tucked.has(e.target);
     const touches = (test) => list.some((w) => test(w.source) || test(w.target));
-    const size = e.name ? 5.625 : 9;
-    const head = { type: MarkerType.ArrowClosed, color: e.name ? LINK : WIRE, width: size, height: size, markerUnits: 'strokeWidth' };
     return { ...(link && e), id, source: e.source, target: e.target, type: 'dot', sourceHandle: 'c', targetHandle: 'c',
-      data: { from: endOf(e.source), to: endOf(e.target), balled, ties: list },
-      className: [link && 'link', link && !e.name && 'attach', link && touches((x) => chosen.has(x)) && 'strong', balled && 'balled', sel(id) && 'sel',
-        near && (touches((x) => x === hover) ? 'on' : 'far')].filter(Boolean).join(' ') || undefined,
-      ...(link && { label: sel(id) || balled ? undefined : e.name || undefined, markerEnd: head, ...(back && { markerStart: head }) }) };
+      data: { from: endOf(e.source), to: endOf(e.target), balled, ties: list, heads: link ? (back ? 2 : 1) : 0, named: !!e.name },
+      className: [link && 'link', link && !e.name && 'attach', touches((x) => chosen.has(x)) && 'strong', balled && 'balled', sel(id) && 'sel',
+        linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : near && (touches((x) => x === spotlit) ? 'on' : 'far')].filter(Boolean).join(' ') || undefined,
+      ...(link && { label: sel(id) || balled ? undefined : e.name || undefined }) };
   });
   const lit = (id) => chosen.has(id);
   const algoWires = algo.pairs.filter((e) => both(e) && !hidden(e.source) && !hidden(e.target) && !adj.get(e.source)?.has(e.target)
@@ -2359,7 +2393,7 @@ function App() {
     const id = `algo:${source}>${target}`;
     return { id, source, target, type: 'dot', sourceHandle: 'c', targetHandle: 'c', selectable: false, focusable: false,
       data: { from: endOf(source), to: endOf(target), balled, algo: true, ties: list },
-      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', near && (touches((x) => x === hover) ? 'on' : 'far')].filter(Boolean).join(' '),
+      className: ['link', 'algo', on && 'strong', balled && 'balled', sel(id) && 'sel', linking ? 'aside' : near && (touches((x) => x === spotlit) ? 'on' : 'far')].filter(Boolean).join(' '),
       label: on && !balled && !sel(id) ? '알고리즘' : undefined };
   });
   const cutting = live || pick ? [] : [...rfEdges, ...algoEdges].filter((e) => sel(e.id) && !e.data.balled);
@@ -2456,7 +2490,7 @@ function App() {
             <Divider id="d3" label="트리 메뉴 폭 조절" dir={1} width={() => width(treeRef)} onWidth={(w) => setTreeW(clamp(w, 200, 420))} />
           </>)}
           {/* 지도를 누르면 입력란 초점을 풀어 Space+끌기가 되게 한다 */}
-          <section className="map" id="map" ref={mapRef} aria-label="map"
+          <section className="map" id="map" ref={mapRef} aria-label="map" data-linking={linking ? '' : undefined} data-pending={pending ? '' : undefined}
             onPointerDown={boxDown} onPointerMove={boxMove} onPointerUp={boxUp} onPointerCancel={boxEnd}
             onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onPointerDownCapture={(e) => { const el = document.activeElement; if (e.target.closest('.react-flow__renderer') && (el?.tagName === 'TEXTAREA' || el?.isContentEditable)) el.blur(); }}>
@@ -2470,7 +2504,9 @@ function App() {
               onNodeDragStop={(_e, _n, list) => dragStop(list)}
               connectionLineComponent={PullLine}
               nodesConnectable={!pick} connectionMode={ConnectionMode.Loose} onConnect={connect} isValidConnection={(c) => c.source !== c.target && !tucked.has(c.source) && !tucked.has(c.target)}
+              onConnectStart={() => endClick(null)}
               onConnectEnd={(e) => { dropAt.current = { x: e.clientX, y: e.clientY }; }}
+              onClickConnectEnd={(e) => { dropAt.current = { x: e.clientX, y: e.clientY }; }}
               onNodeContextMenu={(e, n) => { if (pick) e.preventDefault(); else menuAt(e, { node: n.id }); }}
               onEdgeContextMenu={(e, edge) => { if (edge.className?.startsWith('link') && !edge.data.balled && !pick) menuAt(e, { link: edge }); else e.preventDefault(); }}
               onNodeMouseEnter={(_e, n) => setHover(n.id)} onNodeMouseLeave={() => setHover(null)}
@@ -2481,17 +2517,19 @@ function App() {
               <Scale target={mapRef} fade={titleZoom} keyFade={keyZoom} />
               {ready && <Opening frames={drawn} opened={opened} onChange={setOpened} />}
               <ViewportPortal>{frames.filter((f) => !shut(f.name)).map(({ name, rect }) => (
-                <div className={near ? 'gname far' : 'gname'} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
+                <div className={near ? 'gname far' : linking ? 'gname aside' : 'gname'} key={name} data-group={name} style={{ '--g': colorOf(name), left: (rect.l + rect.r) / 2, top: rect.t + 14 }}>{name}</div>))}
                 {[...balls.values()].map(({ name, rect, ids, x, y, base, l }) => (
-                  <button key={`ball:${name}`} data-ball={name} className={'ball nopan' + (ids.some((id) => marks.has(id)) ? ' sel' : '') + (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : '') + (!near && !found && kin && !ids.some((id) => kin.has(id)) ? ' ghost' : '')} aria-label={`${name} 그룹 확대`}
+                  <button key={`ball:${name}`} data-ball={name} className={'ball nopan' + (linking ? ' aside' : ids.some((id) => marks.has(id)) ? ' sel' : '') + (near && !ids.some((id) => near.has(id)) ? ' far' : '') + (found && !ids.some((id) => found.includes(id)) ? ' miss' : '')} aria-label={`${name} 그룹 확대`}
                     style={{ '--c': colorOf(name), '--base': `${base}px`, '--l': `${l}px`, left: x, top: y }} onMouseDownCapture={noFocus}
                     onPointerDown={(e) => ballDown(e, name)} onPointerMove={ballMove}
                     onClick={(e) => { if (!e.detail || !ballDrag.current?.moved) zoomInto(rect, name); }} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                     <span className="lbl">{name}</span></button>))}
-                {one && <button className="cut nopan" aria-label="선 삭제" title="선 삭제" onClick={() => cut([one])}
-                  style={{ left: (at(one.source).x + at(one.target).x) / 2, top: (at(one.source).y + at(one.target).y) / 2 }}>{XI}</button>}
+                {one && <div className="cut nopan" style={{ left: (at(one.source).x + at(one.target).x) / 2, top: (at(one.source).y + at(one.target).y) / 2 }}>
+                  {one.data.heads === 1 && <button aria-label="방향 반전" title="방향 반전" onClick={() => flip(one)}>⇄</button>}
+                  <button aria-label="선 삭제" title="선 삭제" onClick={() => cut([one])}>{XI}</button></div>}
               </ViewportPortal>
-              {has && <Mini dots={balls.size ? [...balls.values()].map((b) => ({ x: b.x, y: b.y, ball: b, fill: colorOf(b.name) })) : Object.entries(pos).filter(([id]) => shows(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))} />}
+              {has && <Mini dots={[...[...balls.values()].map((b) => ({ x: b.x, y: b.y, ball: b, fill: colorOf(b.name) })),
+                ...Object.entries(pos).filter(([id]) => shows(id) && !tucked.has(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))]} />}
             </ReactFlow>
             {map && !has && (
               <div className="empty" id="empty">

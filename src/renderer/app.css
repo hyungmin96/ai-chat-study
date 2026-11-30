@@ -220,36 +220,42 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .marquee{position:fixed;z-index:5;pointer-events:none;background:#d977571a;border:1px dashed var(--accent)}
 .mini{margin:14px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);overflow:hidden}
 .mini svg{display:block;width:100%;height:100%;cursor:move;touch-action:none}
-.mini .dot{fill:var(--mute)}
+.mini .dot{fill:var(--mute);stroke:var(--deep);stroke-width:2px;paint-order:stroke;vector-effect:non-scaling-stroke}
 .mini .shade{fill:#0004;fill-rule:evenodd}
 .mini .view-rect{fill:none;stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke}
 .mini .grip{position:absolute;top:0;right:0;width:18px;height:18px;padding:0;border:0;background:linear-gradient(225deg,var(--mute) 0 30%,transparent 30%);cursor:nesw-resize;touch-action:none}
 /* 연결 점: r은 올리면 점 오른쪽에 보이고, c는 선이 닿는 중심(보이지 않음) */
 .map .react-flow__handle{width:calc(9px*var(--k,1));height:calc(9px*var(--k,1));min-width:0;min-height:0;border:0;border-radius:50%;background:var(--link);opacity:0}
-.map .react-flow__handle-right{right:calc(-9px*var(--k,1));transform:translateY(-50%)}
+.map .react-flow__handle-right{width:calc(16px*var(--k,1));height:calc(16px*var(--k,1));right:calc(-16px*var(--k,1));transform:translateY(-50%);background:linear-gradient(#fff,#fff) center/50% 12.5% no-repeat,linear-gradient(#fff,#fff) center/12.5% 50% no-repeat var(--link)}
 .map .react-flow__handle-top{top:50%;width:1px;height:1px;transform:translate(-50%,-50%);pointer-events:none}
 .map .react-flow__node:hover .react-flow__handle-right{opacity:1}
 /* 긋는 동안의 파란 점은 끄는 방향을 따라가는 PullLine이 그린다 */
 .map .react-flow__node .react-flow__handle-right.connectingfrom{opacity:0}
 .map .pull{fill:var(--link)}
-.react-flow__edge-path{fill:none;stroke:var(--wire);stroke-width:calc(1.76px*var(--s,1))}
+.map .pull-plus{fill:none;stroke:#fff;stroke-linecap:round}
+.map[data-alt] .react-flow__node .react-flow__handle-right{top:50%;right:50%;width:max(100%,calc(32px*var(--k,1)));height:auto;aspect-ratio:1;transform:translate(50%,-50%);opacity:0}
+.react-flow__edge-path{fill:none;stroke:var(--wire)}
+.react-flow__edge-path,.map .react-flow__connection-path{stroke-linecap:round;stroke-width:calc(2.8px*var(--s,1));stroke-dasharray:calc(.7px*var(--s,1)) calc(8px*var(--s,1))}
+.react-flow__edge :is(.react-flow__edge-path,.head){opacity:.55}
+.react-flow__edge:is(.strong,.on,.sel,:hover) :is(.react-flow__edge-path,.head){opacity:1}
+.map .react-flow__edge .head{fill:var(--wire)}
+.map .react-flow__edge.link:not(.attach,.sel) .head{fill:var(--link)}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
 .map .react-flow__edge{cursor:pointer}
 .map .react-flow__edge-interaction{stroke-width:calc(18px*var(--k,1))}
 /* 연관선: 파랑 둥근 점선. --k(화면 1px의 지도 길이)로 이름을 배율과 상관없게. 평소 흐리게, 고른 지식의 선만 진하게 */
-.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link);stroke-linecap:round;stroke-width:calc(2.8px*var(--s,1));stroke-dasharray:.1px calc(8px*var(--s,1))}
-.react-flow__edge.link .react-flow__edge-path{opacity:.9}
-.react-flow__edge.link:is(.strong,:hover) .react-flow__edge-path{stroke-width:calc(3.2px*var(--s,1));stroke-dasharray:.1px calc(9px*var(--s,1));opacity:1}
+.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link)}
+.react-flow__edge.link:not(.attach):is(.strong,:hover,.sel) .react-flow__edge-path{stroke-width:calc(3.2px*var(--s,1));stroke-dasharray:calc(.8px*var(--s,1)) calc(9px*var(--s,1))}
 .react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
-.react-flow__edge.link.strong .react-flow__edge-textwrapper{opacity:1}
-/* 덧붙임(이름 없는 연결선): 회색 실선. 고른 선의 강조색은 그대로 둔다 */
-.map .react-flow__edge.link.attach .react-flow__edge-path{stroke-width:calc(1.76px*var(--s,1));stroke-dasharray:none;opacity:1}
+.react-flow__edge.link:is(.strong,:hover) .react-flow__edge-textwrapper{opacity:1}
 .map .react-flow__edge.attach:not(.sel) .react-flow__edge-path{stroke:var(--wire)}
 .react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
-.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent);opacity:1}
-.map .react-flow__edge.link.sel:not(.attach) .react-flow__edge-path{stroke-width:calc(3.2px*var(--s,1))}
+.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent)}
+.map .react-flow__edge.sel .head{fill:var(--accent)}
 .map .react-flow__edge.algo.balled{cursor:default;pointer-events:none}
-.cut{position:absolute;z-index:1001;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--accent);border-radius:50%;background:var(--deep);color:var(--accent);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1))}
+.cut{position:absolute;z-index:1001;display:flex;gap:2px;padding:3px;border:1px solid var(--accent);border-radius:20px;background:var(--deep);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1)) translateY(calc(-50% - 14px))}
+.cut button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);font-size:16px;line-height:1}
+.cut button:hover{background:var(--hover)}
 .cut.nopan svg{width:14px;height:14px}
 /* 지식은 점(--d 지름, --c 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
 .node{position:relative;display:block;width:calc(var(--d) * var(--ds,1));height:calc(var(--d) * var(--ds,1));padding:0;background:var(--c);border:calc(1.5px*var(--k,1)) solid #8a8a8a;border-radius:50%}
@@ -274,10 +280,11 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .practice{position:absolute;left:10px;top:50px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 4px 4px 14px;background:var(--box);border:1px solid var(--accent);border-radius:var(--node);z-index:3;-webkit-app-region:no-drag}
 .gname{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;color:var(--g);opacity:.8;font-size:calc(13px*var(--k,1));pointer-events:none}
 .gname.far{opacity:.35}
-.ball{position:absolute;translate:-50% -50%;--d:calc(min(calc(var(--base) * var(--k,1)),max(calc(28px * var(--k,1)),var(--l))) / var(--ds,1));width:var(--d);height:var(--d);padding:0;border:0;border-radius:50%;background:var(--c);pointer-events:all;cursor:grab;touch-action:none}
+.ball{position:absolute;translate:-50% -50%;--d:calc(1.3 * min(calc(var(--base) * var(--k,1)),max(calc(28px * var(--k,1)),var(--l))) / var(--ds,1));width:var(--d);height:var(--d);padding:0;border:0;border-radius:50%;background:var(--c);pointer-events:all;cursor:grab;touch-action:none}
 .ball .lbl{position:absolute;top:calc(100% + 4px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:calc(13px*var(--k,1));line-height:1.35;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
 .ball::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,calc(28px*var(--k,1)));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
-.ball.sel{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
+.ball:is(.sel,:hover){--grow:calc(var(--d) * .11);animation:pulse 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.ball:is(.sel,:hover){animation:none;box-shadow:0 0 0 var(--grow) var(--c)}}
 .ball.miss{opacity:.3}
 .ball.far{opacity:.13}
 .map .react-flow__node.tucked{visibility:hidden!important;pointer-events:none!important}
@@ -334,7 +341,12 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tplDlg .tag{margin:0;color:var(--mute);font-size:var(--fs-keep)}
 .tplDlg .row{justify-content:flex-end}
 .tplDlg .row .btn{flex:none}
-.map .react-flow__node.selected .node{box-shadow:0 0 0 calc(1.5px*var(--k,1)) var(--accent)}
+.map .react-flow__node:is(.selected,.end,:hover) .node{--grow:calc(var(--d) * var(--ds,1) * .11);animation:pulse 1.2s ease-in-out infinite}
+.map[data-linking] .react-flow__node.selected:not(.end,:has(.react-flow__handle-right:hover)) .node{animation:none;box-shadow:none}
+.map .react-flow__node.selected .node:not(.hid){border-color:var(--c)}
+.map .react-flow__node:is(.selected,:hover) .node.hid{--c:var(--line)!important}
+@keyframes pulse{50%{box-shadow:0 0 0 var(--grow) var(--c)}}
+@keyframes pulse-hit{50%{box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
 .tip p{margin:0;font-size:10px;line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .empty{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
@@ -362,10 +374,13 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
 .map .react-flow__node.hit .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
-.map .react-flow__node.ghost,.ball.ghost{opacity:.6}
+.map .react-flow__node:is(.selected,:hover).hit .node{animation-name:pulse-hit}
+@media (prefers-reduced-motion:reduce){.map .react-flow__node:is(.selected,.end,:hover) .node{animation:none;box-shadow:0 0 0 var(--grow) var(--c)}.map .react-flow__node:is(.selected,:hover).hit .node{box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 /* 이웃 강조 */
 .map .react-flow__node.far{opacity:.13}
 .map .react-flow__edge.far{opacity:.1}
+.map :is(.react-flow__node,.react-flow__edge,.gname,.ball).aside{opacity:.35}
+.map[data-pending] .react-flow__node.aside:has(.react-flow__handle-right:hover){opacity:1}
 /* 주변만 보기 */
 #localBar .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .btn.on:not(:disabled){border-color:var(--accent);color:var(--accent)}

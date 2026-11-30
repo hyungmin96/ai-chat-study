@@ -213,7 +213,7 @@ function paint(saved, names) {
 const pale = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.65 + 255 * 0.35).toString(16).padStart(2, '0')).join('');
 const OPEN_AT = 220, SHUT_BELOW = 180;
 const DOT_ZOOM = 0.8;
-const dotScale = (zoom) => Math.max(1, DOT_ZOOM / zoom);
+const dotScale = (zoom) => Math.sqrt(Math.max(1, DOT_ZOOM / zoom));
 const overlapZoom = (dots) => {
   let most = 0;
   for (let i = 0; i < dots.length && most < DOT_ZOOM; i++) for (let j = i + 1; j < dots.length; j++) {
@@ -226,7 +226,7 @@ const opening = (frames, zoom, opened) => new Map(frames.map(({ name, rect, over
 const chain = (up, name) => { const out = []; for (let g = name; up.has(g); g = up.get(g)) out.unshift(g); return out; };
 const shutAt = (up, opened, forced, name) => chain(up, name).find((g) => !opened?.get(g) && !forced.has(g));
 const ballBase = (avg) => Math.max(36, Math.min(150, 54 + 60.8 * (avg - 1.4)));
-const ballSize = ({ base, l }, k) => Math.min(base * k, Math.max(28 * k, l));
+const ballSize = ({ base, l }, k) => Math.min(base * k, Math.max(28 * k, l)) / dotScale(1 / k);
 const nodeZoom = (now, sides) => Math.min(2, Math.max(now, 1, ...sides.map((side) => (OPEN_AT + 1) / side)));
 function merge(wires, keyOf) {
   const out = new Map();
@@ -541,12 +541,13 @@ function Mini({ dots }) {
   };
   const resize = (w, h) => setSize({ w: clamp(w, 120, 420), h: clamp(h, 80, 300) });
   const shown = { w: Math.min(size.w, pw - 28), h: Math.min(size.h, ph - 110) };
+  const px = Math.max(W / shown.w, H / shown.h);
   return (
     <Panel position="bottom-left" className="mini" style={{ width: shown.w, height: shown.h, bottom: pw < shown.w + 280 ? 56 : 0 }}>
       <svg viewBox={`${left} ${top} ${W} ${H}`} role="img" aria-label="지도 미니맵" onPointerDown={down}
         onPointerMove={(e) => { const g = grab.current; if (g) move({ x: g.x + (e.clientX - g.px) * g.k, y: g.y + (e.clientY - g.py) * g.k }); }}
         onLostPointerCapture={() => { grab.current = null; }}>
-        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={D / 2} style={{ fill: p.fill }} />)}
+        {dots.map((p, i) => <circle key={i} className="dot" cx={p.x} cy={p.y} r={p.ball ? Math.max(ballSize(p.ball, 1 / zoom) / 2, 3 * px) : D / 2} style={{ fill: p.fill }} />)}
         <path className="shade" d={`M${left - far} ${top - far}h${W + 2 * far}v${H + 2 * far}h${-W - 2 * far}zM${v.x} ${v.y}h${v.w}v${v.h}h${-v.w}z`} />
         <rect className="view-rect" x={v.x} y={v.y} width={v.w} height={v.h} />
       </svg>
@@ -1240,7 +1241,7 @@ function Bubble({ view, ctx }) {
   );
 }
 
-function NodePanel({ id, map, leave, mapOpen, folded, onFold, onWiki, onGo, onClose, onChanged }) {
+function NodePanel({ id, map, leave, folded, onFold, onWiki, onGo, onClose, onChanged }) {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState({ text: PANEL_TIP });
   const [view, setView] = useState(null);
@@ -1276,10 +1277,13 @@ function NodePanel({ id, map, leave, mapOpen, folded, onFold, onWiki, onGo, onCl
     return () => { stale = true; };
   }, [id, map]);
   const titleOf = (n) => map.nodes.find((x) => x.id === n)?.title;
-  const toggle = !mapOpen ? '패널 닫기' : folded ? '패널 펴기' : '패널 접기';
+  const toggle = folded ? '패널 펴기' : '패널 접기';
   return (
     <aside className={folded ? 'panel fold' : 'panel'} aria-label="지식 패널" {...wikiProps(onWiki)}>
-      <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={mapOpen ? !folded : undefined} onClick={mapOpen ? onFold : onClose}>{mapOpen ? CHAT_PANEL : XI}</button>
+      <div className="ptools">
+        <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={!folded} onClick={onFold}>{CHAT_PANEL}</button>
+        {!folded && <button className="x pbtn" id="pclose" aria-label="패널 닫기" title="패널 닫기" onClick={onClose}>{XI}</button>}
+      </div>
       <div className="pscroll" ref={scroll} tabIndex={-1} onScroll={watch}>
         <div className="ph">
           <h1><PlainField label="제목" value={titleOf(id)} ctx={ctx}
@@ -1332,10 +1336,11 @@ function Tree({ nodes, up, colorOf, picked, mask, still, onPick, onOpen, onMenu,
   );
 }
 
-const RAIL = 68, CHAT_RAIL = 48, MAP_NEED = 360, MAP_MIN = 240, MAP_FLOOR = 96, PANEL_MIN = 280, PANEL_RAIL = 52, CHAT_MIN = 200, PEEK_MIN = 320, TREE_SQUEEZED = 120;
+const RAIL = 68, CHAT_RAIL = 48, MAP_NEED = 360, MAP_MIN = 240, MAP_FLOOR = 96, PANEL_MIN = 280, PANEL_RAIL = 52, CHAT_MIN = 300, PEEK_MIN = 320, TREE_SQUEEZED = 120;
 function columns({ avail, mapOpen, peek, panelFolded, folded, wide, treeW, panelW, chatW }) {
   if (!mapOpen) {
     if (!peek) return { chat: avail, list: [avail] };
+    if (panelFolded) return { chat: avail - PANEL_RAIL, list: [PANEL_RAIL, avail - PANEL_RAIL] };
     const chat = Math.max(CHAT_MIN, Math.min(chatW, avail - 1 - PEEK_MIN));
     return { chat, list: [Math.max(0, avail - 1 - chat), 1, chat] };
   }
@@ -1459,6 +1464,12 @@ function App() {
   const [titleZoom, setTitleZoom] = useStored('titleZoom', 70);
   const [keyZoom, setKeyZoom] = useStored('keyZoom', 10);
   const [tuning, setTuning] = useState(false);
+  useEffect(() => {
+    if (!tuning) return undefined;
+    const away = (e) => { if (!e.target.closest('#layoutPanel,#layoutBtn')) setTuning(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [tuning]);
   const tuned = useRef([]);
   const tween = useRef(null);
   const [gliding, setGliding] = useState(false);
@@ -2480,7 +2491,7 @@ function App() {
                 {one && <button className="cut nopan" aria-label="선 삭제" title="선 삭제" onClick={() => cut([one])}
                   style={{ left: (at(one.source).x + at(one.target).x) / 2, top: (at(one.source).y + at(one.target).y) / 2 }}>{XI}</button>}
               </ViewportPortal>
-              {has && <Mini dots={Object.entries(pos).filter(([id]) => shows(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))} />}
+              {has && <Mini dots={balls.size ? [...balls.values()].map((b) => ({ x: b.x, y: b.y, ball: b, fill: colorOf(b.name) })) : Object.entries(pos).filter(([id]) => shows(id)).map(([id, p]) => ({ ...p, fill: fillOf(id) }))} />}
             </ReactFlow>
             {map && !has && (
               <div className="empty" id="empty">
@@ -2540,11 +2551,11 @@ function App() {
           </section>
         </>)}
         {paired && <Divider id="d4" label="지도와 지식 패널 폭 조절" dir={-1} width={() => cols.panel} onWidth={widenPanel} />}
-        {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} mapOpen={mapOpen} folded={mapOpen && panelFolded} onFold={foldPanel} onWiki={goWiki}
+        {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
           onGo={async (id) => { if (await showPanel(id)) select(id); }} onClose={() => showPanel(null)} onChanged={load} />}
-        {(mapOpen ? !folded : peeking) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
+        {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
           onWidth={(w) => (trading ? trade(w) : setChatW(clamp(w, CHAT_MIN - freed, chatMax - freed)))} />}
-        <section className={'chat' + (view === null ? ' blank' : '') + (!narrow && !folded && cols.chat < 280 ? ' slim' : '')} id="chat" ref={chatRef} aria-label="채팅">
+        <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">
           <div className="log" id="log" ref={logRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
             {view === null && <h1 className="hello">무엇이 궁금한가요?</h1>}
             {Object.entries(views).map(([v, items]) => (

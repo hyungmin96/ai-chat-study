@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 33,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -900,13 +900,28 @@
     {
       "event": "review-skipped",
       "iter": 33
+    },
+    {
+      "event": "improve",
+      "round": 31,
+      "items": "1 축소 시 노드·그룹 원 축소, 2 지도 버튼 회색 상자, 3 설정 팝업 바깥 닫기, 4 패널 X 상시, 5 미니맵 큰 원만, 6 채팅 최소 300px",
+      "after_iter": 33
+    },
+    {
+      "event": "skip",
+      "round": 31,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1795996709,
+  "updated": 1796002924,
   "gates": {
     "dev": {
-      "iter": 32,
-      "sid": "e06133e5-e5b3-4619-a315-d0164756874b"
+      "iter": 33,
+      "sid": "c6805ab2-18ef-416d-8a7d-84b2c869f5c0"
     },
     "tester": {
       "iter": 1,
@@ -1271,11 +1286,10 @@
       "T99"
     ]
   },
-  "round": 30,
-  "round_start": 32,
+  "round": 31,
+  "round_start": 33,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

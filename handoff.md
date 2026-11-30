@@ -1,21 +1,22 @@
-# Handoff (2026-11-30 11:05)
+# Handoff (2026-11-30 16:50)
 
 ## 목표
-특정 분야의 도메인 학습을 효율적으로 하는 Electron 채팅 + 지식 지도 앱. 이번 세션은 `/create ai-chat-study`로 개선 회차 31의 리뷰를 마침.
+특정 분야의 도메인 학습을 효율적으로 하는 Electron 채팅 + 지식 지도 앱. 이번 세션은 `/create ai-chat-study`로 개선 회차 33의 리뷰를 마침.
 
 ## 핵심 로직·결정
-- 회차 31 완료: 34 리뷰 24/26, T39·T120은 예외 처리(`docs/loop/overrides.md`). PASS 아님. tdd·analyst 생략
+- 회차 33 완료: 36 리뷰 22/24, T39·T120은 예외 처리(`docs/loop/overrides.md`). PASS 아님. tdd·analyst 생략
 - T39: update 27(`d4bb37a`)에서 지도 검색을 제목+본문으로 넓힌 뒤 케이스가 옛 동작을 기대. 앱은 그대로 둠
 - T120: 린트 '단언 없음', 실행은 통과
+- 리뷰 기록은 commit하지 않음(PASS가 아님)
 
 ## 수정한 주요 파일
-- `docs/loop/34-review.md`, `docs/loop/overrides.md`, `docs/loop/proxy.md`, `docs/loop/state.json` — 리뷰 기록. 앱 코드 변경 없음
+- `docs/loop/36-review.md`, `docs/loop/overrides.md`, `docs/loop/proxy.md`, `docs/loop/state.json`, `handoff.md` — 리뷰 기록. 앱 코드 변경 없음
 
 ## 남은 작업 (우선순위 순)
 1. [ ] T39 케이스 정리: 본문 검색 기대로 바꿀지 `## 제외`로 뺄지 (테스트 파일 수정은 사용자 결정)
-2. [ ] 검증 범위: 34-review.log의 `not ok` 65개 중 64개는 판정 대상 밖. 회차 31의 6개 항목은 전용 케이스 없음
+2. [ ] 회차 33 화면 확인과 남은 문제(`docs/loop/36-dev.md`)
 
-아래는 2026-11-29 handoff에서 옮긴 항목(이번 세션에서 상태 미확인)
+아래는 이전 handoff에서 옮긴 항목(이번 세션에서 상태 미확인)
 3. [ ] 답변지침 경계 2건 결정(`docs/2026-11-29-answer-guide.md`): 이유가 핵심인 규칙(TCP 3-way 등)도 이유를 뺄지(제안: 임의 약속만 설명 없이) / 항목별 속성이 여러 개인 단순 나열도 표를 뺄지
 4. [ ] 실제 질문 확인: TCP 3-way·OSI 7계층(도식), TCP·UDP 차이(표), 예/아니요, 단순 개념, 후속 질문
 5. [ ] `src/template-examples.json` 다시 받기(모델 호출 필요)

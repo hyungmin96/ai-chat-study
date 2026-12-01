@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#a6d96a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -65,13 +65,13 @@ button:disabled{cursor:not-allowed}
 .log{flex:1;overflow:auto;padding:8px max(16px,calc((100% - 720px)/2)) 24px}
 .view{display:flex;flex-direction:column;gap:18px}
 .turn{display:flex;flex-direction:column}
-.composer{padding:0 max(16px,calc((100% - 720px)/2)) 16px}
+.composer{display:flex;flex-direction:column;padding:0 max(16px,calc((100% - 720px)/2)) 16px}
 /* 빈 대화에서도 입력란은 하단, 인사말만 남은 공간 가운데 */
 .chat.blank .log{display:flex;flex-direction:column;justify-content:center}
 .hello{font-size:26px;margin:0;text-align:center}
 .open .hello{font-size:20px}
 .cbox{position:relative;background:var(--box);border:1px solid var(--line);border-radius:4px;padding:12px 12px 8px;display:flex;flex-direction:column;gap:6px}
-.cbox textarea{width:100%;background:none;border:0;outline:none;resize:none;min-height:44px;max-height:160px;padding:2px 6px;line-height:1.5}
+.cbox textarea{font-size:12px;width:100%;background:none;border:0;outline:none;resize:none;min-height:44px;max-height:160px;padding:2px 6px;line-height:1.5}
 textarea::placeholder,input::placeholder{color:var(--mute)}
 .under{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .send{width:24px;height:24px;padding:0;border-radius:var(--ctl);border:0;background:var(--pri);color:var(--pri-ink);display:grid;place-items:center}
@@ -98,6 +98,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .attPop .qr{width:128px;height:128px;align-self:center;image-rendering:pixelated}
 .attPop small{color:var(--mute);font-size:12px;text-align:center}
 .outside{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding-top:6px}
+.outside.tiny{order:-1;padding:0 0 4px}
+.outside .now{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:11px}
 .switch{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-keep)}
 .switch:hover{background:var(--hover)}
 .switch i{width:28px;height:16px;padding:2px;border-radius:8px;background:var(--sel)}
@@ -127,6 +129,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .md strong{font-weight:400;color:#fff}
 .md .term{background:rgba(217,119,87,.16);color:#fff;border-radius:4px;padding:1px 5px;-webkit-box-decoration-break:clone}
 .md .ask{font-size:13px;color:var(--pri)}
+.md.ai{font-size:13px;color:#cbcbcb}.md.ai :is(strong,.term){color:#e0e0e0}.md.ai h1{font-size:19px}.md.ai h2{font-size:17px}.md.ai :is(h3,h4){font-size:15px}.md.ai code{font-size:13px}
+.md .askBtn{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;vertical-align:top;cursor:pointer}
+.md .askBtn:hover{color:var(--ink);text-decoration:underline}
+.panel .tl .q:not(.memo),.panel .md :is(.askh,.ask){display:none}
 .md a{color:var(--accent)}
 .md code{background:var(--box);border-radius:4px;padding:1px 5px;font-size:var(--fs)}
 .md pre{overflow:auto;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:10px 12px}
@@ -202,6 +208,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tn.on{color:var(--accent)}
 .tn i,.gr .fold i{width:8px;height:8px;flex:none;border-radius:50%;background:var(--g,#dcdcdc)}
 .tn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn svg{width:14px;height:14px;stroke-width:1.5}
 .gr{display:flex;align-items:center}
 .tn.over,.tbody.over{outline:2px dashed var(--accent);outline-offset:-2px;background:#d9775722}
 .gr .fold{display:flex;align-items:center;width:24px;height:30px;flex:none;margin-right:-3px;padding:0 0 0 6px;border:0;background:none;border-radius:var(--ctl)}
@@ -236,22 +243,31 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map[data-alt] .react-flow__node .react-flow__handle-right{top:50%;right:50%;width:max(100%,calc(32px*var(--k,1)));height:auto;aspect-ratio:1;transform:translate(50%,-50%);opacity:0}
 .react-flow__edge-path{fill:none;stroke:var(--wire)}
 .react-flow__edge-path,.map .react-flow__connection-path{stroke-linecap:round;stroke-width:calc(1px*var(--k,1))}
+.map .react-flow__connection-path{stroke:var(--link)}
+.k-tier{--kc:var(--tier)}
+.k-flow{--kc:var(--flow)}
+.k-rel{--kc:var(--algo)}
+.k-vs{--kc:var(--vs)}
+.react-flow__edge .react-flow__edge-path{stroke:var(--kc,var(--wire));stroke-width:calc(1.2px*var(--k,1))}
+.react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(1.5px*var(--k,1));stroke-dasharray:calc(.6px*var(--k,1)) calc(3.4px*var(--k,1))}
+.react-flow__edge.k-vs .react-flow__edge-path{stroke-dasharray:calc(6px*var(--k,1)) calc(4px*var(--k,1))}
+:is(.react-flow__edge,.tie,.sample) .head{fill:var(--kc,var(--wire))}
+:is(.react-flow__edge,.tie,.sample) .head.ring{fill:var(--bg);stroke:var(--kc)}
+:is(.react-flow__edge,.tie,.sample) .vs rect{fill:var(--bg);stroke:var(--kc)}
+:is(.react-flow__edge,.tie,.sample) .vs path{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .react-flow__edge :is(.react-flow__edge-path,.head){opacity:.55}
-.react-flow__edge:is(.strong,.on,.sel,:hover) :is(.react-flow__edge-path,.head){opacity:1}
-.map .react-flow__edge .head{fill:var(--wire)}
-.map .react-flow__edge.link:not(.attach,.sel) .head{fill:var(--link)}
+.react-flow__edge.k-tier :is(.react-flow__edge-path,.head){opacity:.8}
+.react-flow__edge.k-vs .react-flow__edge-path,.react-flow__edge.k-flow :is(.react-flow__edge-path,.head){opacity:1}
+.react-flow__edge:is(.strong,.on,.sel,.run,:hover) :is(.react-flow__edge-path,.head){opacity:1}
+.map .react-flow__edge.sel{--kc:var(--accent)}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
 .map .react-flow__edge{cursor:pointer}
 .map .react-flow__edge-interaction{stroke-width:calc(18px*var(--k,1))}
-.react-flow__edge.link .react-flow__edge-path,.map .react-flow__connection-path{stroke:var(--link)}
-.react-flow__edge.link.algo .react-flow__edge-path{stroke:var(--algo);stroke-width:calc(1.5px*var(--k,1));stroke-dasharray:calc(.6px*var(--k,1)) calc(3.4px*var(--k,1))}
-.react-flow__edge.link .react-flow__edge-textwrapper{opacity:.4}
-.react-flow__edge.link:is(.strong,:hover) .react-flow__edge-textwrapper{opacity:1}
-.map .react-flow__edge.attach:not(.sel) .react-flow__edge-path{stroke:var(--wire)}
-.react-flow__edge-textwrapper>*{transform-box:fill-box;transform-origin:center;scale:var(--k,1)}
-.map .react-flow__edge.sel .react-flow__edge-path{stroke:var(--accent)}
-.map .react-flow__edge.sel .head{fill:var(--accent)}
-.map .react-flow__edge.algo.balled{cursor:default;pointer-events:none}
+.edgeName{position:absolute;top:0;left:0;z-index:-1;pointer-events:all;cursor:pointer;white-space:nowrap;color:var(--ink);font-size:11px;opacity:.4}
+.edgeName:is(.strong,:hover){opacity:1}
+.edgeName:is(.far,.dim){opacity:.05}
+.edgeName.aside{opacity:.14}
+.edgeName[data-covered]:not(.strong){visibility:hidden}
 .cut{position:absolute;z-index:1001;display:flex;gap:2px;padding:3px;border:1px solid var(--accent);border-radius:20px;background:var(--deep);pointer-events:all;transform:translate(-50%,-50%) scale(var(--k,1)) translateY(calc(-50% - 14px))}
 .cut button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;color:var(--accent);font-size:16px;line-height:1}
 .cut button:hover{background:var(--hover)}
@@ -259,6 +275,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 지식은 점(--d 지름, --c 색), 제목은 점 아래. 테두리·누름 영역(32px)·제목 최소 크기는 화면 기준 */
 .node{--dot:max(min(var(--low,1e6),max(var(--ds,1),min(var(--want,1),var(--room,1e6)))),var(--floor,0));position:relative;display:block;width:calc(var(--d) * var(--dot));height:calc(var(--d) * var(--dot));padding:0;background:var(--c);border:0;border-radius:50%}
 .node::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,calc(32px*var(--k,1)));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+.node .book{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--bg);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;scale:.95}
 .node .lbl{position:absolute;top:calc(100% + 3px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;width:max-content;max-width:12em;color:#9b9994;font-size:max(13px,calc(11px*var(--k,1)));line-height:1.3;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
 .node b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:400}
 .node small{font-size:.9em;color:var(--mute)}
@@ -266,7 +283,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__node.key small{font-size:max(.9em,calc(11px*var(--k,1)))}
 /* 덧붙임 버튼(제목 길이)과 펼친 문답. 펼친 동안에는 제목이 흐려지지 않고 다른 노드 위에 놓인다 */
 .map .react-flow__node.weak:not(.selected,.hit,.tsel) .node:not(:focus-visible){outline:calc(2.5px*var(--k,1)) dotted var(--weak);outline-offset:0}
-.node.hid{background:var(--bg);border:calc(1.5px*var(--k,1)) dashed var(--accent)}
+.node.hid{--halo:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--bg);border:calc(1.5px*var(--k,1)) dashed var(--accent)}
 .node.hid b{font-size:1.6em;color:var(--accent)}
 .node .t{position:absolute;inset:0;width:100%;padding:0;border:0;border-radius:50%;background:none}
 .node .g{position:absolute;top:calc(100% + max(13px,11px*var(--k,1))*4);left:50%;transform:translateX(-50%);display:flex;gap:6px}
@@ -278,42 +295,57 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .practice{position:absolute;left:10px;top:50px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:4px 4px 4px 14px;background:var(--box);border:1px solid var(--accent);border-radius:var(--node);z-index:3;-webkit-app-region:no-drag}
 .gname{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;color:var(--g);opacity:.8;font-size:calc(13px*var(--k,1));pointer-events:none}
 .gname.far{opacity:.35}
-.area{position:absolute;translate:-50% -50%;border:calc(1px*var(--k,1)) dashed color-mix(in srgb,var(--g) 35%,transparent);border-radius:50%;background:color-mix(in srgb,var(--g) 7%,transparent);pointer-events:none}
-.area span{position:absolute;bottom:calc(100% + 2px*var(--k,1));left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--g);font-size:calc(13px*var(--k,1))}
-.area:is(.far,.aside){opacity:.35}
-.ball{position:absolute;translate:-50% -50%;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--c) 10%,transparent);pointer-events:all;cursor:grab;touch-action:none}
-.ball svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.ball .spoke{stroke:var(--wire);stroke-width:calc(1px*var(--k,1));opacity:.25}
-.ball .tie path:not(.head){fill:none;stroke:var(--wire);stroke-width:calc(1px*var(--k,1));stroke-linecap:round;opacity:.4}
-.ball .tie.named path:not(.head){stroke:var(--link)}
-.ball .tie .head{fill:var(--wire);opacity:var(--head)}
-.ball .tie.named .head{fill:var(--link)}
-.ball .bit{stroke:var(--bg);stroke-width:calc(2px*var(--k,1));paint-order:stroke}
-.ball .knot{stroke-width:calc(6px*var(--k,1));stroke-opacity:.3;paint-order:stroke}
-.ball .lbl,.hub .lbl{position:absolute;top:calc(100% + 4px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:calc(13px*var(--k,1));line-height:1.35;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
+.ball{position:absolute;translate:-50% -50%;padding:0;border:0;border-radius:50%;background:var(--c);box-shadow:0 0 0 calc(4px*var(--k,1)) color-mix(in srgb,var(--c) 30%,transparent);pointer-events:all;cursor:grab;touch-action:none}
+.ball .lbl{position:absolute;top:calc(100% + 4px*var(--k,1));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:calc(13px*var(--k,1));line-height:1.35;white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}
 .ball::before,.hub::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,calc(28px*var(--k,1)));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
 .ball:hover{z-index:1}
-.ball.sel{box-shadow:0 0 0 calc(2px*var(--k,1)) var(--c)}
+.ball.sel{box-shadow:0 0 0 calc(2px*var(--k,1)) var(--bg),0 0 0 calc(4px*var(--k,1)) var(--ink)}
 .ball.miss{opacity:.3}
 .ball.far{opacity:.13}
 .spokes{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
 .spokes line{stroke:var(--wire);stroke-width:calc(1px*var(--k,1));opacity:.25}
 .hub{position:absolute;translate:-50% -50%;width:calc(var(--hub,40) * 1px);height:calc(var(--hub,40) * 1px);padding:0;border:0;border-radius:50%;background:var(--c);box-shadow:0 0 0 calc(4px*var(--k,1)) color-mix(in srgb,var(--c) 30%,transparent);pointer-events:all;cursor:grab;touch-action:none}
-.hub .lbl{color:var(--c)}
 :is(.hub,.spokes g).miss{opacity:.3}
 :is(.hub,.spokes g).far{opacity:.13}
 .map .react-flow__node.tucked{visibility:hidden!important;pointer-events:none!important}
-.faded .react-flow__node:not(.key) .lbl,.keyfaded .node .lbl,.keyfaded .gname,.keyfaded .ball .lbl,.keyfaded .hub .lbl{opacity:0;pointer-events:none}
-.faded .react-flow__node:is(:hover,.front,.selected,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl,.faded .hub:is(:hover,:focus-visible) .lbl,.keyfaded .ball.top .lbl{opacity:1}
-#layoutPanel{position:absolute;right:14px;top:44px;z-index:6;width:250px;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
+.map .react-flow__node.mini,.map .react-flow__node.mini *{pointer-events:none!important}
+.map .react-flow__edge.balled,.map .react-flow__edge.balled *{cursor:default;pointer-events:none!important}
+.map .react-flow__node.mini .node{width:calc(5px*var(--k,1));height:calc(5px*var(--k,1));opacity:.35;box-shadow:none;outline:none}
+.map .react-flow__node.mini :is(.lbl,.book){display:none}
+.faded .react-flow__node:not(.key) .lbl,.keyfaded .node .lbl,.keyfaded .gname,.keyfaded .ball .lbl{opacity:0;pointer-events:none}
+.faded .react-flow__node:is(:hover,.front,.selected,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl,.keyfaded .ball.top .lbl{opacity:1}
+#layoutPanel{position:absolute;right:14px;top:44px;z-index:6;width:250px;max-height:calc(100% - 56px);overflow-y:auto;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
 #layoutPanel label{display:grid;grid-template-columns:1fr auto;gap:2px}
 #layoutPanel input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
 #layoutPanel small{color:var(--mute)}
-.react-flow__edge-text{fill:var(--ink);font-size:12px}
-.react-flow__edge-textbg{fill:var(--bg)}
+.sheet{position:absolute;right:14px;top:44px;z-index:6;width:230px;max-height:calc(100% - 52px);overflow:auto;display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:13px;-webkit-app-region:no-drag}
+.sheet>:is(div,label){display:flex;flex:none;align-items:center;gap:10px;min-height:36px;padding:0 8px}
+.sheet input{margin:0;accent-color:var(--accent)}
+.sheet h5{margin:4px 8px 0;font-size:12px;font-weight:400;color:var(--mute)}
+.sheet h5~h5{border-top:1px solid var(--line);padding-top:8px}
+#legend label{justify-content:space-between;margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
+#filter label{cursor:pointer;border-radius:var(--ctl)}
+#filter label:hover{background:var(--hover)}
+#filter label>svg:not(.sample){width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#filter .btn{flex:none;margin-top:4px}
+svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1}
+.sample .line{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round}
+.sample.k-rel .line{stroke-width:1.5;stroke-dasharray:.6 3.4}
+.sample.k-vs .line{stroke-dasharray:6 4}
 /* 위 왼쪽의 선택 줄·바꾸기 줄·복습 상태 줄은 겹치지 않게 세로로 쌓는다 */
 .bars{position:absolute;left:10px;right:14px;top:50px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:3;pointer-events:none}
 .bars>.practice{position:static;max-width:100%;pointer-events:auto}
+.selbox{position:absolute;z-index:7;display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:max-content;max-width:calc(100% - 24px);-webkit-app-region:no-drag}
+.selbox>span{padding:0 6px;color:var(--mute);font-size:11px}
+.selbox>div{display:flex;flex-wrap:wrap;gap:2px;max-width:100%;padding:4px;background:var(--box);border-radius:var(--ctl);box-shadow:0 8px 24px #0008}
+.selbox .btn{border:0;background:none}
+.selbox .btn:hover:not(:disabled){background:var(--hover)}
+.newAt{position:absolute;z-index:4;translate:-50% -50%;display:flex;align-items:center;gap:4px;padding:3px 8px;background:var(--deep);border:1px solid #ffe9a8;border-radius:999px;color:#ffe9a8;pointer-events:none}
+.newAt i{display:inline-block;font-style:normal}
+@media (prefers-reduced-motion:no-preference){
+.map .react-flow__node.born .node{animation:born 2s ease-out both}
+}
+@keyframes born{0%{opacity:.1}60%,100%{opacity:1}}
 .toast{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;background:var(--deep);border:1px solid var(--line);border-radius:var(--input-r);z-index:3;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
 .toast.err{background:var(--toast-err);border-color:var(--toast-err);color:var(--toast-err-ink)}
 .page .toast{position:fixed}
@@ -328,6 +360,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .pop form{display:flex;align-items:flex-end;gap:6px;padding:4px}
 .pop .f input{height:36px;width:180px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--ctl);padding:0 10px}
 .pop .btn{min-height:36px}
+.pop p{margin:0;max-width:240px;padding:4px 10px;font-size:12px;color:var(--mute)}
+#linkType>button{display:flex;align-items:center;gap:10px}
 .pop :is(#linkName form,#titleForm){flex-direction:column;align-items:stretch;gap:8px;min-width:220px}
 .dlg{width:min(380px,calc(100% - 32px));padding:20px;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:var(--r)}
 .dlg::backdrop{background:#000a}
@@ -356,9 +390,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tplDlg .tag{margin:0;color:var(--mute);font-size:var(--fs-keep)}
 .tplDlg .row{justify-content:flex-end}
 .tplDlg .row .btn{flex:none}
-.map .react-flow__node:is(.selected,.end,:hover) .node:not(.hid)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--c);animation:grow 1.2s ease-in-out infinite}
-.map .react-flow__node:is(.selected,.end,:hover) .node.hid{animation:grow 1.2s ease-in-out infinite}
-@keyframes grow{50%{scale:1.22}}
+.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node{--grow:calc(var(--d) * var(--dot) * (.11 + .03 * var(--fx,0)) + max(0px,9px * var(--k,1) - 8px) * var(--fx,0))}
+.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node:not(.hid)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--c);animation:grow 1.2s ease-in-out infinite}
+.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:grow 1.2s ease-in-out infinite}
+@keyframes grow{50%{box-shadow:0 0 0 var(--grow) var(--halo,var(--c))}}
 .map[data-linking] .react-flow__node.selected:not(.end,:has(.react-flow__handle-right:hover)) .node,.map[data-linking] .react-flow__node.selected:not(.end,:has(.react-flow__handle-right:hover)) .node::after{animation:none;box-shadow:none;content:none}
 @keyframes pulse-hit{50%{box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
@@ -370,9 +405,10 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .chips button{border:1px solid var(--line);background:var(--box);border-radius:var(--ctl);min-height:40px;padding:0 14px;font-size:var(--fs)}
 .bar{position:absolute;top:4px;right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;align-items:center;z-index:4}
 .bar>*{-webkit-app-region:no-drag}
-#mapbar{gap:0;background:#3d3d3d;border-radius:var(--ctl)}
-#mapbar>:is(.ib,.x){color:var(--ink)}
-#mapbar>:is(.ib,.x):hover:not(:disabled){background:#4c4c4c}
+#mapbar{gap:0;background:var(--side);border-radius:var(--ctl)}
+#mapbar>:is(.ib,.x){color:var(--mute)}
+#mapbar>#filterBtn.narrowed{color:var(--accent)}
+#mapbar>:is(.ib,.x):hover:not(:disabled){background:var(--hover)}
 /* 아이콘 버튼: 닫기처럼 테두리·바탕 없이. 설명은 마우스를 올리면 바로 */
 .ib{position:relative;display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0;border:0;background:none;border-radius:var(--ctl);color:var(--mute)}
 .ib:hover:not(:disabled){background:var(--hover)}
@@ -388,18 +424,19 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
 .map .react-flow__node.hit .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
-.map .react-flow__node:is(.selected,.end,:hover).hit .node{--grow:calc(var(--d) * var(--dot) * .11);animation:pulse-hit 1.2s ease-in-out infinite}
+.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:pulse-hit 1.2s ease-in-out infinite}
 .map .react-flow__node.hit .node:not(.hid)::after{content:none}
-@media (prefers-reduced-motion:reduce){.map .react-flow__node:is(.selected,.end,:hover) .node::after,.map .react-flow__node:is(.selected,.end,:hover) .node.hid{animation:none;scale:1.22}.map .react-flow__node:is(.selected,.end,:hover).hit .node{animation:none;box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
+@media (prefers-reduced-motion:reduce){.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node::after,.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:none;box-shadow:0 0 0 var(--grow) var(--halo,var(--c))}.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:none;box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 /* 이웃 강조 */
 .map .react-flow__node.far{opacity:.13}
 .map .react-flow__edge.far{opacity:.1}
 .map .react-flow__edge.far.faint{opacity:.04}
 .map :is(.react-flow__node,.react-flow__edge,.gname,.ball,.hub,.spokes g).aside{opacity:.35}
-.map:is(.zmid,.zfar) .react-flow__edge:not(.algo,.strong,.on,.sel,:hover) .react-flow__edge-path{opacity:.4}
-.map:is(.zmid,.zfar) .react-flow__edge:not(.algo,.strong,.on,.sel,:hover) .head{opacity:var(--head)}
-.map.zfar .react-flow__edge:is(:not(.link),.attach):not(.strong,.on,.sel,:hover) .react-flow__edge-path{opacity:.5}
-.map.zfar :is(.spokes line,.ball .spoke,.ball .tie:not(.named) path:not(.head)){opacity:.5}
+.map :is(.react-flow__node,.react-flow__edge,.ball,.hub,.spokes g).dim:not(.end,.front){opacity:.13}
+.map:is(.zmid,.zfar) .react-flow__edge:not(.algo,.strong,.on,.sel,.run,:hover) .react-flow__edge-path{opacity:.4}
+.map:is(.zmid,.zfar) .react-flow__edge:not(.algo,.strong,.on,.sel,.run,:hover) .head{opacity:var(--head)}
+.map.zfar .react-flow__edge.attach:not(.strong,.on,.sel,.run,:hover) .react-flow__edge-path{opacity:.5}
+.map.zfar .spokes line{opacity:.5}
 .map.zfar :where(.node:not(.hid)){box-shadow:0 0 0 calc(1px*var(--k,1)) var(--bg)}
 .map.zfar .react-flow__node.weak:not(.selected,.hit,.tsel) .node:not(:focus-visible){outline:none}
 .map.zfar .react-flow__node.weak .node:not(.hid),.map.zfar .react-flow__node.weak .node:not(.hid)::after{background:var(--weak)}
@@ -407,14 +444,14 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 /* 주변만 보기 */
 #localBar .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .btn.on:not(:disabled){border-color:var(--accent);color:var(--accent)}
-.zoom{position:absolute;right:14px;bottom:14px;z-index:4;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
+.zoom{zoom:.9;position:absolute;right:15.6px;bottom:15.6px;z-index:4;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;background:var(--box);border:1px solid var(--line);border-radius:var(--ctl);padding:1px 6px;max-width:calc(100% - 28px)}
 .zoom button{flex:none;width:28px;height:28px;padding:0;line-height:1;border:0;background:none;border-radius:4px;font-size:19px}
 .zoom button:hover{background:var(--hover)}
 .zoom input{width:100px;min-width:40px;flex:0 1 100px;height:18px;margin:0;appearance:none;background:none;cursor:pointer}
 .zoom input::-webkit-slider-runnable-track{height:2px;background:var(--ink)}
 .zoom input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;background:var(--ink)}
 .zoom #zAll{width:auto;padding:0 8px;font-size:var(--fs);color:var(--accent);white-space:nowrap}
-.zoom output{width:48px;text-align:right;font-size:var(--fs);font-variant-numeric:tabular-nums}
+.zoom #zPct{width:40px;font-size:var(--fs);font-variant-numeric:tabular-nums}
 .x{width:36px;height:36px;flex:none;border:0;background:none;border-radius:var(--ctl);color:var(--mute);display:grid;place-items:center}
 .x:hover{background:var(--hover)}
 .x:disabled{background:none;opacity:.4}
@@ -509,28 +546,28 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .pbtn{--mute:#a0a0a0;--hover:#3b3b3b;position:relative;z-index:10;-webkit-app-region:no-drag}
 .panel.fold .ptools{margin:4px 0 0}
 .pscroll{flex:1;overflow:auto;padding:4px 18px 32px}
-.ph{display:flex;align-items:flex-start;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--divider)}
+.ph{display:flex;align-items:flex-start;gap:8px;padding-bottom:3px;border-bottom:1px solid var(--divider)}
 .ph h1{flex:1;min-width:0;margin:0;font-size:19px;font-weight:500}
 .panel .ed{display:block;padding:2px 8px;margin:0 -8px;border-radius:6px;cursor:text;outline:0;overflow-wrap:anywhere}
 .panel .ed:hover{background:#ffffff08}
 .panel .ed:focus-within{background:#ffffff0d}
+.panel.draft .ph .ed:empty::before{content:'제목';color:var(--mute)}
+.panel.draft .ProseMirror>p:only-child:has(>br:only-child)::before{content:'내용을 마크다운으로 써 보세요';color:var(--mute);float:left;height:0}
 .panel span.ed{white-space:pre-wrap}
-.panel .status{min-height:20px;margin:6px 0 0;color:var(--mute);font-size:12px}
+.panel .status{margin:0;color:var(--mute);font-size:12px;line-height:14px}
 .panel .status.err{color:var(--weak)}
 .pscroll>.tl{padding:0;overflow:visible;gap:0}
 .pscroll>.tl>li{padding:12px 0;border-bottom:1px solid var(--divider)}
-.pscroll>.tl>li.subhead{padding:2px 0;border-top:0}
 .pscroll>.tl>li:last-child{border-bottom:0}
-.pscroll>.tl:has(+.att)>li:last-child{border-bottom:1px solid var(--divider)}
 .pscroll>.tl>li>.q{color:var(--accent);font-weight:500}
 .pscroll>small.meta,.pscroll>.tl>li>small.meta{display:block;color:var(--mute);font-size:12px}
 .pscroll>.tl>li>.meta::before{content:none}
 .pscroll>.tl>li>.a{margin-top:4px;padding:2px 8px;line-height:1.7;overflow-wrap:anywhere}
-.pscroll>.tl .sub{font-size:14px;font-weight:400}
-.pscroll>.tl .sub span{color:var(--mute)}
 .pscroll>.tl>li .md :is(p,ul,ol){margin:6px 0}
+.pscroll>.tl>li:first-child{padding-top:4px}
+.pscroll>.tl>li:first-child>.a{margin-top:0}
+.pscroll>.tl>li:first-child .md>:is(p,ul,ol):first-child{margin-top:4px}
 .pscroll>.tl>li .md :is(h1,h2,h3){margin:8px 0 4px;font-size:16px}
-.panel .attBox .tl{padding:12px 14px;overflow:visible}
 .panel .ProseMirror{outline:0;white-space:pre-wrap;word-wrap:break-word}
 .panel .ProseMirror-selectednode{outline:2px solid var(--accent)}
 .panel .ProseMirror :is(li,td,th)>p{margin:0}
@@ -544,10 +581,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .panel .md pre{background:var(--pre);border:1px solid var(--divider);border-radius:8px;padding:10px 12px;overflow:auto;font:12.5px/1.6 Menlo,monospace}
 .panel .md pre code{background:none;padding:0}
 .panel .md a{color:var(--link);text-decoration:underline}
-.panel .rel{flex-direction:row;flex-wrap:wrap;gap:6px}
-.panel .rel small{width:100%}
-.panel .rel button{width:auto;max-width:100%;min-height:0;border-radius:999px;padding:3px 12px;background:var(--box)}
-.panel .rel button:hover:not(:disabled){background:var(--hover)}
 .bubble{position:fixed;z-index:20;display:flex;flex-direction:column;gap:4px;padding:4px;background:var(--bubble);border:1px solid var(--bubble-line);border-radius:10px;box-shadow:0 8px 24px #0008;color:var(--bubble-ink);-webkit-app-region:no-drag}
 .bubble :is(div,form){display:flex;gap:2px;align-items:center}
 .bubble button{display:grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border:0;background:none;border-radius:var(--ctl)}
@@ -592,8 +625,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .nf>p{margin:0}
 .nf .foot{display:flex;flex-direction:row-reverse;gap:8px;padding-top:12px;border-top:1px solid var(--divider)}
 .nf .foot .btn{min-width:84px}
-.dlg.noteDlg{width:min(520px,calc(100% - 32px));padding:22px 24px;background:#242424;border-radius:14px}
-.noteDlg h2{margin-bottom:14px}
 dialog{-webkit-app-region:no-drag}
 @media(max-width:760px){
  .app,.app.min{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -617,4 +648,4 @@ dialog{-webkit-app-region:no-drag}
  .zoom button,.send,.mic,.tool,.x,.cardrow .x:not(:disabled){min-width:44px;min-height:44px}.btn,.cb>button,.chips button,.switch,.tplBtn,.savedAt{min-height:44px}
  .tplDlg .tplBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 }
-@media(prefers-reduced-motion:no-preference){.node,.item,.fld :is(input,textarea){transition:background .15s,border-color .15s}.node .lbl,.gname,.ball .lbl,.hub .lbl{transition:opacity .2s}}
+@media(prefers-reduced-motion:no-preference){.node,.item,.fld :is(input,textarea){transition:background .15s,border-color .15s}.node .lbl,.gname,.ball .lbl{transition:opacity .2s}}

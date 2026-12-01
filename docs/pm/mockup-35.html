@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>목업 35 · 의미·맥락 관계 연결</title>
+<style>
+:root{--bg:#191919;--side:#303030;--tree:#202020;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--accent:#d97757;--err:#d99484;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--link:#4da3ff;--panel:#252525;--panel-ink:#cfcfcf;--panel-acc:#f0946f;--flow:#4da3ff;--solve:#e7b55a;--vs:#c9a6f0;--case:#7fd0a8;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.55 var(--font);display:flex;flex-direction:column;overflow:hidden}
+b,h2,h3,strong{font-weight:400}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:32px;padding:0 12px;border:1px solid var(--line);background:transparent;border-radius:6px}
+button:hover{background:var(--hover)}
+button:disabled{cursor:not-allowed;color:var(--mute);background:var(--box);border-color:var(--box)}
+button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+button.pri:disabled{background:var(--box);border-color:var(--box);color:var(--mute)}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--panel-acc)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],textarea,select{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 14px;width:100%}
+input[type=text]:hover,textarea:hover,select:hover{border-color:var(--mute)}
+input[type=text]:focus,textarea:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px #d9775740}
+textarea{resize:none;line-height:1.6;min-height:70px;max-height:160px;field-sizing:content}
+#mock{background:#2c2a24;border-bottom:1px solid #f0b44c;padding:6px 12px;font-size:13px;max-height:45vh;overflow:auto}
+#mock summary{cursor:pointer}
+#variants{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 16px;margin:8px 0}
+#variants div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#variants span{width:100%;color:#f0b44c}
+#variants button{min-height:28px;font-size:12px;padding:0 8px}
+.app{flex:1;display:grid;grid-template-columns:68px 52px minmax(0,1fr) 380px 320px;min-height:0}
+.side{background:var(--side);display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:40px;color:var(--mute);font-size:11px}
+.side i,.tree i{width:36px;height:36px;display:grid;place-items:center;font-style:normal}
+.tree{background:var(--tree);display:flex;flex-direction:column;align-items:center;padding-top:4px;color:var(--mute)}
+svg.ic{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.map{display:flex;flex-direction:column;overflow:hidden}
+#stage{position:relative;flex:1;min-height:0}
+#svg{position:absolute;inset:0;width:100%;height:100%}
+.top{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:8px}
+#filter{display:flex;flex-wrap:wrap;gap:4px}
+#filter button{background:var(--bg);font-size:12px;min-height:28px}
+#openQueue{background:var(--bg);white-space:nowrap;border-color:var(--accent)}
+#openQueue em{font-style:normal;background:var(--accent);color:#1b0f09;border-radius:10px;padding:0 7px;margin-left:4px}
+#legend{display:flex;flex-wrap:wrap;gap:2px 12px;border-top:1px solid var(--divider);padding:6px 10px;font-size:11px;color:var(--mute)}
+#legend div{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#bars{position:absolute;left:0;right:0;bottom:8px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;z-index:3}
+.barx{display:flex;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;background:var(--box);border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:nowrap}
+.cut{position:absolute;display:flex;gap:2px;padding:3px;border:1px solid var(--accent);border-radius:20px;background:var(--deep);transform:translate(-50%,-130%);z-index:2}
+.cut button{border:0;border-radius:20px;color:var(--panel-acc);font-size:12px;min-height:28px;padding:0 9px}
+g.nd{cursor:pointer}
+g.nd text{fill:#9b9994;font-size:12px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+g.nd.sel text{fill:var(--ink)}
+g.nd.sel>circle.dot{stroke:var(--accent);stroke-width:3}
+g.nd.multi>circle.dot{stroke:#fff;stroke-width:2;stroke-dasharray:3 2}
+g.nd.pick>circle.dot{stroke:var(--link);stroke-width:3}
+g.nd .plus{opacity:0}
+g.nd:hover .plus,g.nd:focus-within .plus,g.nd.pick .plus{opacity:1}
+.dim{opacity:.12}
+g.ed{cursor:pointer}
+g.ed:focus{outline:0}
+g.ed:focus-visible path.line{stroke-width:3}
+g.ed.sel path.line{stroke-width:3}
+.panel{background:var(--panel);color:var(--panel-ink);border-left:1px solid var(--divider);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--divider)}
+.scroll{overflow:auto;padding:12px 16px 24px;flex:1}
+h2{font-size:20px;margin:0 0 4px;color:var(--ink)}
+.meta{font-size:12px;color:var(--mute)}
+.q{border-top:1px solid var(--divider);padding:10px 0}
+.q h3{margin:0 0 4px;font-size:13px;color:var(--panel-acc);display:flex;justify-content:space-between;align-items:center}
+.relrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.pill{border-radius:20px;font-size:13px;min-height:28px}
+.chip{font-size:11px;border:1px solid currentColor;border-radius:5px;padding:0 6px;white-space:nowrap}
+.none{color:#777;font-size:13px}
+.basis{font-size:12px;color:var(--mute);width:100%}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#2b2b2b}
+.card.cur{border-color:var(--accent)}
+.card .pair{color:var(--ink);cursor:pointer;background:none;border:0;text-align:left;padding:0;width:100%;min-height:28px}
+.card .why{font-size:13px;margin:6px 0}
+.conf{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.conf i{flex:1;height:4px;background:var(--deep);border-radius:2px;overflow:hidden}
+.conf i b{display:block;height:100%;background:var(--ok)}
+.conf.low i b{background:var(--solve)}
+.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;border-top:1px solid var(--divider);padding-top:8px}
+.warn{font-size:12px;color:var(--solve);margin:4px 0}
+.bad{font-size:12px;color:var(--err);margin:4px 0}
+.chat{border-left:1px solid var(--divider);display:flex;flex-direction:column;padding:16px 12px 56px;gap:10px;min-height:0}
+.log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.me{align-self:flex-end;max-width:85%;background:var(--box);border-radius:12px;padding:10px 16px}
+.cbox{background:var(--box);border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.sw{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;color:var(--mute);min-height:32px;cursor:pointer}
+.sw input{appearance:none;width:30px;height:18px;border-radius:9px;background:var(--line);position:relative;margin:0;cursor:pointer}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw input:checked{background:var(--accent)}
+.sw input:checked::after{left:14px}
+dialog{background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:420px;max-width:92vw;padding:20px}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:16px;margin-bottom:12px}
+dialog label{display:block;font-size:13px;margin-top:10px}
+dialog footer{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:8px 14px;display:flex;gap:10px;align-items:center;z-index:9}
+@media(max-width:1100px){.app{grid-template-columns:0 0 minmax(0,1fr) 340px 0}.side,.tree,.chat{overflow:hidden;padding:0;border:0}}
+@media(max-width:760px){body{overflow:auto}.app{grid-template-columns:1fr;grid-auto-rows:minmax(420px,auto)}.side,.tree{display:none}.chat{padding:12px}button{min-height:44px}}
+@media(prefers-reduced-motion:no-preference){.pv{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.4}}}
+</style>
+</head>
+<body>
+<details id="mock" data-cid-skip open>
+ <summary>목업: 여기서는 AI 호출·저장이 일어나지 않는다 · 지식·추천·신뢰도는 모두 <b>예시</b> · 새로고침하면 처음으로 (접기/펴기)</summary>
+ <div>아직 <b>미정</b>인 7개를 바꿔 가며 비교해 줘. 처음 켜진 모양은 보여 주기용이고 결정이 아니야. 누른 것만 "고름"이 돼.</div>
+ <div id="variants"></div>
+ <button id="copy" type="button">고른 안 복사</button> <label><input type="checkbox" id="failMode"> 추천 실패 상황 보기</label> <button id="reset" type="button">처음으로</button>
+ <textarea id="out" readonly hidden aria-label="고른 안"></textarea>
+</details>
+<div class="app">
+ <aside class="side" data-cid="side.menu" aria-label="메뉴"><i><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 8l8 8"/></svg></i></aside>
+ <aside class="tree" data-cid="tree.area" aria-label="지식 트리"><i><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></i></aside>
+ <section class="map" id="map" data-cid="map.canvas" aria-label="지식 지도">
+  <div class="top"><div id="filter" data-cid="map.filter" role="group" aria-label="의미별 보기"></div><button id="openQueue" data-cid="map.suggest-open"></button></div>
+  <div id="stage"><svg id="svg"></svg><div id="cut"></div><div id="bars"></div></div>
+  <div id="legend" data-cid="map.legend"></div>
+ </section>
+ <aside class="panel" data-cid="panel.area" aria-label="지식 패널"><div class="tabs" data-cid="panel.tabs"><button id="tabNode">지식</button><button id="tabQueue">AI 관계 추천</button></div><div class="scroll" id="panel"></div></aside>
+ <section class="chat" data-cid="chat.area" aria-label="채팅">
+  <div class="log"><div class="me" data-cid="chat.question">무료 반품 정책은 왜 이탈을 줄여?</div><div data-cid="chat.answer">반품 비용 부담을 없애면 첫 구매의 위험이 낮아지고, 불만이 이탈로 이어지기 전에 해소돼. <span class="meta">(예시 답)</span></div><div><button id="save" data-cid="chat.save">지식으로 저장</button></div></div>
+  <div class="cbox">
+   <textarea data-cid="chat.input" aria-label="질문" placeholder="무엇이 궁금한가요?" rows="2"></textarea>
+   <label class="sw" data-cid="chat.auto-parent">상위 자동 연결<input type="checkbox" role="switch" id="autoParent"></label>
+   <label class="sw" data-cid="chat.auto-suggest" id="autoSuggestRow">저장하면 관계 추천<input type="checkbox" role="switch" id="autoSuggest"></label>
+  </div>
+ </section>
+</div>
+<dialog id="dlg" data-cid="relation.dialog" aria-labelledby="dlgTitle"></dialog>
+<div id="toast" role="status" data-cid="map.toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MEAN={flow:['업무 흐름','응용','--flow'],solve:['문제→해결','응용','--solve'],vs:['비교·대립','연관','--vs'],case:['사례','응용','--case'],none:['의미 없음','','--wire']};
+const TYPES={h:'상하위',a:'응용',r:'연관'};
+const typeOfMean={flow:'a',solve:'a',case:'a',vs:'r'};
+const VARS=[
+ ['combo','세부 의미와 유형의 조합',{A:'의미가 유형을 정함',B:'따로 자유 선택'}],
+ ['parent','상하위 추천 승인',{A:'부모 하나(교체)',B:'상위 여러 개'}],
+ ['auto','지금의 자동 분류(처음 값)',{A:'상위 자동 연결 켬',B:'끄고 승인 대기'}],
+ ['when','추천을 받는 때',{A:'저장·수정 때 자동',B:'버튼만',C:'버튼+자동 스위치'}],
+ ['hub','업무 흐름의 허브',{A:'허브 지식 제안',B:'화살표 번호만',C:'흐름 이름 묶음'}],
+ ['src','실제 사례의 출처',{A:'있는 지식끼리',B:'AI가 새 사례도 제안'}],
+ ['dup','중복 관계 기준',{A:'한 쌍에 하나',B:'의미 다르면 허용'}],
+];
+const NODES=[['src','상품 소싱',.12,.24],['reg','상품 등록',.28,.24],['pay','주문/결제',.44,.24],['settle','정산',.6,.24],['ship','물류/풀필먼트',.75,.24],['cs','CS/리텐션',.9,.24],
+ ['fore','수요 예측 시스템',.09,.12],['drop','결제 이탈률 증가',.36,.4],['one','원클릭 간편결제',.58,.4],['churn','고객 이탈 증가',.76,.43],['keep','고객 리텐션 전략',.89,.54],
+ ['buy','직매입 구조',.09,.43],['market','중개 플랫폼 구조',.22,.55],['mkt','마케팅 전략',.56,.57],['lock','락인 효과',.7,.69],['wow','쿠팡 와우 멤버십',.88,.75],
+ ['scale','확장 전략',.2,.72],['up','수직 확장',.09,.87],['out','수평 확장',.33,.87],['two','투 포인터',.48,.77],['win','슬라이딩 윈도우',.54,.9]];
+const E=(id,from,to,type,mean,by,more={})=>({id,from,to,type,mean,by,basis:'',...more});
+const EDGES=[E(1,'src','reg','a','flow','ai'),E(2,'reg','pay','a','flow','me'),E(3,'fore','src','a','flow','me'),E(4,'buy','market','r','vs','me',{basis:'재고 위험을 질 수 있으면 직매입, 상품 수를 빨리 늘리려면 중개'}),
+ E(5,'lock','wow','a','case','ai'),E(6,'scale','up','h','none','me'),E(7,'mkt','lock','h','none','me'),E(8,'lock','churn',null,'none','me'),E(9,'two','win',null,'none','algo')];
+const R=(id,from,to,type,mean,conf,why,more={})=>({id,from,to,type,mean,conf,why,basis:'',kind:'add',status:'대기',...more});
+const RECS=[
+ R(1,'up','out','r','vs',95,'둘 다 처리량을 늘리는 방법이고, 비용 증가 방식과 장애 영향이 서로 달라.',{basis:'구조를 안 바꾸려면 수직, 한계와 장애 대비가 중요하면 수평'}),
+ R(2,'pay','settle','a','flow',94,'정산은 결제가 확정된 주문을 입력으로 받는 다음 단계야.'),
+ R(3,'drop','one','a','solve',92,'간편결제 답 본문에 "입력 단계를 줄여 결제 중 이탈을 막는다"가 있어.'),
+ R(4,'churn','keep','a','solve',90,'리텐션 전략은 이탈 증가를 막으려고 등장한 대응이야.'),
+ R(5,'scale','out','h','none',89,'수평 확장은 확장 전략의 한 갈래야.'),
+ R(6,'settle','ship','a','flow',88,'요청한 업무 순서에서 정산 다음이 물류야. 본문상 출고는 결제 확정에 의존해.'),
+ R(7,'ship','cs','a','flow',86,'배송 완료 뒤 문의·재구매 관리가 시작돼.'),
+ R(8,null,null,'h','none',83,'여섯 단계가 이어져 있어 전체를 설명하는 지식이 있으면 흐름을 한 번에 찾아.',{kind:'hub'}),
+ R(9,null,null,'a','flow',83,'여섯 단계가 하나의 업무 흐름으로 이어져.',{kind:'named'}),
+ R(10,'lock','apple','a','case',81,'기기·서비스 연동으로 전환 비용을 높인 전략이라 락인의 사례야.',{kind:'newcase'}),
+ R(11,'keep','lock','h','none',76,'락인은 고객을 붙잡는 리텐션 전략의 한 방식이야.',{kind:'parent'}),
+ R(12,'churn','lock','a','solve',72,'이미 있는 선의 의미야. 락인은 고객 이탈 문제를 막는 수단이야.',{kind:'classify'}),
+ R(13,'src','fore','a','solve',64,'소싱의 과잉·부족 발주 문제를 수요 예측이 줄여.',{kind:'dup'}),
+ R(14,'cs','src','a','flow',58,'고객 문의·반품 자료가 다음 상품 소싱에 반영돼.'),
+ R(15,'up','scale','h','none',41,'두 지식이 "확장"이라는 말을 공유해. 근거가 약해.'),
+];
+let S;
+const fresh=()=>({v:{combo:'A',parent:'A',auto:'A',when:'C',hub:'A',src:'A',dup:'A'},chose:{},nodes:NODES.map(([id,t,x,y])=>({id,t,x,y,by:'me'})),edges:structuredClone(EDGES),recs:structuredClone(RECS),
+ sel:'lock',tab:'queue',cur:1,show:'대기',filter:'all',multi:new Set(),pick:null,edge:null,follow:false,named:false,saved:false,busy:'',fail:'',undo:null,seq:100});
+const name=id=>id==='apple'?'애플 생태계 전략':(S.nodes.find(n=>n.id===id)||{t:'?'}).t;
+const node=id=>S.nodes.find(n=>n.id===id);
+const pair=(e,a,b)=>(e.from===a&&e.to===b)||(e.from===b&&e.to===a);
+const upOf=(id,seen=new Set())=>{S.edges.filter(e=>e.type==='h'&&e.to===id).forEach(e=>{if(!seen.has(e.from)){seen.add(e.from);upOf(e.from,seen)}});return seen};
+const visibleRecs=()=>S.recs.filter(r=>(r.kind!=='hub'||S.v.hub==='A')&&(r.kind!=='named'||S.v.hub==='C')&&(r.kind!=='newcase'||S.v.src==='B')).sort((a,b)=>b.conf-a.conf);
+function problem(d,skip){
+ if(d.kind==='hub'||d.kind==='named'||d.kind==='newcase')return null;
+ if(d.from===d.to)return '자기 자신과는 연결할 수 없어';
+ if(d.type==='h'&&(d.from===d.to||upOf(d.from).has(d.to)))return `「${name(d.to)}」은 이미 「${name(d.from)}」의 상위야. 순환이 생겨`;
+ const same=S.edges.filter(e=>e.id!==skip&&e.by!=='algo'&&pair(e,d.from,d.to));
+ if(d.kind==='classify')return null;
+ if(d.kind==='dup'&&S.v.dup==='A')return null;
+ if(same.length&&S.v.dup==='A')return '이미 연결된 두 지식이야. 기존 선을 수정해 줘';
+ if(same.some(e=>e.type===d.type&&e.mean===d.mean))return '같은 의미의 관계가 이미 있어';
+ return null;
+}
+const cycleFlow=d=>{if(d.mean!=='flow')return false;const seen=new Set(),go=id=>S.edges.some(e=>e.mean==='flow'&&e.from===id&&(e.to===d.from||(!seen.has(e.to)&&seen.add(e.to)&&go(e.to))));return go(d.to)};
+function flowOf(id){
+ const es=S.edges.filter(e=>e.mean==='flow'),part=new Set([id]);
+ for(let grew=true;grew;){grew=false;es.forEach(e=>{if(part.has(e.from)!==part.has(e.to)){part.add(e.from);part.add(e.to);grew=true}})}
+ if(part.size<2)return [];
+ const order=[],list=[...part].sort((a,b)=>node(a).x-node(b).x),inner=es.filter(e=>part.has(e.from));
+ while(order.length<list.length){
+  const left=list.filter(n=>!order.includes(n));
+  order.push(left.find(n=>inner.every(e=>e.to!==n||order.includes(e.from)))||left[0]);
+ }
+ return order;
+}
+const snap=()=>structuredClone({nodes:S.nodes,edges:S.edges,recs:S.recs,named:S.named,saved:S.saved});
+function say(text,undo){const t=$('#toast');t.hidden=false;t.innerHTML=`<span>${esc(text)}</span>`+(undo?'<button id="undo">되돌리기 ⌘Z</button>':'');clearTimeout(say.t);say.t=setTimeout(()=>t.hidden=true,5000);if(undo)$('#undo').onclick=revert}
+function revert(){if(!S.undo)return;Object.assign(S,S.undo);S.undo=null;S.edge=null;if(!node(S.sel))S.sel='lock';draw();say('되돌렸어')}
+function addNode(id,t,x,y,by){S.nodes.push({id,t,x,y,by})}
+function approve(r){
+ if(problem(r))return say(problem(r));
+ S.undo=snap();
+ if(r.kind==='hub'){addNode('hubnode','커머스 운영 흐름',.5,.12,'ai');['src','reg','pay','settle','ship','cs'].forEach(to=>S.edges.push(E(++S.seq,'hubnode',to,'h','none','ai')))}
+ else if(r.kind==='named')S.named=true;
+ else{
+  if(r.kind==='newcase')addNode('apple','애플 생태계 전략',.74,.88,'ai');
+  if(r.kind==='parent'&&S.v.parent==='A')S.edges=S.edges.filter(e=>!(e.type==='h'&&e.to===r.to));
+  if(r.kind==='classify'||(r.kind==='dup'&&S.v.dup==='A'))S.edges=S.edges.filter(e=>!pair(e,r.from,r.to));
+  S.edges.push(E(++S.seq,r.from,r.to,r.type,r.mean,'ai',{basis:r.basis,why:r.why}));
+ }
+ r.status='승인';next(r);draw();say('승인해서 지도에 반영했어 (예시)',true);
+}
+function reject(r){S.undo=snap();r.status='거절';next(r);draw();say('거절했어. 지도는 그대로야',true)}
+function next(r){const left=visibleRecs().filter(x=>x.status===S.show&&x.id!==r.id);S.cur=left[0]?.id}
+const dirText=d=>d.mean==='vs'||d.type==='r'?'방향 없음':d.type==='h'?'상위 → 하위':d.mean==='flow'?'선행 → 후행':d.mean==='solve'?'문제 → 해결책':d.mean==='case'?'개념 → 사례':'출발 → 도착';
+const chip=d=>d.type?`<span class="chip">${TYPES[d.type]}</span> <span class="chip" style="color:var(${MEAN[d.mean][2]})">${MEAN[d.mean][0]}</span>`:'<span class="chip">미분류</span>';
+const arrow=d=>d.type==='r'||d.mean==='vs'?'↔':d.type==='h'?'⊃':'→';
+const recTitle=r=>r.kind==='hub'?'새 지식 「커머스 운영 흐름」 + 6단계를 하위로':r.kind==='named'?'흐름 이름 「커머스 운영」 붙이기':`${name(r.from)} ${arrow(r)} ${name(r.to)}`;
+function note(r){
+ if(r.kind==='parent'){const old=S.edges.filter(e=>e.type==='h'&&e.to===r.to).map(e=>name(e.from));if(old.length&&r.status==='대기')return S.v.parent==='A'?`상위 변경: ${old.join(', ')} → ${name(r.from)} (승인하면 기존 상위 선이 끊겨)`:`기존 상위 ${old.join(', ')}는 두고 상위를 하나 더 붙여`}
+ if(r.kind==='classify')return '기존 선 분류: 미분류 선에 유형·의미를 붙여';
+ if(r.kind==='dup')return S.v.dup==='A'?'기존 선 변경: 지금 "업무 흐름" 선을 이 관계로 바꿔':'추가: 지금 "업무 흐름" 선은 두고 하나 더 그어';
+ if(r.kind==='newcase')return '새 지식 후보: 승인하면 지식도 만들어 · 출처 예시 apple.com';
+ if(r.status==='대기'&&r.from&&cycleFlow(r))return '↻ 순환 흐름이 돼. 업무 흐름은 순환을 허용해';
+ return '';
+}
+function queueHtml(){
+ const all=visibleRecs(),list=all.filter(r=>r.status===S.show);
+ const head=`<div class="relrow">${['대기','승인','거절'].map(s=>`<button data-show="${s}" aria-pressed="${S.show===s}">${s} ${all.filter(r=>r.status===s).length}</button>`).join('')}</div><div class="meta">예시 추천 · 신뢰도순 · A 승인 · R 거절 · E 수정 · ↑↓ 이동</div>`;
+ const busy=S.busy?`<div class="card" role="status">${S.busy}</div>`:S.fail?`<div class="card"><div class="bad" role="alert">${S.fail}</div><button data-retry>다시 시도</button></div>`:'';
+ if(!list.length)return head+busy+`<p class="none">${S.show} 추천이 없어.</p>`;
+ return head+busy+list.map(r=>{const p=r.status==='대기'?problem(r):null,n=note(r);return `<article class="card${S.cur===r.id?' cur':''}" data-cid="suggest.card" data-rec="${r.id}">
+  <button class="pair" data-focus="${r.id}">${esc(recTitle(r))}</button>
+  <div class="relrow">${chip(r)}<span class="meta">${dirText(r)} · ${r.status}</span></div>
+  <div class="why">${esc(r.why)}</div>${r.basis?`<div class="basis">선택 기준: ${esc(r.basis)}</div>`:''}
+  <div class="conf${r.conf<70?' low':''}" data-cid="suggest.confidence">신뢰도<i><b style="width:${r.conf}%"></b></i>${r.conf}%</div>
+  ${n?`<div class="warn">${esc(n)}</div>`:''}${p?`<div class="bad">승인 불가: ${esc(p)}</div>`:''}
+  ${r.status==='대기'?`<div class="acts"><button data-cid="suggest.reject" data-no="${r.id}">거절</button>${r.kind==='hub'||r.kind==='named'?'':`<button data-cid="suggest.edit" data-edit="${r.id}">수정</button>`}<button class="pri" data-cid="suggest.approve" data-ok="${r.id}" ${p?'disabled':''}>승인</button></div>`:''}</article>`}).join('');
+}
+function nodeHtml(){
+ const n=node(S.sel);if(!n)return '<p class="none">지도에서 지식을 골라 줘.</p>';
+ const es=S.edges.filter(e=>e.from===n.id||e.to===n.id);
+ const row=(e,label)=>{const o=e.from===n.id?e.to:e.from;return `<div class="relrow"><button class="pill" data-cid="panel.related" data-go="${o}">${esc(name(o))}</button><span class="meta">${label} · ${e.by==='ai'?'AI 추천 승인':e.by==='algo'?'자동(알고리즘)':'직접 연결'}</span><button data-editedge="${e.id}" ${e.by==='algo'?'hidden':''}>수정</button>${e.basis?`<div class="basis">선택 기준: ${esc(e.basis)}</div>`:''}</div>`};
+ const sec=(t,rows,extra='')=>`<div class="q" data-cid="panel.question"><h3>${t}${extra}</h3>${rows.join('')||'<div class="none">아직 연결된 지식이 없어.</div>'}</div>`;
+ const flow=flowOf(n.id),at=flow.indexOf(n.id);
+ const follow=flow.length?`<div class="relrow" data-cid="panel.flow-follow"><button data-step="-1" aria-label="이전 단계">‹</button><span>${at+1}/${flow.length} ${esc(n.t)}</span><button data-step="1" aria-label="다음 단계">›</button><button data-follow aria-pressed="${S.follow}">흐름 따라가기</button></div>${S.named&&S.v.hub==='C'?'<div class="meta">흐름: 커머스 운영</div>':''}`:'';
+ return `<div class="meta">2026-12-01 · ${n.by==='ai'?'AI 추천 승인으로 생성':'예시 지식'}</div><h2 data-cid="panel.title">${esc(n.t)}</h2>
+ <div class="relrow">${S.v.when==='A'?'<span class="meta">저장·수정하면 자동으로 추천해</span>':'<button data-run data-cid="panel.suggest-run">관계 추천</button>'}<button data-link data-cid="panel.link">직접 연결</button></div>
+ ${sec('1. 어떤 상위 개념에 속해?',es.filter(e=>e.type==='h').map(e=>row(e,e.to===n.id?'상위':'하위')))}
+ <div class="q" data-cid="panel.question"><h3>2. 어떤 업무 흐름에서 쓰여?</h3>${follow}${es.filter(e=>e.mean==='flow').map(e=>row(e,e.to===n.id?'앞 단계':'다음 단계')).join('')||'<div class="none">아직 연결된 흐름이 없어.</div>'}</div>
+ ${sec('3. 어떤 문제를 해결해?',es.filter(e=>e.mean==='solve').map(e=>row(e,e.to===n.id?'해결하는 문제':'이 문제의 해결책')))}
+ ${sec('4. 무엇과 비교·대립해?',es.filter(e=>e.mean==='vs').map(e=>row(e,'비교')))}
+ ${sec('5. 실제 사례는?',es.filter(e=>e.mean==='case').map(e=>row(e,e.from===n.id?'사례':'설명하는 개념')),'<button data-case data-cid="panel.add-case">+ 사례</button>')}
+ ${sec('그 밖의 연결',es.filter(e=>e.mean==='none'&&e.type!=='h').map(e=>row(e,e.type?TYPES[e.type]:'미분류')))}`;
+}
+const W=()=>$('#svg').clientWidth,H=()=>$('#svg').clientHeight;
+const at=id=>{const n=node(id)||(id==='apple'?{x:.74,y:.88}:{x:.5,y:.12});return [n.x*W(),n.y*H()]};
+function wire(a,b,e,bend){
+ const [x1,y1]=a,[x2,y2]=b,d=Math.hypot(x2-x1,y2-y1)||1,u=(x2-x1)/d,v=(y2-y1)/d;
+ const s=[x1+u*10,y1+v*10],t=[x2-u*12,y2-v*12],m=[(x1+x2)/2-v*bend,(y1+y2)/2+u*bend];
+ const col=e.by==='algo'?'var(--algo)':e.type==='h'||!e.type?'var(--wire)':`var(${e.mean==='none'?(e.type==='a'?'--link':'--vs'):MEAN[e.mean][2]})`;
+ const dash=e.by==='algo'?'1 4':e.mean==='vs'||(e.type==='r'&&e.mean==='none')?'6 4':e.mean==='case'?'10 3 2 3':'';
+ const deg=Math.atan2(t[1]-m[1],t[0]-m[0])*180/Math.PI;
+ let ends='';
+ if(e.by!=='algo'&&e.mean!=='vs'&&e.type!=='h'&&e.type!=='r')ends+=e.mean==='case'?`<path d="M-8-6L2 0L-8 6" fill="none" stroke="${col}" stroke-width="1.8" transform="translate(${t}) rotate(${deg})"/>`:`<path d="M-9-6L3 0L-9 6L-6 0Z" fill="${col}" transform="translate(${t}) rotate(${deg})"/>`;
+ if(e.mean==='solve')ends+=`<circle cx="${s[0]+u*3}" cy="${s[1]+v*3}" r="4" fill="var(--bg)" stroke="${col}" stroke-width="1.8"/>`;
+ const mid=[(s[0]+2*m[0]+t[0])/4,(s[1]+2*m[1]+t[1])/4];
+ if(e.mean==='vs')ends+=`<rect x="${mid[0]-9}" y="${mid[1]-8}" width="18" height="16" rx="8" fill="var(--bg)" stroke="${col}"/><text x="${mid[0]}" y="${mid[1]+4}" fill="${col}" font-size="11" text-anchor="middle">⇄</text>`;
+ const d_=`M${s}Q${m} ${t}`;
+ return {mid,html:`<path d="${d_}" fill="none" stroke="transparent" stroke-width="16"/><path class="line" d="${d_}" fill="none" stroke="${col}" stroke-width="${e.preview?3:1.4}" stroke-dasharray="${e.preview?'4 4':dash}"/>${ends}`};
+}
+function draw(){
+ const w=W(),h=H(),cur=S.tab==='queue'?S.recs.find(r=>r.id===S.cur&&r.status==='대기'):null;
+ const flow=S.follow?flowOf(S.sel):[];
+ const shown=e=>flow.length?e.mean==='flow'&&flow.includes(e.from):S.filter==='all'||(S.filter==='h'?e.type==='h':e.mean===S.filter);
+ const lit=new Set(S.edges.filter(shown).flatMap(e=>[e.from,e.to]));
+ const dimNode=id=>(flow.length||S.filter!=='all')&&!lit.has(id);
+ let out='';
+ if(S.named&&S.v.hub==='C'){const p=['src','reg','pay','settle','ship','cs'].map(at),xs=p.map(q=>q[0]),y=p[0][1];out+=`<rect data-cid="map.flow-area" x="${Math.min(...xs)-44}" y="${y-34}" width="${Math.max(...xs)-Math.min(...xs)+88}" height="72" rx="36" fill="#4da3ff14" stroke="#4da3ff55"/><text x="${Math.min(...xs)-20}" y="${y-40}" fill="var(--flow)" font-size="12">커머스 운영</text>`}
+ const seen={};let cutHtml='';
+ S.edges.forEach(e=>{
+  const key=[e.from,e.to].sort().join(),n=seen[key]=(seen[key]||0)+1;
+  const g=wire(at(e.from),at(e.to),e,(n-1)*34*(e.from<e.to?1:-1)),on=S.edge===e.id;
+  out+=`<g class="ed${on?' sel':''}${shown(e)?'':' dim'}" tabindex="0" role="button" data-cid="map.edge" data-edge="${e.id}" aria-label="${esc(name(e.from))} ${esc(name(e.to))} ${e.type?TYPES[e.type]+' '+MEAN[e.mean][0]:'미분류'}">${g.html}${e.by==='ai'&&shown(e)?`<text x="${g.mid[0]}" y="${g.mid[1]-10}" fill="var(--mute)" font-size="9" text-anchor="middle">AI</text>`:''}</g>`;
+  if(on)cutHtml=`<div class="cut" data-cid="map.edge-toolbar" style="left:${g.mid[0]}px;top:${g.mid[1]}px">${e.by==='algo'?'':`<button data-editedge="${e.id}">${e.type?'수정':'분류하기'}</button>`}${e.type&&e.type!=='r'&&e.mean!=='vs'?`<button data-cid="map.edge-flip" data-flip="${e.id}">⇄ 방향</button>`:''}<button data-del="${e.id}">삭제</button></div>${e.basis?`<div class="barx" style="position:absolute;left:8px;right:8px;top:4px;white-space:normal;font-size:12px">선택 기준: ${esc(e.basis)}</div>`:''}`;
+ });
+ if(cur){
+  const list=cur.kind==='hub'||cur.kind==='named'?['src','reg','pay','settle','ship','cs'].map((id,i,a)=>cur.kind==='hub'?['hubnode',id]:a[i+1]&&[id,a[i+1]]).filter(Boolean):[[cur.from,cur.to]];
+  list.forEach(([a,b])=>{out+=`<g class="pv" data-cid="map.preview">${wire(at(a),at(b),{...cur,preview:true,by:'ai'},cur.kind==='dup'?40:0).html}</g>`});
+  [['hubnode','커머스 운영 흐름',cur.kind==='hub'],['apple','애플 생태계 전략',cur.kind==='newcase']].forEach(([id,t,on])=>{if(on){const [x,y]=at(id);out+=`<g class="pv"><circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--accent)" stroke-dasharray="3 3"/><text x="${x}" y="${y+24}" fill="var(--panel-acc)" font-size="12" text-anchor="middle">${t} (후보)</text></g>`}});
+  const [a,b]=at(cur.from||'reg'),[c,d]=at(cur.to||'ship');out+=`<text x="${(a+c)/2}" y="${(b+d)/2+22}" fill="var(--panel-acc)" font-size="11" text-anchor="middle">미리보기</text>`;
+ }
+ const numbered=new Map();
+ if(flow.length)flow.forEach((id,i)=>numbered.set(id,i+1));
+ else if(S.filter==='flow'||S.v.hub==='B')S.nodes.forEach(n=>{const f=flowOf(n.id);if(f.length)numbered.set(n.id,f.indexOf(n.id)+1)});
+ S.nodes.forEach(n=>{
+  const [x,y]=at(n.id),links=S.edges.filter(e=>e.from===n.id||e.to===n.id).length;
+  const c=['src','reg','pay','settle','ship','cs','fore','hubnode'].includes(n.id)?'#cdd8f6':['up','out','scale','two','win'].includes(n.id)?'#c5e5d1':'#dcdcdc';
+  out+=`<g class="nd${S.sel===n.id?' sel':''}${S.multi.has(n.id)?' multi':''}${S.pick===n.id?' pick':''}${dimNode(n.id)?' dim':''}" data-cid="map.node" transform="translate(${x} ${y})"><g data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.t)}"><circle r="18" fill="transparent"/><circle class="dot" r="${6+Math.min(links,5)*.8}" fill="${c}"/><text y="24">${esc(n.t)}</text></g><g class="plus" data-plus="${n.id}" data-cid="map.link-handle" tabindex="0" role="button" aria-label="${esc(n.t)}에서 선 긋기" transform="translate(18 0)"><circle r="8" fill="var(--link)"/><path d="M-4 0h8M0-4v8" stroke="#fff" stroke-width="2"/></g>${numbered.has(n.id)?`<g transform="translate(-12 -12)"><circle r="8" fill="var(--flow)"/><text style="fill:#0b1a2b;stroke:none;font-size:10px" y="3.5">${numbered.get(n.id)}</text></g>`:''}</g>`;
+ });
+ $('#svg').innerHTML=out;$('#svg').setAttribute('viewBox',`0 0 ${w} ${h}`);
+ $('#cut').innerHTML=cutHtml;
+ $('#filter').innerHTML=[['all','전체'],['h','상하위'],['flow','업무 흐름'],['solve','문제→해결'],['vs','비교'],['case','사례']].map(([k,t])=>`<button data-filter="${k}" aria-pressed="${S.filter===k}">${t}</button>`).join('');
+ $('#openQueue').innerHTML=`AI 추천<em>${visibleRecs().filter(r=>r.status==='대기').length}</em>`;
+ $('#legend').innerHTML=[['상하위',{type:'h',mean:'none'}],['업무 흐름',{type:'a',mean:'flow'}],['문제→해결',{type:'a',mean:'solve'}],['비교·대립',{type:'r',mean:'vs'}],['사례',{type:'a',mean:'case'}],['미분류',{type:null,mean:'none'}],['알고리즘(자동)',{type:null,mean:'none',by:'algo'}]].map(([t,e])=>`<div><svg width="48" height="18" aria-hidden="true">${wire([0,9],[48,9],e,0).html}</svg>${t}</div>`).join('');
+ const bars=[];
+ if(S.pick)bars.push(`<div class="barx" role="status">「${esc(name(S.pick))}」와 이을 지식을 눌러 줘<button data-cancel>취소 (Esc)</button></div>`);
+ if(S.multi.size)bars.push(`<div class="barx" data-cid="map.selection-bar" role="status">${S.multi.size}개 선택<button data-run="multi" ${S.v.when==='A'?'hidden':''}>관계 추천</button><button data-clear>선택 해제</button></div>`);
+ else if(!S.pick)bars.push('<div class="meta" data-cid-skip>⇧+클릭으로 여러 지식 선택 · 점의 파란 + 로 직접 연결</div>');
+ $('#bars').innerHTML=bars.join('');
+ $('#panel').innerHTML=S.tab==='queue'?queueHtml():nodeHtml();
+ $('#tabNode').setAttribute('aria-pressed',S.tab==='node');$('#tabQueue').setAttribute('aria-pressed',S.tab==='queue');
+ $('#autoSuggestRow').hidden=S.v.when!=='C';
+ $('#save').disabled=S.saved;$('#save').textContent=S.saved?'✓ 저장됨':'지식으로 저장';
+ $('#variants').innerHTML=VARS.map(([k,t,o])=>`<div><span>${t} · ${S.chose[k]?'고름 '+S.chose[k]:'미정'}</span>${Object.entries(o).map(([v,l])=>`<button type="button" data-var="${k}:${v}" aria-pressed="${S.v[k]===v}">${v}. ${l}</button>`).join('')}</div>`).join('');
+}
+function run(ids){
+ S.tab='queue';S.show='대기';S.fail='';S.busy='1/2 후보를 좁히는 중 (제목·최근 질문)…';S.retry=ids;draw();
+ setTimeout(()=>{S.busy='2/2 후보의 답 본문을 비교하는 중…';draw();setTimeout(()=>{
+  S.busy='';
+  if($('#failMode').checked)S.fail='추천을 받지 못했어. 지도는 바뀌지 않았어.';
+  else{const hit=visibleRecs().filter(r=>r.status==='대기'&&(ids.includes(r.from)||ids.includes(r.to)));S.cur=hit[0]?.id;say(hit.length?`관련 추천 ${hit.length}개를 맨 앞에 골랐어 (예시)`:'근거가 충분한 새 관계가 없어 (예시)')}
+  draw();$('#panel .card.cur')?.scrollIntoView({block:'nearest'});
+ },700)},700);
+}
+function dialog(d,mode){
+ const dlg=$('#dlg'),free=S.v.combo==='B';
+ const opt=(v,t,c)=>`<option value="${v}" ${v===c?'selected':''}>${t}</option>`;
+ const paint=()=>{
+  if(!free){if(d.mean!=='none')d.type=typeOfMean[d.mean];else if(d.type==='a')d.type='r'}
+  const means=free?Object.entries(MEAN).map(([k,v])=>opt(k,v[0],d.mean)).join(''):[['h:none','상하위 (계층)'],['a:flow','업무 흐름 → 응용'],['a:solve','문제→해결 → 응용'],['a:case','사례 → 응용'],['r:vs','비교·대립 → 연관'],['r:none','단순 연관']].map(([k,t])=>opt(k,t,`${d.type}:${d.mean}`)).join('');
+  const p=problem(d,d.edgeId);
+  dlg.innerHTML=`<h2 id="dlgTitle">${mode==='new'?'직접 연결':mode==='rec'?'추천 수정':'관계 수정'}</h2>
+  ${free?`<label>관계 유형<select name="type" data-cid="relation.type">${Object.entries(TYPES).map(([k,t])=>opt(k,t,d.type)).join('')}</select></label>`:''}
+  <label>${free?'세부 의미':'관계 의미 (유형은 자동)'}<select name="mean" data-cid="relation.meaning">${means}</select></label>
+  <label>연결 방향</label><div class="relrow" data-cid="relation.direction"><b>${esc(name(d.from))}</b> ${arrow(d)} <b>${esc(name(d.to))}</b><button type="button" id="swap" ${d.type==='r'||d.mean==='vs'?'disabled':''}>⇄ 뒤집기</button></div><div class="meta">${dirText(d)}</div>
+  ${d.mean==='vs'?`<label>선택 기준 한 줄<input type="text" name="basis" data-cid="relation.basis" value="${esc(d.basis)}" placeholder="언제 어느 쪽을 고르나"></label>`:''}
+  ${p?`<div class="bad" role="alert">${esc(p)}</div>`:cycleFlow(d)?'<div class="warn">↻ 순환 흐름이 돼. 저장할 수 있어.</div>':''}
+  <footer><button type="button" id="dlgNo">취소</button><button type="button" class="pri" id="dlgOk" data-cid="relation.save" ${p?'disabled':''}>${mode==='rec'?'수정한 대로 두기':'저장'}</button></footer>`;
+  dlg.querySelectorAll('select,input').forEach(el=>el.onchange=()=>{
+   if(el.name==='basis'){d.basis=el.value;return}
+   if(el.name==='mean'&&!free)[d.type,d.mean]=el.value.split(':');else d[el.name]=el.value;
+   paint();
+  });
+  const bi=dlg.querySelector('[name=basis]');if(bi)bi.oninput=()=>d.basis=bi.value;
+  $('#swap').onclick=()=>{[d.from,d.to]=[d.to,d.from];paint()};
+  $('#dlgNo').onclick=()=>dlg.close();
+  $('#dlgOk').onclick=()=>{
+   if(problem(d,d.edgeId))return;
+   if(mode==='rec'){const r=S.recs.find(x=>x.id===d.recId);const {recId,...rest}=d;Object.assign(r,rest);say('추천을 고쳤어. 승인해야 지도에 반영돼')}
+   else{S.undo=snap();if(mode==='edit'){Object.assign(S.edges.find(e=>e.id===d.edgeId),{from:d.from,to:d.to,type:d.type,mean:d.mean,basis:d.basis})}else S.edges.push(E(++S.seq,d.from,d.to,d.type,d.mean,'me',{basis:d.basis}));say('저장했어 (예시)',true)}
+   dlg.close();draw();
+  };
+ };
+ paint();dlg.showModal();
+}
+const editEdge=id=>{const e=S.edges.find(x=>x.id===id);dialog({edgeId:id,from:e.from,to:e.to,type:e.type||'r',mean:e.mean,basis:e.basis},'edit')};
+const editRec=id=>{const r=S.recs.find(x=>x.id===id);dialog({recId:id,from:r.from,to:r.to,type:r.type,mean:r.mean,basis:r.basis,kind:r.kind},'rec')};
+function pickNode(id){
+ if(S.pick&&S.pick!==id){const from=S.pick;S.pick=null;draw();dialog({from,to:id,type:'a',mean:'flow',basis:''},'new');return}
+ S.sel=id;S.tab='node';S.edge=null;draw();
+}
+function caseForm(){
+ const dlg=$('#dlg');
+ dlg.innerHTML=`<h2 id="dlgTitle">「${esc(name(S.sel))}」의 사례 직접 적기</h2><label>사례 제목<input type="text" id="ct" placeholder="예: 우리 팀의 정기결제 전환"></label><label>내용<textarea id="cb" placeholder="상황, 한 일, 결과"></textarea></label><div class="bad" id="ce" role="alert"></div><footer><button type="button" id="dlgNo">취소</button><button type="button" class="pri" id="dlgOk">사례 지식 만들기</button></footer>`;
+ $('#dlgNo').onclick=()=>dlg.close();
+ $('#dlgOk').onclick=()=>{const t=$('#ct').value.trim();if(!t){$('#ce').textContent='사례 제목을 적어 줘';return}
+  S.undo=snap();const id='my'+(++S.seq),b=node(S.sel),k=S.nodes.filter(n=>n.id.startsWith('my')).length;
+  addNode(id,t,Math.min(.92,Math.max(.1,b.x+.08-k*.12)),Math.min(.95,b.y+.12),'me');S.edges.push(E(++S.seq,S.sel,id,'a','case','me'));dlg.close();draw();say('사례 지식을 만들고 이었어 (예시)',true)};
+ dlg.showModal();
+}
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-filter],[data-var],[data-show],[data-focus],[data-ok],[data-no],[data-edit],[data-go],[data-editedge],[data-flip],[data-del],[data-run],[data-link],[data-case],[data-step],[data-follow],[data-cancel],[data-clear],[data-retry],[data-plus],[data-node],[data-edge]');
+ if(!t){if(ev.target.id==='svg'){S.edge=null;S.follow=false;draw()}return}
+ const d=t.dataset,rec=v=>S.recs.find(r=>r.id===+v);
+ if(d.filter){S.filter=d.filter;S.follow=false}
+ else if(d.var){const [k,v]=d.var.split(':');S.v[k]=v;S.chose[k]=v;if(k==='auto')$('#autoParent').checked=v==='A'}
+ else if(d.show){S.show=d.show;S.cur=visibleRecs().find(r=>r.status===d.show)?.id}
+ else if(d.focus)S.cur=+d.focus;
+ else if(d.ok)return approve(rec(d.ok));
+ else if(d.no)return reject(rec(d.no));
+ else if(d.edit)return editRec(+d.edit);
+ else if(d.go){S.sel=d.go}
+ else if(d.editedge)return editEdge(+d.editedge);
+ else if(d.flip){S.undo=snap();const e=S.edges.find(x=>x.id===+d.flip),f={...e,from:e.to,to:e.from},p=f.type==='h'?problem(f,e.id):null;if(p)return say(p);[e.from,e.to]=[e.to,e.from];say('방향을 뒤집었어',true)}
+ else if(d.del){S.undo=snap();S.edges=S.edges.filter(e=>e.id!==+d.del);S.edge=null;say('선을 삭제했어',true)}
+ else if(d.run!==undefined)return run(d.run==='multi'?[...S.multi]:[S.sel]);
+ else if(d.link!==undefined){S.pick=S.sel}
+ else if(d.case!==undefined)return caseForm();
+ else if(d.step){const f=flowOf(S.sel);S.sel=f[(f.indexOf(S.sel)+ +d.step+f.length)%f.length];S.follow=true}
+ else if(d.follow!==undefined)S.follow=!S.follow;
+ else if(d.cancel!==undefined)S.pick=null;
+ else if(d.clear!==undefined)S.multi.clear();
+ else if(d.retry!==undefined)return run(S.retry||[S.sel]);
+ else if(d.plus){if(S.pick&&S.pick!==d.plus)return pickNode(d.plus);S.pick=S.pick===d.plus?null:d.plus}
+ else if(d.node){if(ev.shiftKey){S.multi.has(d.node)?S.multi.delete(d.node):S.multi.add(d.node)}else return pickNode(d.node)}
+ else if(d.edge){S.edge=+d.edge}
+ draw();
+});
+document.addEventListener('keydown',ev=>{
+ if($('#dlg').open||ev.target.matches('input,textarea,select'))return;
+ if((ev.key==='Enter'||ev.key===' ')&&ev.target.closest('g[role=button]')){ev.preventDefault();ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:ev.shiftKey}));return}
+ if((ev.metaKey||ev.ctrlKey)&&ev.code==='KeyZ'){ev.preventDefault();return revert()}
+ if(ev.key==='Escape'){S.pick=null;S.edge=null;S.follow=false;S.multi.clear();return draw()}
+ if(S.tab!=='queue'||ev.metaKey||ev.ctrlKey)return;
+ const list=visibleRecs().filter(r=>r.status===S.show),i=list.findIndex(r=>r.id===S.cur),r=list[i];
+ if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();S.cur=list[Math.max(0,Math.min(list.length-1,i+(ev.key==='ArrowDown'?1:-1)))]?.id;draw();$('#panel .card.cur')?.scrollIntoView({block:'nearest'});return}
+ if(!r||r.status!=='대기')return;
+ if(ev.code==='KeyA')approve(r);else if(ev.code==='KeyR')reject(r);else if(ev.code==='KeyE'&&r.kind!=='hub'&&r.kind!=='named')editRec(r.id);
+});
+$('#tabNode').onclick=()=>{S.tab='node';draw()};
+$('#tabQueue').onclick=$('#openQueue').onclick=()=>{S.tab='queue';S.cur??=visibleRecs().find(r=>r.status===S.show)?.id;draw()};
+$('#save').onclick=()=>{
+ S.undo=snap();S.saved=true;addNode('ret','무료 반품 정책',.93,.37,'me');
+ const auto=$('#autoParent').checked,sug=S.v.when==='A'||(S.v.when==='C'&&$('#autoSuggest').checked);
+ if(auto)S.edges.push(E(++S.seq,'keep','ret','h','none','ai'));else S.recs.push(R(50,'keep','ret','h','none',84,'무료 반품은 리텐션 전략의 한 방법이야.'));
+ if(sug)S.recs.push(R(51,'churn','ret','a','solve',87,'답 본문이 "불만이 이탈로 이어지기 전에 해소"라고 설명해.'));
+ S.sel='ret';S.show='대기';
+ if(!auto||sug){S.tab='queue';S.cur=sug?51:50}else S.tab='node';
+ draw();say(`저장했어. ${auto?'상위는 자동으로 연결':'상위 연결은 승인 대기'}${sug?' · 관계 추천 추가':''} (예시)`,true);
+};
+$('#copy').onclick=()=>{const o=$('#out');o.hidden=false;o.value=VARS.map(([k,t,l])=>`${t}: ${S.chose[k]?S.chose[k]+'. '+l[S.chose[k]]:'미정'}`).join('\n');o.select();$('#copy').textContent=document.execCommand('copy')?'복사됨':'직접 복사해 줘';setTimeout(()=>$('#copy').textContent='고른 안 복사',1500)};
+function boot(){S=fresh();$('#autoParent').checked=true;$('#autoSuggest').checked=false;$('#failMode').checked=false;draw()}
+$('#reset').onclick=boot;
+new ResizeObserver(()=>S&&draw()).observe($('#stage'));
+boot();
+</script>
+<script data-cid-inspect>
+(() => {
+  const host = document.createElement('div');
+  host.setAttribute('data-inspect', '');
+  host.style.cssText = 'all:initial;pointer-events:auto';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+*{box-sizing:border-box;font:12px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;color:#eee}
+.bar{position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;gap:6px}
+button{background:#222;border:1px solid #888;border-radius:6px;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#0b57d0;border-color:#0b57d0}
+.tip,.panel{position:fixed;z-index:2147483647;background:#111;border:1px solid #888;border-radius:8px;padding:8px 10px}
+.tip{display:none;pointer-events:none;max-width:420px}
+.panel{display:none;right:12px;bottom:56px;width:340px;max-height:70vh;overflow:auto}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.color{border-top:1px solid #444;padding:6px 0}
+.chip{padding:1px 6px;margin:2px 4px 0 0}
+.box{position:fixed;z-index:2147483646;border:2px solid #ff2d95;pointer-events:none}
+.id{font-weight:700}
+</style><div class="panel"></div><div class="tip"></div><div class="marks"></div><div class="bar"><button data-a="inspect" aria-pressed="false">검사 모드</button><button data-a="colors" aria-pressed="false">색 목록</button></div>`;
+  const [tip, panel, marks] = ['.tip', '.panel', '.marks'].map((s) => root.querySelector(s));
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  root.append(probe);
+  const block = document.createElement('style');
+  block.textContent = 'body *:not([data-inspect]){pointer-events:none!important}';
+
+  let on = false;
+  let open = false;
+  let copied = '';
+  let timer = 0;
+  let unmark = 0;
+
+  const h = (tag, cls, ...kids) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    e.append(...kids);
+    return e;
+  };
+  const swatch = (color) => {
+    const s = h('span', 'sw');
+    s.style.background = color.split(' (')[0];
+    return s;
+  };
+  const hex = (css) => {
+    const m = css.match(/^rgba?\(([^)]+)\)/);
+    if (!m) return css;
+    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (a === 0) return null;
+    const code = `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    return a < 1 ? `${code} (불투명도 ${Math.round(a * 100)}%)` : code;
+  };
+  const varNames = () => {
+    const names = new Set([...document.documentElement.style].filter((p) => p.startsWith('--')));
+    const walk = (rules) => {
+      for (const r of rules) {
+        for (const p of r.style || []) if (p.startsWith('--')) names.add(p);
+        if (r.cssRules) walk(r.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      let rules = [];
+      try { rules = sheet.cssRules; } catch { rules = []; }
+      walk(rules);
+    }
+    return [...names];
+  };
+  const varsFor = (el, color, names) => {
+    const style = getComputedStyle(el);
+    return names.filter((n) => {
+      const v = style.getPropertyValue(n).trim();
+      if (!v || !CSS.supports('color', v)) return false;
+      probe.style.color = v;
+      return hex(getComputedStyle(probe).color) === color;
+    });
+  };
+  const colorsOf = (el) => {
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+    const s = getComputedStyle(el);
+    const out = [];
+    const add = (role, css) => {
+      const color = css !== 'none' && hex(css);
+      if (color) out.push({ role, color, el });
+    };
+    if (el instanceof SVGElement) {
+      if (el instanceof SVGTextContentElement) add('글자', s.fill);
+      else if (el instanceof SVGGeometryElement) {
+        if (el.tagName !== 'line') add('배경', s.fill);
+        if (parseFloat(s.strokeWidth)) add('테두리', s.stroke);
+      }
+      return out;
+    }
+    add('배경', s.backgroundColor);
+    if (s.backgroundImage !== 'none') out.push({ role: '배경', color: '그라데이션·이미지', el });
+    if (el.matches('input,textarea,select') || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) add('글자', s.color);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(s[`border${side}Width`]) && s[`border${side}Style`] !== 'none') add('테두리', s[`border${side}Color`]);
+    }
+    return out;
+  };
+  const backgroundOf = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      const color = s.backgroundImage !== 'none' ? '그라데이션·이미지' : hex(s.backgroundColor);
+      if (color) return { role: '배경', color, el: e, note: e === el ? '' : ' · 상위에서 비침' };
+    }
+    return null;
+  };
+  const named = (name) => [...document.querySelectorAll(`[data-cid="${CSS.escape(name)}"]`)];
+
+  const show = (el, event) => {
+    const cid = el.closest('[data-cid]');
+    const target = cid || el;
+    const own = cid ? [cid, ...cid.querySelectorAll('*')].filter((e) => e.closest('[data-cid]') === cid) : [el];
+    const colors = own.flatMap(colorsOf);
+    const svg = target instanceof SVGElement;
+    const rows = [
+      ...(svg ? colors.filter((c) => c.role === '배경') : [backgroundOf(target)].filter(Boolean)),
+      ...colors.filter((c) => c.role === '글자'),
+      ...(svg ? colors : colorsOf(target)).filter((c) => c.role === '테두리'),
+    ].filter((c, i, list) => list.findIndex((d) => d.role === c.role && d.color === c.color) === i);
+    const path = [];
+    for (let e = cid; e; e = e.parentElement?.closest('[data-cid]')) path.unshift(e.dataset.cid);
+    const same = cid ? named(cid.dataset.cid) : [];
+    const title = (path.join(' > ') || 'ID 없음') + (same.length > 1 ? ` (${same.indexOf(cid) + 1}/${same.length}번째)` : '');
+    const names = varNames();
+    const lines = rows.map((c) => {
+      const vars = varsFor(c.el, c.color, names);
+      return { color: c.color, text: `${c.role} ${c.color}${vars.length ? ` (${vars.join(', ')})` : ''}${c.note || ''}` };
+    });
+    copied = [cid ? cid.dataset.cid : 'ID 없음', ...lines.map((l) => l.text)].join(' | ');
+    tip.replaceChildren(h('div', 'id', title), ...lines.map((l) => h('div', '', swatch(l.color), l.text)));
+    if (event.altKey) tip.append(h('div', '', '마우스를 올린 상태의 색'));
+    tip.style.display = 'block';
+    const x = event.clientX + 14;
+    const y = event.clientY + 14;
+    tip.style.left = `${Math.max(4, x + tip.offsetWidth > innerWidth ? event.clientX - tip.offsetWidth - 14 : x)}px`;
+    tip.style.top = `${Math.max(4, y + tip.offsetHeight > innerHeight ? event.clientY - tip.offsetHeight - 14 : y)}px`;
+  };
+
+  const mount = () => {
+    const parent = document.querySelector('dialog:modal') || document.body;
+    if (host.parentNode !== parent) parent.append(host);
+  };
+  const draw = () => {
+    mount();
+    if (!open) return;
+    const names = varNames();
+    const found = new Map();
+    const elements = [document.documentElement, document.body, ...document.body.querySelectorAll('*')]
+      .filter((e) => e !== host && !e.closest('[data-cid-skip]'));
+    for (const el of elements) {
+      for (const { role, color } of colorsOf(el)) {
+        if (!found.has(color)) found.set(color, { vars: varsFor(el, color, names), roles: new Map() });
+        const { roles } = found.get(color);
+        if (!roles.has(role)) roles.set(role, new Set());
+        roles.get(role).add(el.closest('[data-cid]')?.dataset.cid || '');
+      }
+    }
+    const top = panel.scrollTop;
+    panel.replaceChildren(h('div', 'id', '색 목록 (지금 보이는 화면)'));
+    for (const [color, { vars, roles }] of [...found].sort((a, b) => a[0].localeCompare(b[0]))) {
+      const item = h('div', 'color', h('div', 'id', swatch(color), `${color}${vars.length ? ` (${vars.join(', ')})` : ''}`));
+      for (const [role, ids] of roles) {
+        item.append(h('div', '', `${role}: `, ...[...ids].map((id) => {
+          if (!id) return h('span', 'chip', 'ID 없음');
+          const b = h('button', 'chip', id);
+          b.dataset.mark = id;
+          return b;
+        })));
+      }
+      panel.append(item);
+    }
+    panel.scrollTop = top;
+  };
+  const schedule = () => {
+    if (!timer) timer = setTimeout(() => { timer = 0; draw(); }, 300);
+  };
+  const mark = (name) => {
+    clearTimeout(unmark);
+    const list = named(name).filter((e) => e.checkVisibility());
+    list[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    marks.replaceChildren(...list.map((el) => {
+      const r = el.getBoundingClientRect();
+      const box = h('div', 'box');
+      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      return box;
+    }));
+    unmark = setTimeout(() => marks.replaceChildren(), 2000);
+  };
+
+  const sync = (alt) => { block.disabled = !on || alt; };
+  const inside = (e) => e.composedPath().includes(host);
+  const hit = (e) => {
+    if (e.altKey) return e.target;
+    block.disabled = true;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    block.disabled = false;
+    return el;
+  };
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.mark) mark(b.dataset.mark);
+    if (b.dataset.a === 'inspect') {
+      on = !on;
+      b.setAttribute('aria-pressed', on);
+      tip.style.display = 'none';
+      sync(false);
+    }
+    if (b.dataset.a === 'colors') {
+      open = !open;
+      b.setAttribute('aria-pressed', open);
+      panel.style.display = open ? 'block' : 'none';
+      draw();
+    }
+  });
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  addEventListener('mousemove', (e) => {
+    if (!on) return;
+    sync(e.altKey);
+    const el = !inside(e) && hit(e);
+    if (el) show(el, e);
+    else tip.style.display = 'none';
+  }, true);
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+    addEventListener(type, (e) => {
+      if (!on || !e.isTrusted || e.altKey || inside(e) || (type === 'click' && !e.detail)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const el = type === 'click' && hit(e);
+      if (!el) return;
+      show(el, e);
+      const note = (text) => tip.prepend(h('div', '', text));
+      navigator.clipboard.writeText(copied).then(() => note('복사함'), () => note('복사 실패'));
+    }, true);
+  }
+  addEventListener('wheel', (e) => {
+    if (!on || e.altKey || inside(e)) return;
+    for (let el = hit(e); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      const y = el.scrollHeight > el.clientHeight && /auto|scroll/.test(s.overflowY);
+      const x = el.scrollWidth > el.clientWidth && /auto|scroll/.test(s.overflowX);
+      if (x || y) {
+        e.preventDefault();
+        el.scrollBy(e.deltaX, e.deltaY);
+        return;
+      }
+    }
+  }, { capture: true, passive: false });
+  addEventListener('keydown', (e) => { if (e.key === 'Alt') sync(true); }, true);
+  addEventListener('keyup', (e) => { if (e.key === 'Alt') sync(false); }, true);
+  addEventListener('blur', () => sync(false));
+  addEventListener('transitionend', schedule, true);
+
+  document.head.append(block);
+  sync(false);
+  mount();
+  new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+})();
+</script>
+</body>
+</html>

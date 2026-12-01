@@ -148,7 +148,7 @@ ipcMain.handle('editEntry', (_e, entryId, value) => {
 });
 ipcMain.on('saveNow', (e, name, ...args) => {
   try {
-    if (name !== 'rename' && name !== 'editEntry') throw new Error(`bad save: ${name}`);
+    if (!['rename', 'editEntry', 'createNode'].includes(name)) throw new Error(`bad save: ${name}`);
     db[name](...args);
     e.returnValue = true;
   } catch { e.returnValue = false; }

@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 37,
+  "iter": 38,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1075,13 +1075,37 @@
           "ts": "2026-12-01 09:01"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 35,
+      "items": "1 선 4종, 2 상하위, 3 흐름, 4 흐름 움직임, 5 연관, 6 대립, 7 선 종류 선택, 8 개념 노드, 9 범례, 10 필터",
+      "after_iter": 37
+    },
+    {
+      "event": "skip",
+      "round": 35,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T81·T82"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 38
     }
   ],
-  "updated": 1796083262,
+  "updated": 1796138700,
   "gates": {
     "dev": {
       "iter": 37,
-      "sid": "4cedbca0-485f-42a7-8525-356605594240"
+      "sid": "800beefe-471f-4c0d-9df0-527fb21a525e"
     },
     "tester": {
       "iter": 1,
@@ -1093,7 +1117,7 @@
     }
   },
   "tests_lock": {
-    "hash": "c641a2e53fd261a753afe2553df88844702062932091dcc1622209538d2deada",
+    "hash": "23e5db90c34ab4640718ffa22bead7dd26c25ede678742b282363c0866b7a02c",
     "red": {
       "T32": "PASS",
       "T33": "PASS",
@@ -1446,10 +1470,11 @@
       "T99"
     ]
   },
-  "round": 34,
-  "round_start": 36,
+  "round": 35,
+  "round_start": 37,
   "skip": [
     "analyst",
+    "review",
     "tdd"
   ]
 }

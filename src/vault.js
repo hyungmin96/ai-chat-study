@@ -212,7 +212,7 @@ function open(root, db) {
         const old = mine.find((l) => l.target === to);
         if (!old) {
           if (now.map.links.some((l) => l.source === to && l.target === node.id)) fail('이미 이어진 지식을 또 적어');
-          ops.link({ source: node.id, target: to, sourceHandle: 'r', targetHandle: 'l' });
+          try { ops.link({ source: node.id, target: to, sourceHandle: 'r', targetHandle: 'l', kind: name ? 'flow' : 'tier' }); } catch (e) { fail(e.message); }
         }
         if ((old?.name || null) !== name) ops.nameLink(node.id, to, name || '');
       });

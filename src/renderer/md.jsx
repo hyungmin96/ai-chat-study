@@ -62,25 +62,29 @@ function lead(p, bullet) {
     if (name) p.children.splice(0, 1, term({ type: 'strong', children: [{ type: 'text', value: name }] }), { type: 'text', value: a.value.slice(name.length) });
   }
 }
-function terms() {
+function terms({ asks } = {}) {
   const walk = (node, ordered) => node.children?.forEach((c, i) => {
     const item = node.type === 'listItem';
     if (c.type === 'paragraph' && (!item || (i === 0 && !ordered))) lead(c, item);
     walk(c, c.type === 'list' ? c.ordered : ordered);
   });
-  return (tree) => { ask(tree); walk(tree); };
+  return (tree) => { ask(tree, asks); walk(tree); };
 }
 // 답 끝의 되묻기 소제목(`### 함께 알아보면 좋은 내용`)에 .askh, 바로 아래 질문 목록에 .ask를 붙인다
-function ask(tree) {
+function ask(tree, asks) {
   tree.children.forEach((c, i) => {
     const list = tree.children[i + 1];
     if (c.type !== 'heading' || !c.children[0]?.value?.startsWith('함께 알아보면')) return;
     c.data = { hProperties: { className: ['askh'] } };
-    if (list?.type === 'list') list.data = { hProperties: { className: ['ask'] } };
+    if (list?.type !== 'list') return;
+    list.data = { hProperties: { className: ['ask'] } };
+    if (asks) list.children.forEach(({ children: [p] }) => {
+      if (p?.type === 'paragraph') p.children = [{ type: 'askButton', data: { hName: 'button', hProperties: { type: 'button', className: ['askBtn'] } }, children: p.children }];
+    });
   });
 }
 
-export default memo(function Md({ text, className, wiki }) {
+export default memo(function Md({ text, className, wiki, asks }) {
   // singleTilde: 물결표 하나(2~5일)는 범위 표기라 취소선으로 그리지 않는다
-  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], underline, terms, ...(wiki ? [wikilinks] : [])]} components={components}>{text}</ReactMarkdown></div>;
+  return <div className={`md ${className}`}><ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }], underline, [terms, { asks }], ...(wiki ? [wikilinks] : [])]} components={components}>{text}</ReactMarkdown></div>;
 });

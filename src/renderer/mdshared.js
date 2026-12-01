@@ -51,3 +51,27 @@ export function wikilinks() {
   };
   return walk;
 }
+
+export function splitAsk(text) {
+  const lines = text.split('\n');
+  let fence = '', from = -1, depth = 0, to = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    const mark = lines[i].match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+    if (mark) { if (!fence) fence = mark; else if (mark.startsWith(fence)) fence = ''; continue; }
+    const head = !fence && lines[i].match(/^ {0,3}(#{1,6})\s+(.*)/);
+    if (!head) continue;
+    if (from < 0) {
+      if (head[2].replace(/[*_]/g, '').startsWith('함께 알아보면')) { from = i; depth = head[1].length; }
+    } else if (head[1].length <= depth) { to = i; break; }
+  }
+  const body = [...lines.slice(0, from), ...lines.slice(to)].join('\n').trimEnd();
+  return from < 0 || !body.trim() ? [text, ''] : [body, lines.slice(from, to).join('\n').trimEnd()];
+}
+export const joinAsk = (body, ask) => (ask ? `${body.trimEnd()}\n\n${ask}` : body);
+
+export function edgeSpot({ x, y }, w, h) {
+  if (x >= 0 && x <= w && y >= 0 && y <= h) return null;
+  const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+  const at = { x: clamp(x, 28, w - 28), y: clamp(y, 64, h - 64) };
+  return { ...at, deg: Math.round(Math.atan2(y - at.y, x - at.x) * 180 / Math.PI) };
+}

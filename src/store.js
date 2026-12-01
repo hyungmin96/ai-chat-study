@@ -39,6 +39,13 @@ create view current_entries as select e.id, coalesce(m.to_node, e.node_id) as no
   from entries e left join moves m on m.id = (select max(id) from moves where entry_id = e.id)
   left join edits d on d.id = (select max(id) from edits where entry_id = e.id);
 `;
+const KINDS = ['tier', 'flow', 'rel', 'vs'];
+const LOOPS = `with recursive tier(source, target) as (
+    select l.source, l.target from links l left join links r on r.source = l.target and r.target = l.source
+    where case when r.source is null then l.kind = 'tier' else l.name is null and r.name is null and l.rowid > r.rowid end
+      and not (l.source in (@a, @b) and l.target in (@a, @b))),
+  below(id) as (select @b union select t.target from tier t join below on t.source = below.id)
+  select 1 from below where id = @a`;
 const ORDER = 'placed_at, move_id, e.id'; // 노드 안 순서: 그 노드에 붙은 순
 // 문답의 마지막 점검 결과(know | unsure | null)
 const GRADE = '(select result from grades g where g.entry_id = e.id order by g.id desc limit 1)';
@@ -75,6 +82,11 @@ function open(file) {
   db.exec(SCHEMA);
   // 선의 관계 이름(회차 18). 있던 선은 이름 없이 남는다
   if (!db.prepare('pragma table_info(links)').all().some((c) => c.name === 'name')) db.exec('alter table links add column name text');
+  const lacks = (table, column) => !db.prepare(`pragma table_info(${table})`).all().some((c) => c.name === column);
+  db.transaction(() => {
+    if (lacks('links', 'kind')) db.exec("alter table links add column kind text not null default 'tier'; update links set kind = 'flow' where name is not null");
+    if (lacks('looks', 'concept')) db.exec('alter table looks add column concept integer');
+  })();
   const registerGroups = () => db.exec(`insert or ignore into group_parents(name, parent) select l.label, '' from current_nodes n join looks l on l.node_id = n.id where l.label <> '' order by n.ord;
     insert or ignore into group_parents(name, parent) select parent, '' from group_parents where parent <> ''`);
   registerGroups();
@@ -124,18 +136,18 @@ function open(file) {
     const answers = new Map();
     db.prepare("select node_id, answer from current_entries where answer like '%알고리즘:%'").all()
       .forEach((r) => answers.set(r.node_id, `${answers.get(r.node_id) || ''}\n${r.answer}`));
-    const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label,
+    const nodes = db.prepare(`select n.id, n.title, n.parent_id as parentId, l.x, l.y, l.z, l.label, l.concept,
       (select answer from current_entries e where e.node_id = n.id order by ${ORDER} limit 1) as first,
       (exists(select 1 from current_entries e where e.node_id = n.id) and not exists(select 1 from current_entries e where e.node_id = n.id and e.question <> '')) as memo,
       (select count(*) from current_entries e where e.node_id = n.id) as turns,
       (exists(select 1 from current_entries e where e.node_id = n.id and ${GRADE} = 'unsure')
         or (select result from node_grades g where g.node_id = n.id order by g.id desc limit 1) is 'unsure') as weak
-      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, ...n }) => {
+      from current_nodes n left join looks l on l.node_id = n.id order by n.ord`).all().map(({ first, weak, memo, concept, ...n }) => {
         const tags = tagsOf(answers.get(n.id) || '');
-        return { ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }), ...(tags.length && { tags }) };
+        return { ...n, ...review(n.id), weak: !!weak, summary: excerpt(first || ''), ...(memo && { memo: true }), ...(concept && { concept: true }), ...(tags.length && { tags }) };
       });
     const edges = nodes.filter((n) => n.parentId).map((n) => ({ source: n.parentId, target: n.id }));
-    const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name from links
+    const links = db.prepare(`select source, target, source_side as sourceHandle, target_side as targetHandle, name, kind from links
       where source in (select id from current_nodes) and target in (select id from current_nodes) order by rowid`).all();
     const groups = [...groupTree([...nodes.map((n) => n.label), ...parents().keys()])].map(([name, parent]) => ({ name, parent }));
     const algoCuts = db.prepare('select a, b from algo_cuts').all();
@@ -284,9 +296,10 @@ function open(file) {
     db.prepare('select * from links where source = ? or target = ?').all(s.id, s.id).forEach((l) => {
       const [a, b] = [l.source, l.target].map((id) => (id === s.id ? t.id : id));
       // 이미 이어져 있으면 target의 선을 남긴다
-      if (a !== b && !joined(a, b)) db.prepare('insert into links(source, target, source_side, target_side, name) values (?, ?, ?, ?, ?)').run(a, b, l.source_side, l.target_side, l.name);
+      if (a !== b && !joined(a, b)) db.prepare('insert into links(source, target, source_side, target_side, name, kind) values (?, ?, ?, ?, ?, ?)').run(a, b, l.source_side, l.target_side, l.name, l.kind);
     });
     db.prepare('delete from links where source = ? or target = ?').run(s.id, s.id);
+    if (db.prepare('select 1 from looks where node_id = ? and concept = 1').get(s.id)) setConcept([t.id], true);
     db.prepare('insert into merges(from_node, into_node, created_at) values (?, ?, ?)').run(s.id, t.id, now);
     return t.id;
   });
@@ -507,12 +520,19 @@ function open(file) {
   // 그룹 이름. 빈 값이면 뺀다
   const label = db.transaction((ids, text) => { ids.forEach((id) => setLabel(mustNode(id).id, text)); });
 
-  const link = ({ source, target, sourceHandle, targetHandle }) => {
+  const setConcept = db.transaction((ids, on) => ids.forEach((id) => {
+    db.prepare('insert into looks(node_id, concept) values (?, ?) on conflict(node_id) do update set concept = excluded.concept').run(mustNode(id).id, on ? 1 : null);
+  }));
+
+  const link = ({ source, target, sourceHandle, targetHandle, kind }) => {
     const a = mustNode(source).id, b = mustNode(target).id;
     if (a === b) throw new Error('cannot link to itself');
     if (!SIDES.includes(sourceHandle) || !SIDES.includes(targetHandle)) throw new Error('bad side');
-    db.prepare(`insert into links(source, target, source_side, target_side) values (?, ?, ?, ?)
-      on conflict(source, target) do update set source_side = excluded.source_side, target_side = excluded.target_side`).run(a, b, sourceHandle, targetHandle);
+    const as = kind || db.prepare('select kind from links where source = ? and target = ?').get(a, b)?.kind || 'tier';
+    if (!KINDS.includes(as)) throw new Error('bad kind');
+    if (as === 'tier' && db.prepare(LOOPS).get({ a, b })) throw new Error('순환이 되는 상하위 선은 만들 수 없어');
+    db.prepare(`insert into links(source, target, source_side, target_side, kind) values (?, ?, ?, ?, ?)
+      on conflict(source, target) do update set source_side = excluded.source_side, target_side = excluded.target_side, kind = excluded.kind`).run(a, b, sourceHandle, targetHandle, as);
   };
   const nameLink = (source, target, name) => { db.prepare('update links set name = ? where source = ? and target = ?')
     .run(String(name || '').trim().slice(0, 30) || null, String(source), String(target)); };
@@ -535,6 +555,7 @@ function open(file) {
     link: [link, '선 긋기'],
     unlink: [unlink, '선 삭제'],
     cutAlgo: [cutAlgo, '선 삭제'],
+    setConcept: [setConcept, (_ids, on) => (on ? '개념 지정' : '개념 해제')],
     nameLink: [nameLink, '선 이름'],
     relocate: [relocate, '저장 위치 바꾸기'],
     arrange: [arrange, '그룹 변경'],

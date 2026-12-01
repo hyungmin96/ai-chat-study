@@ -1,20 +1,21 @@
-# Handoff (2026-11-30 16:50)
+# Handoff (2026-12-01 09:05)
 
 ## 목표
-특정 분야의 도메인 학습을 효율적으로 하는 Electron 채팅 + 지식 지도 앱. 이번 세션은 `/create ai-chat-study`로 개선 회차 33의 리뷰를 마침.
+특정 분야의 도메인 학습을 효율적으로 하는 Electron 채팅 + 지식 지도 앱. 이번 세션은 `/create ai-chat-study`로 개선 회차 34의 리뷰를 마침.
 
 ## 핵심 로직·결정
-- 회차 33 완료: 36 리뷰 22/24, T39·T120은 예외 처리(`docs/loop/overrides.md`). PASS 아님. tdd·analyst 생략
-- T39: update 27(`d4bb37a`)에서 지도 검색을 제목+본문으로 넓힌 뒤 케이스가 옛 동작을 기대. 앱은 그대로 둠
-- T120: 린트 '단언 없음', 실행은 통과
+- 회차 34 완료: 37 리뷰 17/24, 실패 7건 모두 예외 처리(`docs/loop/overrides.md`). PASS 아님. tdd·analyst 생략
+- T40·T76·T81·T82·T86: 항목 22(지도 5% 시작)와 100% 전제 충돌. 임시 사본에서 배율 100%로 바꾸면 5건 통과(`docs/loop/38-dev.md`)
+- T39(검색 본문 확장 뒤 옛 동작 기대), T120(린트 '단언 없음', 실행 통과)
 - 리뷰 기록은 commit하지 않음(PASS가 아님)
 
 ## 수정한 주요 파일
-- `docs/loop/36-review.md`, `docs/loop/overrides.md`, `docs/loop/proxy.md`, `docs/loop/state.json`, `handoff.md` — 리뷰 기록. 앱 코드 변경 없음
+- `docs/loop/37-review.md`, `docs/loop/38-dev.md`, `docs/loop/overrides.md`, `docs/loop/proxy.md`, `docs/loop/state.json`, `handoff.md` — 리뷰 기록. 앱 코드·테스트 변경 없음
 
 ## 남은 작업 (우선순위 순)
-1. [ ] T39 케이스 정리: 본문 검색 기대로 바꿀지 `## 제외`로 뺄지 (테스트 파일 수정은 사용자 결정)
-2. [ ] 회차 33 화면 확인과 남은 문제(`docs/loop/36-dev.md`)
+1. [ ] 테스트 케이스 정리: `openMap` 5% 시작 반영(T40·T76·T81·T82·T86), T39 기대 변경 또는 제외 (테스트 파일 수정은 사용자 결정)
+2. [ ] 5% 배율에서 선 긋기가 사람 손으로도 안 되는지 확인
+3. [ ] 회차 34 남은 문제(`docs/loop/37-dev.md`), 회차 33 화면 확인(`docs/loop/36-dev.md`)
 
 아래는 이전 handoff에서 옮긴 항목(이번 세션에서 상태 미확인)
 3. [ ] 답변지침 경계 2건 결정(`docs/2026-11-29-answer-guide.md`): 이유가 핵심인 규칙(TCP 3-way 등)도 이유를 뺄지(제안: 임의 약속만 설명 없이) / 항목별 속성이 여러 개인 단순 나열도 표를 뺄지

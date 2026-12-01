@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .claude/
+graphify-out/
 .env*
 *.db
 *.png

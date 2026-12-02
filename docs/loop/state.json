@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 38,
+  "iter": 39,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1099,13 +1099,33 @@
     {
       "event": "review-skipped",
       "iter": 38
+    },
+    {
+      "event": "improve",
+      "round": 36,
+      "items": "1 질문마다 새 노드, 2 자동분류 삭제, 3 템플릿 기본·합침, 4 빈 그룹 삭제·이름 수정, 5 책 아이콘 축소",
+      "after_iter": 38
+    },
+    {
+      "event": "skip",
+      "round": 36,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 39
     }
   ],
-  "updated": 1796138700,
+  "updated": 1796184450,
   "gates": {
     "dev": {
-      "iter": 37,
-      "sid": "800beefe-471f-4c0d-9df0-527fb21a525e"
+      "iter": 38,
+      "sid": "0d0eeb09-6fbd-48d8-9183-448855a9629a"
     },
     "tester": {
       "iter": 1,
@@ -1470,8 +1490,8 @@
       "T99"
     ]
   },
-  "round": 35,
-  "round_start": 37,
+  "round": 36,
+  "round_start": 38,
   "skip": [
     "analyst",
     "review",

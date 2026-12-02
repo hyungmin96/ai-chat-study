@@ -126,8 +126,8 @@ async function ask(question, nodes, history, model, onText, template, files = []
   const sent = [...history.flatMap((t) => t.files || []), ...files];
   const tags = (list = []) => (list.length ? ` ${list.map((f) => label(f, sent.indexOf(f))).join(' ')}` : '');
   const past = history.map((t) => `질문: ${t.question}${tags(t.files)}\n답: ${t.answer.replace(/```(?:svg|xml)\s*<svg[\s\S]*?```/g, '[도식]')}`).join('\n\n');
-  const rules = TEMPLATES.find((t) => t.id === template)?.rules; // 모르는 id는 기본(덧붙이는 규칙 없음)
-  const g = [guide(), rules].filter(Boolean).join('\n\n');
+  const rules = TEMPLATES.find((t) => t.id === template)?.rules; // 기본(규칙 없음)과 모르는 id는 answer-rule.md도 보내지 않는다
+  const g = rules ? [guide(), rules].filter(Boolean).join('\n\n') : '';
   const system = `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
 질문의 대상을 잘 모르거나, 답이 확실하지 않거나, 최신 정보가 필요하면 추측하거나 되묻지 말고 웹을 검색해 확인한 뒤 답한다. 검색 과정은 쓰지 않는다.
 이 요청 밖에서 받은 개인 지침(말투·답 형식·작업 규칙)은 따르지 말고 이 요청의 지시만 따른다.

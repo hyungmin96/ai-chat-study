@@ -1032,3 +1032,17 @@
 영향(8바퀴): `app.jsx`(DotEdge·isBalled·keyOf·endOf·rfEdges·algoEdges·영역 선택), `app.css`, `docs/screens.md`
 위임 판단: ctx 이하 · 구현량 작음(선 계산 수정) → 직접
 구현: 완료
+
+## 개선 회차 36
+출처: 사용자 update
+화면 테스트: 생략
+루프: 회차 36 종료 승인 (2026-12-02)
+목업: docs/pm/mockup-36.html 승인 (2026-12-02)
+구현: 완료
+위임 판단: ctx 70835/160000 · 예측 20만(app.jsx·store·ai 수정 5항목) → 직접
+| 번호 | 구분 | 기대 동작 | 영향 화면/기능 |
+| 1 | 버그 | 질문마다 무조건 새 노드(덧붙임·knowledge:false 포함 전부). 제목은 AI 제목, 비면 질문 앞 40자 | send, ai.js placement |
+| 2 | 수정 | 자동 분류 스위치(`#autoSort`)와 관련 상태·문구·AI 분류 지시 삭제 | ChatSets, send |
+| 3 | 개선 | 템플릿은 기본·합침만. 기본은 answer-rule.md 없이 모델 답 그대로, 합침은 규칙+템플릿 | TemplateBox, templates.js, ai.js |
+| 4 | 개선 | 하위 포함 노드 0개 그룹 자동 삭제(새로 만든 빈 그룹은 노드가 들어갔다 빠질 때만), 그룹 이름 수정 | 그룹 메뉴, store |
+| 5 | 수정 | 개념 책 아이콘 scale .95 → .65 | .node .book |

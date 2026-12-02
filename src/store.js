@@ -162,6 +162,19 @@ function open(file) {
   };
   const liveGroups = () => groupTree([...db.prepare('select l.label from current_nodes n join looks l on l.node_id = n.id order by n.ord').all().map((r) => r.label), ...parents().keys()]);
   const setAbove = (name, parent) => db.prepare('insert into group_parents(name, parent) values (?, ?) on conflict(name) do update set parent = excluded.parent').run(name, parent || '');
+  const occupied = () => new Set(groupTree(db.prepare('select l.label from current_nodes n join looks l on l.node_id = n.id').all().map((r) => r.label)).keys());
+  // 작업 전에 노드가 있던 그룹이 작업 뒤 하위까지 비면 지운다. 처음부터 빈 새 그룹은 건드리지 않는다
+  const sweep = (fn) => (...args) => {
+    const before = occupied();
+    const result = fn(...args);
+    const now = occupied();
+    [...before].filter((g) => !now.has(g)).forEach((g) => {
+      const parent = db.prepare('select parent from group_parents where name = ?').get(g)?.parent || '';
+      db.prepare('update group_parents set parent = ? where parent = ?').run(parent, g);
+      db.prepare('delete from group_parents where name = ?').run(g);
+    });
+    return result;
+  };
 
   // 지식에 붙어 있는 문답. from: 옮겨 온 문답이면 원래 있던 지식의 제목
   const getTimeline = (nodeId) =>
@@ -369,7 +382,7 @@ function open(file) {
   });
 
   // 채팅에서 지운 문답: 같은 질문·답을 모든 지식에서 빼고, 문답이 남지 않은 지식은 지운다. 지운 지식 id를 돌려준다.
-  const removeTurn = db.transaction((question, answer) => {
+  const removeTurn = db.transaction(sweep((question, answer) => {
     const found = db.prepare('select id, node_id as nodeId from current_entries where question = ? and answer = ?').all(question, answer);
     // 채팅에서 지운 내용이 되돌리기로 살아나지 않게, 지도나 되돌리기 기록에 있으면 기록을 비운다
     if (found.length || db.prepare('select 1 from undo_log where instr(sql, quote(?)) and instr(sql, quote(?))').get(question, answer)) forgetUndo();
@@ -382,7 +395,7 @@ function open(file) {
       emptied.forEach((id) => bury(id, now));
     });
     return emptied;
-  });
+   }));
 
   const saved = (question, answer) => !!db.prepare('select 1 from entries where question = ? and answer = ?').get(question, answer);
 
@@ -485,6 +498,14 @@ function open(file) {
       return id;
     });
   });
+  const renameGroup = db.transaction((from, name) => {
+    const live = liveGroups(), to = String(name || '').trim().slice(0, 30);
+    if (!live.has(from) || !to || live.has(to)) throw new Error('bad groups');
+    setAbove(to, live.get(from));
+    db.prepare('update group_parents set parent = ? where parent = ?').run(to, from);
+    db.prepare('update looks set label = ? where label = ?').run(to, from);
+    db.prepare('delete from group_parents where name = ?').run(from);
+  });
   // 그룹 하나만 없앤다. 안의 그룹과 지식은 한 단계 위로
   const ungroup = db.transaction((name) => {
     const live = liveGroups();
@@ -561,6 +582,7 @@ function open(file) {
     arrange: [arrange, '그룹 변경'],
     nest: [nest, '그룹 중첩'],
     ungroup: [ungroup, '그룹 삭제'],
+    renameGroup: [renameGroup, '그룹 이름 수정'],
     copyNodes: [copyNodes, '붙여넣기'],
     createNode: [createNode, '노드 추가'],
     addGroup: [addGroup, '새 그룹'],
@@ -571,7 +593,7 @@ function open(file) {
     const text = typeof label === 'function' ? label(...args) : label;
     step = ++count;
     try {
-      const result = db.transaction(fn)(...args);
+      const result = db.transaction(sweep(fn))(...args);
       if (db.prepare('select 1 from undo_log where step = ?').get(step)) steps.push({ step, op, label: text });
       return result;
     } finally { step = null; }

@@ -1004,15 +1004,15 @@ function SearchBox({ text, onSearch, onClose }) {
   );
 }
 
-function GroupDialog({ parent, count, taken, onMake, onClose }) {
+function GroupDialog({ parent, count, rename, taken, onMake, onClose }) {
   const [bad, setBad] = useState(false);
   return (
     <dialog className="dlg formDlg" id="groupDlg" aria-labelledby="groupTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector('input').focus(); } }} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); const name = e.currentTarget.elements.group.value.trim(); if (count && taken(name)) return setBad(true); onMake(name); }}>
-        <h2 id="groupTitle">{count ? `${count}개를 ${parent ? `「${parent}」의 하위` : '새'} 그룹으로 지정` : parent ? `「${parent}」의 새 하위 그룹` : '새 그룹'}</h2>
-        <input type="text" name="group" maxLength={30} required pattern=".*\S.*" placeholder="그룹 이름" aria-label="그룹 이름" autoComplete="off" onChange={() => setBad(false)} />
+      <form onSubmit={(e) => { e.preventDefault(); const name = e.currentTarget.elements.group.value.trim(); if ((count || rename) && taken(name)) return setBad(true); onMake(name); }}>
+        <h2 id="groupTitle">{rename ? `「${rename}」 이름 수정` : count ? `${count}개를 ${parent ? `「${parent}」의 하위` : '새'} 그룹으로 지정` : parent ? `「${parent}」의 새 하위 그룹` : '새 그룹'}</h2>
+        <input type="text" name="group" maxLength={30} required pattern=".*\S.*" placeholder="그룹 이름" aria-label="그룹 이름" autoComplete="off" defaultValue={rename} onChange={() => setBad(false)} />
         {bad && <p className="hint" role="alert">같은 이름의 그룹이 있어요. 다른 이름을 넣어 주세요.</p>}
-        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn accent">{count ? '지정' : '만들기'}</button></div>
+        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn accent">{rename ? '바꾸기' : count ? '지정' : '만들기'}</button></div>
       </form>
     </dialog>
   );
@@ -1679,12 +1679,12 @@ function App() {
   const [panelW, setPanelW] = useStored('panelW', 0);
   const [storedModel, setModel] = useStored('model', MODEL_NAMES[0]);
   const model = MODEL_NAMES.includes(storedModel) ? storedModel : MODEL_NAMES[0];
-  const [auto, setAuto] = useStored('autoSort', true); // 답을 받으면 AI가 제안한 곳에 바로 저장
   const [storedTpl, setTpl] = useStored('template', TEMPLATES[0].id);
   const tpl = TEMPLATES.find((t) => t.id === storedTpl) || TEMPLATES[0];
   const [tplOpen, setTplOpen] = useState(false);
   const [nodes, setNodes, onNodesChange] = useNodesState([]); // 끌기·선택은 React Flow가 바꾸고, 내용은 map에서 맞춘다
   const [menu, setMenu] = useState(null); // 우클릭 메뉴: {x, y, node} 또는 {x, y, link}
+  const [renaming, setRenaming] = useState(null);
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
   const [del, setDel] = useState(null); // 지우려는 지식
   const [making, setMaking] = useState(null);
@@ -2009,12 +2009,11 @@ function App() {
       chatIds.current[v] = r.chatId;
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const wanted = r.knowledge; // 퀴즈·채점·잡담은 자동으로 넣지 않는다(카드로는 저장 가능)
-      const to = auto ? r.placement : { mode: 'new', title: String(r.placement.title).trim() || text.slice(0, 40), children: [] };
-      const place = wanted && await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
+      const to = { mode: 'new', title: String(r.placement.title).trim() || text.slice(0, 40), children: [] };
+      const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
       const kept = !!place;
       if (kept) { spark(place); await load(); }
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: wanted && !kept }));
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: !kept }));
       loadRecent();
     } catch {
       swap(v, wait.id, add({ t: 'err' }));
@@ -2113,6 +2112,17 @@ function App() {
     catch { return say('그룹에서 빼지 못했어요. 지도를 확인해 주세요.', true); }
     await load();
     say(`${own.length}개를 그룹에서 뺐어요`);
+  }
+  async function renameGroup(from, name) {
+    setRenaming(null);
+    if (!name || name === from) return;
+    if (up.has(name)) return say('같은 이름의 그룹이 있어요', true);
+    try { await api.batch([['renameGroup', from, name]], `「${from}」 그룹 이름 수정`); }
+    catch { return say('그룹 이름을 바꾸지 못했어요. 지도를 확인해 주세요.', true); }
+    setPainted((p) => { const { [`g:${from}`]: c, ...rest } = p; return c === undefined ? rest : { ...rest, [`g:${name}`]: c }; });
+    setTreeSel([]);
+    await load();
+    say(`「${from}」 그룹을 「${name}」으로 바꿨어요`);
   }
   async function dropGroup(name) {
     const ids = membersOf(map.nodes, up, name);
@@ -3035,8 +3045,6 @@ function App() {
             </div>
             <p className={'hint' + (noQ || blocked || (att.note || voice).err ? '' : ' info')} id="qHint" role="status">{noQ ? '질문을 입력해 주세요.' : blocked || (att.note || voice).text}</p>
             <ChatSets deps={[tpl.id, model]} now={model}>{(done) => (<>
-              <button type="button" className="switch" id="autoSort" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}
-                title={auto ? '답을 받으면 AI가 분류해 지식 지도에 저장해요' : '답을 받으면 새 주제로 지식 지도에 저장해요'}><span>자동 분류</span><i aria-hidden="true" /></button>
               <button type="button" className="tplBtn" id="tplBtn" aria-haspopup="dialog" onClick={() => { done(); setTplOpen(true); }}><span>템플릿: {tpl.name}</span>{DOWN}</button>
               <Combo opts={MODEL_NAMES.map((m) => ({ v: m, t: m }))} value={model} onChange={setModel} label="모델" />
             </>)}</ChatSets>
@@ -3061,6 +3069,7 @@ function App() {
             : menu.group
             ? (<>
               <button role="menuitem" id="newSubgroup" onClick={() => { setMaking({ parent: menu.group }); setMenu(null); }}>새 하위 그룹</button>
+              <button role="menuitem" id="renameGroup" onClick={() => { setRenaming(menu.group); setMenu(null); }}>그룹 이름 수정</button>
               <button role="menuitem" id="dropGroup" className="danger" onClick={async () => { const name = menu.group; setMenu(null); await dropGroup(name); }}>그룹 삭제</button>
             </>)
             : menu.blank
@@ -3147,6 +3156,7 @@ function App() {
         );
       })()}
       {searching && <SearchBox text={find} onSearch={runSearch} onClose={() => setSearching(false)} />}
+      {renaming && <GroupDialog rename={renaming} taken={(name) => name !== renaming && up.has(name)} onMake={(name) => renameGroup(renaming, name)} onClose={() => setRenaming(null)} />}
       {making && <GroupDialog parent={making.ids ? sameGroup(making.ids) : making.parent} count={making.ids?.length} taken={(name) => up.has(name)}
         onMake={(name) => (making.ids ? assignGroup(making.ids, name) : makeGroup(making.parent, name))} onClose={() => setMaking(null)} />}
       {importing && <ImportDialog files={importing.files} skipped={importing.skipped} up={up} onImport={importMd} onClose={() => setImporting(null)} />}

@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 39,
+  "iter": 41,
   "approach": 1,
-  "status": "review",
+  "status": "done",
   "history": [
     {
       "iter": 1,
@@ -1134,9 +1134,51 @@
         "tdd"
       ],
       "reason": "간단한 수정"
+    },
+    {
+      "iter": 40,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 4,
+      "total": 22,
+      "failed": [
+        "T120",
+        "T128",
+        "T32",
+        "T33",
+        "T34",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40",
+        "T47",
+        "T48",
+        "T54",
+        "T58",
+        "T75",
+        "T76",
+        "T86"
+      ],
+      "independence": "declared"
+    },
+    {
+      "event": "skip",
+      "round": 37,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "review FAIL 18건(옛 동작 기대·타임아웃) 사용자 선택: review 생략 후 update"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 41
     }
   ],
-  "updated": 1796194729,
+  "updated": 1796197512,
   "gates": {
     "dev": {
       "iter": 39,
@@ -1509,6 +1551,7 @@
   "round_start": 39,
   "skip": [
     "analyst",
+    "review",
     "tdd"
   ]
 }

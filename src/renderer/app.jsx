@@ -18,7 +18,6 @@ const MODEL_NAMES = Object.keys(MODELS);
 const EXAMPLES = ['몬스테라 물은 얼마나 자주 줘요?', '김치는 왜 겨울에 더 천천히 익어요?', '커피는 왜 식으면 더 써요?'];
 const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.';
 const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
-const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_PANEL = '저장하지 못했어요. 쓴 글은 남겨 뒀어요. 그 칸을 눌렀다 벗어나면 다시 저장해요.';
 const ERR_SAVE = '저장하지 못했어요. 질문을 다시 보내 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
@@ -737,10 +736,10 @@ function Divider({ id, label, dir, width, onWidth }) {
 
 const metaLine = (e) => <small className="meta">{date(e.createdAt)}{e.from && ` · 「${e.from}」에서 옮김`}{e.grade === 'unsure' && <b className="unsure-meta"> · 헷갈림</b>}</small>;
 
-// onEdit가 있으면(지식 창) 문답마다 수정 버튼
+// editable이면(지식 창) 문답마다 수정 버튼
 // subs: 자손 지식들. 제목 줄을 눌러 펴고 접는다(처음에는 접힘)
 // only: '헷갈린 것만'에서 보일 문답 id. 대상이 없는 묶음은 머리도 빼고, 있는 묶음은 펴 둔다
-const Timeline = ({ entries, subs = [], only, onGrade, onEdit, quiz, ...rest }) => {
+const Timeline = ({ entries, subs = [], only, onGrade, editable, quiz, ...rest }) => {
   const [open, setOpen] = useState(() => new Set());
   const flip = (id) => {
     setOpen((s) => { const next = new Set(s); if (!next.delete(id)) next.add(id); return next; });
@@ -750,7 +749,7 @@ const Timeline = ({ entries, subs = [], only, onGrade, onEdit, quiz, ...rest }) 
     const meta = metaLine(e);
     return (
       <li key={e.id} className={i ? 'added' : ''}>
-        <Entry e={e} meta={meta} onEdit={onEdit}
+        <Entry e={e} meta={meta} editable={editable}
           body={quiz ? <Hidden text={e.answer} grade={e.grade} onGrade={(result) => onGrade(e.id, result)} /> : <Md className="a" text={e.answer} wiki />} />
       </li>);
   };
@@ -785,57 +784,35 @@ function Hidden({ text, grade, onGrade }) {
   </>);
 }
 
-// 노드 추가·문답 수정의 입력 폼. fields: [이름, 라벨, 태그, class]. 빈 칸은 그 칸 아래에 알리고 입력한 글은 남긴다
-const F_QUESTION = ['question', '질문', 'textarea'];
-const F_ANSWER = ['answer', '답', 'textarea', 'tall'];
-const F_MEMO = ['answer', '메모 내용', 'textarea', 'tall'];
-function NoteForm({ fields, initial = {}, ok, fail, onSubmit, onClose, onDraft }) {
-  const [v, setV] = useState(initial);
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const base = useId();
-  useEffect(() => { onDraft?.(v); }, [v]);
-  const submit = async (e) => {
-    e.preventDefault();
-    const empty = fields.find(([k]) => !v[k]?.trim());
-    setTried(true);
-    if (empty) { e.currentTarget.elements.namedItem(empty[0]).focus(); return; }
-    setBusy(true); setFailed(false);
-    try { await onSubmit(v); } catch { setFailed(true); setBusy(false); }
-  };
+function EditRich({ e, onDone }) {
+  const [view, setView] = useState(null);
+  const [status, setStatus] = useState({ text: '' });
+  const [, setTick] = useState(0);
+  const [ctx] = useState(() => ({
+    fields: new Set(),
+    tell: (text, err) => setStatus({ text: text === '저장했어요' ? '' : text, err }),
+    blank: () => false,
+    focus: setView,
+    drop: (gone) => setView((now) => (now === gone ? null : now)),
+    tick: () => setTick((n) => n + 1),
+  }));
+  const done = async () => { if ((await Promise.all([...ctx.fields].map((field) => field.flush()))).every(Boolean)) onDone(); };
   return (
-    <form className="nf" onSubmit={submit}>
-      {fields.map(([k, label, Tag, cls], i) => {
-        const id = base + k, bad = tried && !v[k]?.trim();
-        return (
-          <div className="fld" key={k}><label htmlFor={id}>{label}</label>
-            <Tag id={id} name={k} className={cls} value={v[k] || ''} autoFocus={!i} autoComplete="off" maxLength={Tag === 'input' ? 60 : undefined}
-              aria-invalid={bad} aria-describedby={bad ? `${id}e` : undefined} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
-            {bad && <p className="err" id={`${id}e`} role="alert">{label} 칸을 채워 주세요.</p>}</div>);
-      })}
-      {failed && <p className="err" role="alert">{fail}</p>}
-      <div className="foot"><button className="btn pri" disabled={busy}>{ok}</button><button type="button" className="btn" disabled={busy} onClick={onClose}>취소</button></div>
-    </form>
+    <div className="panel inl">
+      <PanelEntry e={e} ctx={ctx} />
+      <p className={status.err ? 'status err' : 'status'} role="status">{status.text}</p>
+      <div className="foot"><button type="button" className="btn pri" onClick={done}>완료</button></div>
+      <Bubble view={view} ctx={ctx} />
+    </div>
   );
 }
 
-// 고치는 중인 글은 창이 다시 읽히거나 다른 지식을 보고 와도 남게 sessionStorage에 둔다(창을 닫으면 사라진다)
-const draftKey = (id) => `draft:${id}`;
-function EditEntry({ e, onEdit, onClose }) {
-  const key = draftKey(e.id);
-  const [initial] = useState(() => JSON.parse(sessionStorage.getItem(key)) || { question: e.question, answer: e.answer });
-  const close = () => { sessionStorage.removeItem(key); onClose(); };
-  return <NoteForm fields={e.question ? [F_QUESTION, F_ANSWER] : [F_MEMO]} initial={initial} ok="저장" fail={ERR_EDIT} onClose={close}
-    onDraft={(v) => sessionStorage.setItem(key, JSON.stringify(v))} onSubmit={async (v) => { await onEdit(e.id, v); close(); }} />;
-}
-
 // 문답 하나: 질문 • 날짜 줄과 답(body). .q와 .meta는 li의 바로 아래 자식이다
-function Entry({ e, meta, body, onEdit }) {
-  const [editing, setEditing] = useState(() => !!(onEdit && sessionStorage.getItem(draftKey(e.id))));
-  if (editing && onEdit) return <EditEntry e={e} onEdit={onEdit} onClose={() => setEditing(false)} />;
+function Entry({ e, meta, body, editable }) {
+  const [editing, setEditing] = useState(false);
+  if (editing && editable) return <EditRich e={e} onDone={() => setEditing(false)} />;
   return (<>
-    {onEdit && <span className="tools"><button className="x edit" aria-label="수정" title="수정" onClick={() => setEditing(true)}>{EDIT}</button></span>}
+    {editable && <span className="tools"><button className="x edit" aria-label="수정" title="수정" onClick={() => setEditing(true)}>{EDIT}</button></span>}
     <span className={e.question ? 'q' : 'q memo'}>{e.question || '메모'}</span> {meta}
     <hr />
     {body}
@@ -1174,7 +1151,7 @@ function NodePage({ id, practicing }) {
       {related(id)}
       <Timeline entries={data.entries} subs={subs} only={only} id="kpList" quiz={quiz}
         onGrade={async (entryId, result) => { await api.grade(entryId, result); await load(); }}
-        onEdit={quiz ? undefined : async (entryId, value) => { await api.editEntry(entryId, value); await load(); }} />
+        editable={!quiz} />
       {attach(id)}
       {far && <button id="toTop" aria-label="맨 위로" title="맨 위로" style={wide ? { left: side.base - 60, right: 'auto' } : undefined} onClick={toTop}>{UP}</button>}
       {missing > 0 && <div className="toast err" id="toast" role="status">{NO_WIKI}</div>}
@@ -1398,7 +1375,7 @@ function draftValue({ title, answer }) {
   return { title: name, answer: answer.trim() ? answer : name };
 }
 
-function NodePanel({ id, map, leave, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow }) {
+function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow }) {
   const draft = isDraft(id);
   const typed = useRef({ title: '', answer: '' }), made = useRef(null), making = useRef(null), gone = useRef(false);
   const filled = () => !!(typed.current.title.trim() || typed.current.answer.trim());
@@ -1491,11 +1468,13 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onWindow, onClose, 
   const titleOf = (n) => map.nodes.find((x) => x.id === n)?.title;
   const toggle = folded ? '패널 펴기' : '패널 접기';
   return (
-    <aside className={`panel${folded ? ' fold' : ''}${draft ? ' draft' : ''}`} aria-label="지식 패널" {...wikiProps(onWiki)}>
+    <aside className={`panel${float ? ' float' : ''}${folded ? ' fold' : ''}${draft ? ' draft' : ''}`} aria-label="지식 패널" {...wikiProps(onWiki)}>
       <div className="ptools">
-        <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={!folded} onClick={onFold}>{CHAT_PANEL}</button>
-        {!folded && !draft && <button className="x pbtn" id="pwindow" aria-label="작은 창으로 열기" title="작은 창으로 열기" onClick={onWindow}>{WINDOW}</button>}
-        {!folded && <button className="x pbtn" id="pclose" aria-label="패널 닫기" title="패널 닫기" onClick={onClose}>{XI}</button>}
+        {float
+          ? <button className="x pbtn" aria-label="패널로 접기" title="패널로 접기" onClick={onDock}>{CHAT_PANEL}</button>
+          : <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={!folded} onClick={onFold}>{CHAT_PANEL}</button>}
+        {!folded && !draft && <button className="x pbtn" id={float ? undefined : 'pwindow'} aria-label="작은 창으로 열기" title="작은 창으로 열기" onClick={onWindow}>{WINDOW}</button>}
+        {!folded && <button className="x pbtn" id={float ? undefined : 'pclose'} aria-label={float ? '창 닫기' : '패널 닫기'} title={float ? '창 닫기' : '패널 닫기'} onClick={onClose}>{XI}</button>}
       </div>
       <div className="pscroll" ref={scroll} tabIndex={-1} onScroll={watch}>
         {data?.entries[0] && metaLine(data.entries[0])}
@@ -1511,10 +1490,25 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onWindow, onClose, 
           {data?.entries[0] && <ol className="tl"><li key={data.entries[0].id}><PanelEntry e={data.entries[0]} ctx={ctx} /></li></ol>}
         </>)}
       </div>
-      {far && !folded && <button className="x" id="panelTop" aria-label="맨 위로" title="맨 위로" onClick={toTop}>{UP}</button>}
+      {far && !folded && <button className="x ptop" id={float ? undefined : 'panelTop'} aria-label="맨 위로" title="맨 위로" onClick={toTop}>{UP}</button>}
       {!folded && <Bubble view={view} ctx={ctx} />}
     </aside>
   );
+}
+
+function FloatWin({ at, z, onFront, ...panel }) {
+  const leave = useRef(null);
+  const [pos, setPos] = useState(at);
+  const grab = (e) => {
+    onFront();
+    if (e.button !== 0 || !e.target.closest('.ptools') || e.target.closest('button')) return;
+    const el = e.currentTarget, from = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+    el.setPointerCapture(e.pointerId);
+    const move = (m) => setPos({ x: clamp(m.clientX - from.x, 0, innerWidth - 80), y: clamp(m.clientY - from.y, 0, innerHeight - 40) });
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  };
+  return <div className="fwin" style={{ left: pos.x, top: pos.y, zIndex: z }} onPointerDown={grab}><NodePanel leave={leave} float {...panel} /></div>;
 }
 
 // 지도 왼쪽의 그룹 트리: 하위 그룹 → 그 그룹의 지식 순, 그룹 없는 지식은 맨 아래. 상위가 같은 그룹이면 들여쓴다
@@ -1631,7 +1625,7 @@ function App() {
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
   const [panelFolded, setPanelFolded] = useState(false);
-  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setWins([]); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -1715,10 +1709,19 @@ function App() {
   const dropAt = useRef({ x: 0, y: 0 }); // 선을 놓은 곳
   const [panel, setPanel] = useState(null);
   const leave = useRef(null);
+  const [wins, setWins] = useState([]);
+  const zTop = useRef(6);
+  const raise = (id) => { const z = ++zTop.current; setWins((w) => w.map((x) => (x.id === id ? { ...x, z } : x))); };
+  const floatNode = (id) => {
+    if (wins.some((x) => x.id === id)) return raise(id);
+    const r = mapRef.current.getBoundingClientRect(), n = wins.length % 6, z = ++zTop.current;
+    setWins([...wins, { id, z, at: { x: r.left + 40 + n * 28, y: r.top + 50 + n * 28 } }]);
+  };
+  const closeWin = (id) => setWins((w) => w.filter((x) => x.id !== id));
   const showPanel = async (id) => { if (leave.current && !(await leave.current(true))) return false; setPanel(id); setPanelFolded(false); return true; };
   const foldPanel = async () => { if (!panelFolded && leave.current && !(await leave.current())) return; setPanelFolded(!panelFolded); };
   const closeMap = async () => { if (!leave.current || await leave.current()) setMapOpen(false); };
-  useEffect(() => { if (live) showPanel(null); }, [live]);
+  useEffect(() => { if (live) { showPanel(null); setWins([]); } }, [live]);
   useEffect(() => api.onShowPanel((id) => { setPicked([]); select(id); showPanel(id); }), []);
   const [ready, setReady] = useState(false);
   const [aim, setAim] = useState(null);
@@ -2005,8 +2008,14 @@ function App() {
   }
   function openPanel(id) {
     if (live) return openNode(id);
-    setPicked([]); select(id); showPanel(id);
+    if (panel === id) return;
+    setPicked([]); select(id); floatNode(id);
   }
+  const goWikiFloat = (title) => {
+    const to = titled(map.nodes, title);
+    if (to) floatNode(to.id); else say(NO_WIKI, true);
+  };
+  const dock = async (id) => { if (await showPanel(id)) { closeWin(id); select(id); } };
   const goWiki = async (title) => {
     const to = titled(map.nodes, title);
     if (!to) return say(NO_WIKI, true);
@@ -2116,7 +2125,9 @@ function App() {
   };
   const newNote = async (client) => {
     if (live || !map) return;
-    const [spot] = landing([{ x: 0, y: 0 }], client);
+    const r = mapRef.current.getBoundingClientRect(), crowded = (p) => map.nodes.some((o) => Math.hypot(pos[o.id].x - p.x, pos[o.id].y - p.y) < D + 16);
+    let spot = rf.screenToFlowPosition(client || { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    for (let i = 0; i < 50 && crowded(spot); i++) spot = rf.screenToFlowPosition({ x: r.left + 60 + Math.random() * Math.max(0, r.width - 120), y: r.top + 60 + Math.random() * Math.max(0, r.height - 120) });
     if (await showPanel(`new:${++seq.current}`)) { draftAt.current = spot; choose([]); }
   };
   const addNote = async (value) => {
@@ -2736,6 +2747,7 @@ function App() {
   const boxed = !!edgeSel?.boxed && cutting.length > 0;
   const one = !edgeSel?.boxed && cutting[0];
   useEffect(() => { if (panel && map && !isDraft(panel) && !byId.has(panel)) setPanel(null); }, [map]);
+  useEffect(() => { if (map) setWins((w) => (w.every((x) => byId.has(x.id)) ? w : w.filter((x) => byId.has(x.id)))); }, [map]);
   const peeking = !!panel && (isDraft(panel) || byId.has(panel));
 
   function item(v, x) {
@@ -2933,6 +2945,8 @@ function App() {
         {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
           onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
           onSaved={() => say('저장했어요')} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
+        {mapOpen && wins.map((w) => <FloatWin key={w.id} id={w.id} at={w.at} z={w.z} map={map} onFront={() => { if (w.z !== zTop.current) raise(w.id); }}
+          onDock={() => dock(w.id)} onWiki={goWikiFloat} onWindow={() => { closeWin(w.id); api.openNode(w.id, false); }} onClose={() => closeWin(w.id)} onChanged={load} onSaved={() => say('저장했어요')} />)}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
           onWidth={(w) => (trading ? trade(w) : setChatW(clamp(w, CHAT_MIN - freed, chatMax - freed)))} />}
         <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">

@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 41,
+  "iter": 42,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1176,13 +1176,33 @@
     {
       "event": "review-skipped",
       "iter": 41
+    },
+    {
+      "event": "improve",
+      "round": 38,
+      "items": "1 플로팅 작은 창 기본·접기·다중, 2 지식 창 수정 markdown, 3 드래그 에디터 유지, 4 **단어** bold, 5 소제목 크기·색, 6 타이틀 주황, 7 새 노드 위치, 8 연관선 회색",
+      "after_iter": 41
+    },
+    {
+      "event": "skip",
+      "round": 38,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "간단한 수정·전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 42
     }
   ],
-  "updated": 1796197512,
+  "updated": 1796198290,
   "gates": {
     "dev": {
-      "iter": 39,
-      "sid": "0d0eeb09-6fbd-48d8-9183-448855a9629a"
+      "iter": 41,
+      "sid": "bd5d3978-15b2-4694-b6ff-29cd1820a6fc"
     },
     "tester": {
       "iter": 1,
@@ -1547,8 +1567,8 @@
       "T99"
     ]
   },
-  "round": 37,
-  "round_start": 39,
+  "round": 38,
+  "round_start": 41,
   "skip": [
     "analyst",
     "review",

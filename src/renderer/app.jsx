@@ -10,6 +10,7 @@ import TEMPLATES from '../templates';
 import EXAMPLE_ANSWERS from '../template-examples.json';
 import Md from './md';
 import { openEditor, TOOLS, activeTools, runTool, linkAt, setLink } from './editor';
+import { TextSelection } from '@milkdown/prose/state';
 import Mic from './mic';
 import { useAttachments, blockReason, Atts, AttachButtons } from './attach';
 
@@ -1276,6 +1277,15 @@ function RichField({ value, save, saveNow, ctx }) {
   return (<>
     <div className="md a ed" ref={host} hidden={locked}
       onFocus={() => ctx.focus(editor.current?.view || null)}
+      onMouseDown={(e) => {
+        const view = editor.current?.view;
+        if (!view || view.dom.contains(e.target)) return;
+        e.preventDefault();
+        const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+        const pos = at ? at.pos : view.state.doc.content.size;
+        view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(pos))));
+        view.focus();
+      }}
       onBlur={(e) => {
         if (!e.relatedTarget?.closest?.('.bubble')) ctx.tick();
         if (!e.currentTarget.contains(e.relatedTarget)) keep.current?.flush();
@@ -1896,7 +1906,7 @@ function App() {
   const overview = () => center(bounds(Object.keys(pos).filter(shows), pos, FRAME), MIN_ZOOM);
   const land = () => {
     if (!mapRef.current || !map?.nodes.length) { placed.current = false; return; }
-    if (focus.current) place(); else overview();
+    if (focus.current) place(); else center(bounds(Object.keys(pos).filter(shows), pos, FRAME), 0.45);
     placed.current = true;
   };
   useEffect(() => {

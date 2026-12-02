@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 43,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -1216,9 +1216,24 @@
     {
       "event": "review-skipped",
       "iter": 43
+    },
+    {
+      "event": "improve",
+      "round": 40,
+      "items": "40-1~4 작은 창 너비·편집 배경·클릭 위치 입력·첫 배율 45%",
+      "after_iter": 43
+    },
+    {
+      "event": "skip",
+      "round": 40,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1796201351,
+  "updated": 1796212740,
   "gates": {
     "dev": {
       "iter": 41,
@@ -1587,11 +1602,10 @@
       "T99"
     ]
   },
-  "round": 39,
-  "round_start": 42,
+  "round": 40,
+  "round_start": 43,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

@@ -135,7 +135,6 @@ ipcMain.handle('removeMany', (_e, ids, dissolve, whole) => {
   refresh();
   return turns.map((t) => ({ ...t, saved: db.saved(t.question, t.answer) }));
 });
-ipcMain.handle('relocate', (_e, item) => { const id = db.relocate(item); refresh(); return id; });
 ipcMain.handle('arrange', (_e, items, groups) => db.arrange(items, groups));
 ipcMain.handle('nest', (_e, names, target) => db.nest(names, target));
 ipcMain.handle('ungroup', (_e, name) => db.ungroup(name));
@@ -246,6 +245,11 @@ ipcMain.handle('sidePane', (_e, n) => {
 });
 
 
+ipcMain.handle('toPanel', (_e, id) => {
+  main.webContents.send('showPanel', String(id));
+  main.show(); main.focus();
+  detail?.close();
+});
 ipcMain.handle('openNode', (_e, id, practice) => {
   if (!detail) {
     detail = createWindow({ width: 960, height: 600 });

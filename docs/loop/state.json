@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 39,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -1119,12 +1119,27 @@
     {
       "event": "review-skipped",
       "iter": 39
+    },
+    {
+      "event": "improve",
+      "round": 37,
+      "items": "1 새 주제·바꾸기·카드저장 삭제, 2 패널↔지식창 전환 버튼, 3 제목=질문 앞 10글자, 4 default_rule.md",
+      "after_iter": 39
+    },
+    {
+      "event": "skip",
+      "round": 37,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1796184450,
+  "updated": 1796194729,
   "gates": {
     "dev": {
-      "iter": 38,
+      "iter": 39,
       "sid": "0d0eeb09-6fbd-48d8-9183-448855a9629a"
     },
     "tester": {
@@ -1490,11 +1505,10 @@
       "T99"
     ]
   },
-  "round": 36,
-  "round_start": 38,
+  "round": 37,
+  "round_start": 39,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

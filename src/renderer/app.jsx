@@ -20,7 +20,7 @@ const ERR_ASK = '답을 받지 못했어요. 잠시 후 다시 보내 주세요.
 const ERR_MOVE = '옮기지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_EDIT = '저장하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_PANEL = '저장하지 못했어요. 쓴 글은 남겨 뒀어요. 그 칸을 눌렀다 벗어나면 다시 저장해요.';
-const ERR_SAVE = '저장하지 못했어요. 카드를 다시 열어 주세요.';
+const ERR_SAVE = '저장하지 못했어요. 질문을 다시 보내 주세요.';
 const ERR_GRADE = '기록하지 못했어요. 창을 닫고 다시 열어 주세요.';
 const ERR_DEL = '지우지 못했어요. 앱을 다시 켜고 확인해 주세요.';
 const NO_WIKI = '그 제목의 지식이 없어요';
@@ -32,9 +32,9 @@ const DOWN = icon(<path d="M7 10l5 5 5-5" />);
 const XI = icon(<path d="M6 6l12 12M18 6 6 18" />);
 const FIND = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
 const PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>);
+const WINDOW = icon(<><rect x="3" y="7" width="14" height="14" rx="2" /><path d="M13 11l8-8M15 3h6v6" /></>);
 const CHAT_PANEL = icon(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></>);
 const GEAR = icon(<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4.4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" /></>);
-const CARD = icon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>);
 const PLUS = icon(<path d="M12 5v14M5 12h14" />);
 const UP = icon(<path d="M12 19V5M6 11l6-6 6 6" />);
 const EDIT = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
@@ -630,42 +630,8 @@ function Combo({ opts, value, onChange, label, field }) {
   );
 }
 
-// 저장하고, 어디에 저장했는지와 아래로 모은 지식(children 순서)을 돌려준다
 async function saveAt(item) {
-  const id = await api.save(item);
-  // 저장은 끝났으므로 지도를 못 읽어도 실패로 알리지 않는다
-  const nodes = item.mode === 'append' ? [] : await api.listMap().then((m) => m.nodes, () => []);
-  const moved = [...new Set(item.children)].filter((c) => nodes.find((n) => n.id === c)?.parentId === id);
-  // 방금 붙인 문답(마지막). '바꾸기'가 이 문답을 옮긴다
-  const entryId = await api.getTimeline(id).then((l) => l.at(-1)?.id, () => undefined);
-  return { mode: item.mode, id, entryId, moved };
-}
-
-function SaveCard({ item, nodes, onSaved, onSkip, onFail }) {
-  const { r } = item;
-  const opts = [{ v: 'new', t: '새 주제' }].concat(...nodes.map((n) => [
-    { v: `branch:${n.id}`, t: `${n.title} 연관 새 지식` }, { v: `append:${n.id}`, t: `${n.title}에 덧붙임` }]));
-  const [chosen, setPl] = useState(r.placement.mode === 'new' ? 'new' : `${r.placement.mode}:${r.placement.targetId}`);
-  const pl = opts.some((o) => o.v === chosen) ? chosen : 'new'; // 고른 지식이 덧대기로 사라졌으면 새 주제
-  const [title, setTitle] = useState(r.placement.title || item.q.slice(0, 40));
-  const [saving, setSaving] = useState(false);
-  const busy = useRef(false);
-  const [mode, targetId = null] = pl.split(':');
-  const save = async () => {
-    if (busy.current) return; // 연타 시 중복 저장 막기
-    busy.current = true; setSaving(true);
-    try {
-      onSaved(await saveAt({ mode, targetId, title: title.trim() || '제목 없음', question: item.q, answer: r.answer, situation: r.situation, children: r.placement.children }));
-    } catch { onFail(); }
-  };
-  return (
-    <div className="card">
-      <h4>지도에 저장할까요?</h4>
-      <div className="f">붙일 곳<Combo opts={opts} value={pl} onChange={setPl} label="붙일 곳" field /></div>
-      <label className="f" hidden={mode === 'append'}>제목<input className="ti" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <div className="row"><button className="btn pri sv" disabled={saving} onClick={save}>저장</button><button className="btn no" disabled={saving} onClick={onSkip}>닫기</button></div>
-    </div>
-  );
+  return { mode: item.mode, id: await api.save(item) };
 }
 
 function SelBar({ at, ids, frame, count, children }) {
@@ -1202,6 +1168,7 @@ function NodePage({ id, practicing }) {
     <><div className="drag" /><main className="page" id="kp" tabIndex={-1} {...wiki} onScroll={(e) => setFar(e.currentTarget.scrollTop > 200)}
       style={wide ? { width: side.base, paddingInline: Math.max(20, (side.base - 880) / 2) } : undefined}>
       <header><h1 id="kpTitle">{data.title}</h1>
+        {!practice && <button className="x" id="kpToPanel" aria-label="패널로 열기" title="패널로 열기" onClick={() => api.toPanel(id)}>{CHAT_PANEL}</button>}
         {quiz && <button className="btn" id="kpUnsure" aria-pressed={!!only} onClick={() => setOnly(only ? null : unsure())}>헷갈린 것만</button>}</header>
       {only && ![data, ...subs].some((n) => n.entries.some((e) => only.has(e.id))) && <p className="note" role="status">헷갈린 문답이 없어요</p>}
       {related(id)}
@@ -1431,7 +1398,7 @@ function draftValue({ title, answer }) {
   return { title: name, answer: answer.trim() ? answer : name };
 }
 
-function NodePanel({ id, map, leave, folded, onFold, onWiki, onClose, onChanged, onSaved, onCreate, onCreateNow }) {
+function NodePanel({ id, map, leave, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow }) {
   const draft = isDraft(id);
   const typed = useRef({ title: '', answer: '' }), made = useRef(null), making = useRef(null), gone = useRef(false);
   const filled = () => !!(typed.current.title.trim() || typed.current.answer.trim());
@@ -1527,6 +1494,7 @@ function NodePanel({ id, map, leave, folded, onFold, onWiki, onClose, onChanged,
     <aside className={`panel${folded ? ' fold' : ''}${draft ? ' draft' : ''}`} aria-label="지식 패널" {...wikiProps(onWiki)}>
       <div className="ptools">
         <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={!folded} onClick={onFold}>{CHAT_PANEL}</button>
+        {!folded && !draft && <button className="x pbtn" id="pwindow" aria-label="작은 창으로 열기" title="작은 창으로 열기" onClick={onWindow}>{WINDOW}</button>}
         {!folded && <button className="x pbtn" id="pclose" aria-label="패널 닫기" title="패널 닫기" onClick={onClose}>{XI}</button>}
       </div>
       <div className="pscroll" ref={scroll} tabIndex={-1} onScroll={watch}>
@@ -1663,7 +1631,7 @@ function App() {
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
   const [panelFolded, setPanelFolded] = useState(false);
-  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPick(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -1696,9 +1664,6 @@ function App() {
   const [moving, setMoving] = useState(null); // 상위를 바꿀 지식: {x, y, node}
   const [drop, setDrop] = useState(null); // 지우려는 문답: {v, id, at}
   const [picked, setPicked] = useState([]); // 선택 줄에 올린 지식(⌘A·영역 선택)
-  const [pick, setPick] = useState(null); // 저장 위치 바꾸기: {v, item, nodeId, entryId, whole, q, label}
-  const [pickAt, setPickAt] = useState(null); // 붙일 지식을 눌렀을 때의 두 갈래: {x, y, target}
-  const [titling, setTitling] = useState(null); // 새 지식 제목 묻기: {x, y, target}
   const [local, setLocal] = useState(null); // 주변만 보기: {id, depth}
   const [naming, setNaming] = useState(null); // 선 이름 입력: {x, y, source, target, name}
   const draftAt = useRef(null);
@@ -1709,7 +1674,6 @@ function App() {
   const [choice, setChoice] = useState(null);
   const [dropping, setDropping] = useState(false); // 선택 삭제 확인창
   const sim = useRef(null);
-  const relocated = useRef([]); // `바꾸기`마다 그 전의 채팅 저장 위치(되돌리면 다시 놓는다)
   const [repel, setRepel] = useStored('repel', 100);
   const [linkDist, setLinkDist] = useStored('linkDistance', 180);
   const [titleZoom, setTitleZoom] = useStored('titleZoom', 70);
@@ -1755,10 +1719,9 @@ function App() {
   const foldPanel = async () => { if (!panelFolded && leave.current && !(await leave.current())) return; setPanelFolded(!panelFolded); };
   const closeMap = async () => { if (!leave.current || await leave.current()) setMapOpen(false); };
   useEffect(() => { if (live) showPanel(null); }, [live]);
+  useEffect(() => api.onShowPanel((id) => { setPicked([]); select(id); showPanel(id); }), []);
   const [ready, setReady] = useState(false);
   const [aim, setAim] = useState(null);
-  const closePickAt = useCallback(() => setPickAt(null), []);
-  const closeTitling = useCallback(() => setTitling(null), []);
   const closeNaming = useCallback(() => setNaming(null), []);
   const [box, setBox] = useState(null); // 오른쪽 끌기로 고르는 영역(화면 좌표)
   const boxFrom = useRef(null);
@@ -1787,14 +1750,14 @@ function App() {
     return () => document.removeEventListener('pointerdown', away, true);
   }, [edgeSel]);
   useEffect(() => {
-    if (live || pick) return undefined;
+    if (live) return undefined;
     const on = (e) => mapRef.current?.toggleAttribute('data-alt', e.altKey);
     const off = () => mapRef.current?.removeAttribute('data-alt');
     const types = ['keydown', 'keyup', 'pointermove'];
     types.forEach((t) => window.addEventListener(t, on, true));
     window.addEventListener('blur', off);
     return () => { types.forEach((t) => window.removeEventListener(t, on, true)); window.removeEventListener('blur', off); off(); };
-  }, [live, pick]);
+  }, [live]);
   const [hits, setHits] = useState(null); // 검색에 맞는 지식 id. null = 검색 안 함
   useEffect(() => {
     let stale = false; // 늦게 온 이전 검색 결과는 버린다
@@ -1824,7 +1787,6 @@ function App() {
     return { adj: neighbours(ones), size: ones.length };
   }, [strands]);
   const circle = (id) => new Set([id, ...(algo.reach.get(id) || [])]);
-  const banned = pick && map ? new Set(pick.whole ? family(pick.nodeId) : [pick.nodeId]) : null; // 붙일 수 없는 지식
   const [hubHover, setHubHover] = useState(null);
   const pending = useConnectionStore((s) => s.connectionClickStartHandle?.nodeId);
   const source = useConnectionStore((s) => (s.connection.inProgress ? s.connection.fromNode.id : null));
@@ -1836,7 +1798,7 @@ function App() {
   const up = useMemo(() => new Map((map?.groups || []).map((g) => [g.name, g.parent])), [map]);
   const byId = useMemo(() => new Map((map?.nodes || []).map((n) => [n.id, n])), [map]);
   const around = local && within(algo.reach, local.id, local.depth);
-  useEffect(() => { if (pending && (!mapOpen || pick || (map && !byId.has(pending)))) endClick(null); }, [pending, mapOpen, pick, map]);
+  useEffect(() => { if (pending && (!mapOpen || (map && !byId.has(pending)))) endClick(null); }, [pending, mapOpen, map]);
   const shows = (id) => !around || around.has(id);
   const treeKeys = treeSel.filter((k) => (k[0] === 'g' ? up : byId).has(k.slice(2)));
   const idsOf = (keys) => [...new Set(keys.flatMap((k) => (k[0] === 'g' ? membersOf(map.nodes, up, k.slice(2)) : [k.slice(2)])))];
@@ -1878,10 +1840,10 @@ function App() {
   const tucked = new Set((map?.nodes || []).filter((n) => shut(n.label)).map((n) => n.id));
   const mini = new Set(low ? nodes.filter((n) => !n.selected && n.id !== focused && !sought.includes(n.id) && !byId.get(n.id)?.label && linksOf(n.id) < 10).map((n) => n.id) : []);
   const chosenNodes = nodes.filter((n) => n.selected);
-  const hubOver = hubHover && !(live || pick || linking) && up.get(hubHover) && !shut(hubHover) ? hubHover : null;
+  const hubOver = hubHover && !(live || linking) && up.get(hubHover) && !shut(hubHover) ? hubHover : null;
   const hubSet = hubOver ? new Set(membersOf(map.nodes, up, hubOver)) : null;
   useEffect(() => { if (hubHover && !hubOver) setHubHover(null); }, [hubHover, hubOver]);
-  const spotlit = live || pick || linking || hubSet ? null : (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
+  const spotlit = live || linking || hubSet ? null : (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
   const near = hubSet ? new Set([...hubSet].flatMap((id) => [...circle(id)])) : spotlit ? circle(spotlit) : null;
   const isLit = (id) => id === spotlit || !!hubSet?.has(id);
   const onMap = (e) => shows(e.source) && shows(e.target) && !hidden(e.source) && !hidden(e.target);
@@ -1897,11 +1859,11 @@ function App() {
     return nodes.map((n) => {
       const hid = hidden(n.id), open = live && !hid && run.ids.includes(n.id);
       const tsel = treeHits.includes(n.id);
-      const shade = banned ? banned.has(n.id) && 'miss' : linking ? (ends.includes(n.id) ? 'front end' : 'aside') : looked ? !looked.has(n.id) && 'miss' : near ? (near.has(n.id) ? 'front' : 'far') : found && (!found.includes(n.id) ? 'miss' : !tsel && 'hit');
+      const shade = linking ? (ends.includes(n.id) ? 'front end' : 'aside') : looked ? !looked.has(n.id) && 'miss' : near ? (near.has(n.id) ? 'front' : 'far') : found && (!found.includes(n.id) ? 'miss' : !tsel && 'hit');
       return { ...n, ...(shade === 'front' && { zIndex: n.zIndex + nodes.length * (n.id === spotlit ? 2 : 1) }), hidden: !shows(n.id), className: [n.data.weak && !hid && 'weak', shade, tsel && 'tsel', tucked.has(n.id) && 'tucked', mini.has(n.id) && 'mini', dimNode(n.id) && 'dim', sparks.includes(n.id) && 'born', (countOf(n.id) >= keyFrom || linksOf(n.id) >= 10) && 'key'].filter(Boolean).join(' '),
         data: { ...n.data, live, hid, open, r: radiusOf(n.id), room: rooms.get(n.id), color: fillOf(n.id), grade: run?.grade[n.id], onGrade: gradeNode } };
     });
-  }, [nodes, hits, run, pick, adj, byId, treeSel, local, low, focused, aim, painted, treeHover, hubOver, ends.join(), show, sparks]);
+  }, [nodes, hits, run, adj, byId, treeSel, local, low, focused, aim, painted, treeHover, hubOver, ends.join(), show, sparks]);
 
   const freed = min ? sideW + 1 - 68 : 0; // 메뉴를 접어 생긴 폭은 채팅이 가져간다
   const titleOf = (id) => map.nodes.find((n) => n.id === id)?.title;
@@ -1975,7 +1937,7 @@ function App() {
     setRun((r) => (!r || (has(r.root) && r.ids.every(has)) ? r : has(r.root) ? { ...r, ids: r.ids.filter(has) } : null));
   }, [map]);
   const begin = (root, ids) => {
-    select(); setFind(''); setSearching(false); setPicked([]); setPick(null); setLocal(null); setTreeSel([]);
+    select(); setFind(''); setSearching(false); setPicked([]); setLocal(null); setTreeSel([]);
     setRun({ root, ids, shown: [], grade: {} });
   };
   useEffect(() => { stick.current = true; }, [view]);
@@ -2009,11 +1971,11 @@ function App() {
       chatIds.current[v] = r.chatId;
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const to = { mode: 'new', title: String(r.placement.title).trim() || text.slice(0, 40), children: [] };
+      const to = { mode: 'new', title: text.replace(/\s+/g, ' ').trim().slice(0, 10), children: [] };
       const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
       const kept = !!place;
       if (kept) { spark(place); await load(); }
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, place, fail: !kept }));
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: !kept }));
       loadRecent();
     } catch {
       swap(v, wait.id, add({ t: 'err' }));
@@ -2050,40 +2012,14 @@ function App() {
     if (!to) return say(NO_WIKI, true);
     if (await showPanel(to.id)) select(to.id);
   };
-  // 바꾸기 중에는 붙일 곳을 묻고, 가린 지식의 첫 클릭은 제목만 펼친다
+  // 가린 지식의 첫 클릭은 제목만 펼친다
   const clickNode = (id, e) => {
     if (pending) endClick(null);
-    if (pick) return banned.has(id) ? say('자기 자신과 딸린 연관 지식에는 붙일 수 없어요') : setPickAt({ x: e.clientX, y: e.clientY, target: id });
     if (hidden(id)) setRun((r) => ({ ...r, shown: [...r.shown, id] }));
     else if (!e.detail) openPanel(id); // 키보드(Enter)는 연다
     else { window.getSelection().removeAllRanges(); setPicked([]); } // 마우스 클릭은 선택만(React Flow가 한다)
   };
 
-  function beginPick(v, x) {
-    const { id, entryId, mode } = x.place;
-    choose([]); setLocal(null); setFind(''); setRun((r) => (r?.ended ? null : r));
-    setPick({ v, item: x.id, nodeId: id, entryId, whole: mode !== 'append', q: x.q, label: mode !== 'append' ? titleOf(id) : x.q });
-    focus.current = id;
-    if (mapOpen) place(); else setMapOpen(true);
-  }
-  async function relocate(mode, targetId, title) {
-    const { v, item, nodeId, entryId, whole } = pick;
-    setPickAt(null); setTitling(null);
-    let id;
-    try { id = await api.relocate({ nodeId, entryId, whole, mode, targetId, title }); } catch { say('옮기지 못했어요. 지도를 확인해 주세요.'); return; }
-    const to = mode === 'append' ? 'append' : targetId ? 'branch' : 'new';
-    // 지식째 합쳤으면 그 지식에 저장했던 다른 답도 합친 곳을 가리킨다
-    const follow = (key, x) => {
-      if (key === v && x.id === item) return { ...x, place: { mode: to, id, entryId, moved: [] } };
-      return whole && mode === 'append' && x.place?.id === nodeId ? { ...x, place: { ...x.place, mode: 'append', id, moved: [] } } : x;
-    };
-    relocated.current.push(new Map(Object.entries(views).flatMap(([key, items]) => items.filter((x) => follow(key, x) !== x).map((x) => [`${key}/${x.id}`, x.place]))));
-    setViews((s) => Object.fromEntries(Object.entries(s).map(([key, items]) => [key, items.map((x) => follow(key, x))])));
-    setPick(null);
-    focus.current = id; recenter.current = true;
-    await load();
-    say('옮겼어요');
-  }
 
   const askChoice = (props) => new Promise((done) => setChoice({ ...props, done: (x) => { setChoice(null); done(x); } }));
   async function makeGroup(parent, name) {
@@ -2179,7 +2115,7 @@ function App() {
     say(text);
   };
   const newNote = async (client) => {
-    if (live || pick || !map) return;
+    if (live || !map) return;
     const [spot] = landing([{ x: 0, y: 0 }], client);
     if (await showPanel(`new:${++seq.current}`)) { draftAt.current = spot; choose([]); }
   };
@@ -2220,16 +2156,16 @@ function App() {
       if (document.querySelector('dialog[open], .pop, .attPop, .sets.open') || e.target.closest?.('[contenteditable], .bubble')) return;
       if (e.key === 'Escape' && pending) { e.preventDefault(); e.stopPropagation(); endClick(null); return; }
       if (e.key === 'Escape' && sheet) { e.preventDefault(); e.stopPropagation(); setSheet(null); return; }
-      if (e.key === 'Escape') { setTuning(false); setPick(null); setLocal(null); setEdgeSel(null); setTreeSel([]); setPicked([]); select(); if (local) place(true); return; }
+      if (e.key === 'Escape') { setTuning(false); setLocal(null); setEdgeSel(null); setTreeSel([]); setPicked([]); select(); if (local) place(true); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && cutting.length && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); cut(cutting); return; }
       if (!(e.metaKey || e.ctrlKey) || e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable]')) return;
       if (e.code === 'KeyA') {
         e.preventDefault();
         setBoxEndAt(null);
-        if (!live && !pick && map) choose(map.nodes.map((n) => n.id).filter((id) => shows(id)));
+        if (!live && map) choose(map.nodes.map((n) => n.id).filter((id) => shows(id)));
         return;
       }
-      if (e.shiftKey || e.altKey || e.repeat || live || pick || !map) return;
+      if (e.shiftKey || e.altKey || e.repeat || live || !map) return;
       if (e.code === 'KeyZ') { e.preventDefault(); api.undo(); }
       if (e.code === 'KeyC') {
         const ids = selection();
@@ -2249,14 +2185,13 @@ function App() {
       const was = tuned.current.pop();
       if (was && !r.failed) { setRepel(was.repel); setLinkDist(was.linkDist); }
     }
-    const places = r.op === 'relocate' ? relocated.current.pop() : null;
     if (r.failed) return say(`그 뒤에 더한 문답·점검이 있어 되돌릴 수 없어요: ${r.label}`);
     const next = await api.listMap();
     const turns = (await Promise.all(Object.keys(views).map((v) => chatIds.current[v]).filter(Boolean).map((id) => api.readChat(id)))).flat();
     const saved = new Map(turns.map((t) => [JSON.stringify([t.question, t.answer]), t.saved]));
     setViews((s) => Object.fromEntries(Object.entries(s).map(([v, items]) => [v, items.map((x) => {
-      const k = x.t === 'ai' && JSON.stringify([x.q, x.text]), at = `${v}/${x.id}`;
-      return saved.has(k) || places?.has(at) ? { ...x, ...(saved.has(k) && { saved: saved.get(k) }), ...(places?.has(at) && { place: places.get(at) }) } : x;
+      const k = x.t === 'ai' && JSON.stringify([x.q, x.text]);
+      return saved.has(k) ? { ...x, saved: saved.get(k) } : x;
     })])));
     stay.current = next.nodes.map((n) => n.id).join() !== map?.nodes.map((n) => n.id).join();
     stopGlide(); setEdgeSel(null); choose([]); setMap(next); loadRecent();
@@ -2399,7 +2334,7 @@ function App() {
   const startSim = (list, ball, title) => {
     const done = finishSim();
     const held = new Set(ball ? [`g:${ball.name}`] : list.map((n) => n.id));
-    const still = live || pick || reducedMotion();
+    const still = live || reducedMotion();
     const now = new Map(map.nodes.map((n) => [n.id, done?.get(n.id) || at(n.id)]));
     const z = rf.getZoom(), members = new Map();
     const size = new Map(map.nodes.filter((n) => shows(n.id) && !tucked.has(n.id) && !mini.has(n.id)).map((n) => [n.id, radiusOf(n.id) * dotScale(z)]));
@@ -2610,7 +2545,7 @@ function App() {
   };
   const openTree = (key) => {
     const id = key.slice(2);
-    if (pick || key[0] !== 'n' || hidden(id)) return;
+    if (key[0] !== 'n' || hidden(id)) return;
     openPanel(id); setTreeSel([key]);
   };
   const zoomInto = (rect) => {
@@ -2618,7 +2553,7 @@ function App() {
     center(rect, Math.min(2, Math.max((normalZoom + 0.5) / 100, Math.min((el.clientWidth - 60) / w, (el.clientHeight - 100) / h))));
   };
   const treeMenu = (key, e) => {
-    if (pick || live) { e.preventDefault(); return; }
+    if (live) { e.preventDefault(); return; }
     if (!key) return menuAt(e, { blank: true });
     const name = key.slice(2);
     menuAt(e, treeKeys.length > 1 && treeKeys.includes(key) ? { tree: treeKeys } : key[0] === 'g' ? { group: name } : { node: name });
@@ -2670,7 +2605,7 @@ function App() {
     await load();
   };
   const menuAt = (e, what) => { e.preventDefault(); setGroup(null); setMenu({ x: e.clientX, y: e.clientY, ...what }); };
-  const pickEdge = (edge) => { if (!live && !pick) { choose([]); setEdgeSel({ ids: [edge.id] }); } };
+  const pickEdge = (edge) => { if (!live) { choose([]); setEdgeSel({ ids: [edge.id] }); } };
   // 바탕 오른쪽 끌기: 영역에 걸린 노드를 고른다(React Flow의 영역 선택은 왼쪽 버튼 전용)
   const area = (a, e) => ({ left: Math.min(a.x, e.clientX), top: Math.min(a.y, e.clientY), right: Math.max(a.x, e.clientX), bottom: Math.max(a.y, e.clientY) });
   const boxDown = (e) => {
@@ -2687,7 +2622,7 @@ function App() {
     const a = boxFrom.current;
     if (!a || e.button !== 2) return;
     boxEnd();
-    if (!box) { if (map && !live && !pick) menuAt(e, { spot: { x: e.clientX, y: e.clientY } }); return; }
+    if (!box) { if (map && !live) menuAt(e, { spot: { x: e.clientX, y: e.clientY } }); return; }
     const r = area(a, e);
     setBoxEndAt({ x: e.clientX, y: e.clientY });
     const hit = (selector) => [...mapRef.current.querySelectorAll(selector)].filter((el) => {
@@ -2695,7 +2630,7 @@ function App() {
       return n.left < r.right && n.right > r.left && n.top < r.bottom && n.bottom > r.top;
     });
     const ids = hit('.react-flow__node:not(.tucked)').map((el) => el.dataset.id);
-    if (live || pick) return select(...ids); // 떠올리는 중에는 선택 줄을 띄우지 않는다
+    if (live) return select(...ids); // 떠올리는 중에는 선택 줄을 띄우지 않는다
     const shutHit = hit('.ball');
     choose(ids.concat(shutHit.flatMap((el) => balls.get(el.dataset.ball).ids.filter((id) => shows(id)))));
     if (ids.length || shutHit.length) return;
@@ -2770,7 +2705,7 @@ function App() {
         linking ? !(fresh && list.some((w) => ends.includes(w.source) && ends.includes(w.target))) && 'aside' : looked ? !touches((x) => looked.has(x)) && 'far' : near && !running && (touches(isLit) ? 'on' : 'far faint')].filter(Boolean).join(' '),
       label: sel(id) || balled ? undefined : e.name || marking };
     edge.data.tone = toneOf(edge);
-    edge.data.menu = (ev) => { if (pick) ev.preventDefault(); else menuAt(ev, { link: edge }); };
+    edge.data.menu = (ev) => { menuAt(ev, { link: edge }); };
     edge.data.pick = () => pickEdge(edge);
     return edge;
   });
@@ -2797,24 +2732,11 @@ function App() {
     const hushed = ids.every(dimNode) ? ' dim' : '';
     return [{ name, ids, spots, dim: dim + hushed, ...meanSpot(spots) }];
   });
-  const cutting = live || pick ? [] : [...rfEdges, ...algoEdges].filter((e) => sel(e.id) && !e.data.balled);
+  const cutting = live ? [] : [...rfEdges, ...algoEdges].filter((e) => sel(e.id) && !e.data.balled);
   const boxed = !!edgeSel?.boxed && cutting.length > 0;
   const one = !edgeSel?.boxed && cutting[0];
   useEffect(() => { if (panel && map && !isDraft(panel) && !byId.has(panel)) setPanel(null); }, [map]);
   const peeking = !!panel && (isDraft(panel) || byId.has(panel));
-
-  // 저장한 답이 지도 어디에 있는지. 그 지식이 지워졌으면 글을 감춘다
-  // shortcut: 이번에 연 화면에서 저장한 답만 안다. 지난 대화에도 보이려면 대화 파일에 지식 id를 남긴다.
-  const placeText = ({ mode, id, moved = [] }) => {
-    const node = map?.nodes.find((n) => n.id === id);
-    if (!node) return null;
-    if (mode === 'append') return `「${node.title}」에 덧붙임`;
-    const where = mode === 'branch' && node.parentId ? `「${titleOf(node.parentId)}」 연관 새 지식` : '새 주제';
-    // 그 뒤에 다른 곳으로 옮겼거나 지운 지식은 뺀다
-    const under = moved.map((c) => map.nodes.find((n) => n.id === c)).filter((n) => n?.parentId === id);
-    if (!under.length) return where;
-    return `${where} · 「${under[0].title}」${under.length > 1 ? ` 등 ${under.length}개를` : '을'} 연관으로 모음`;
-  };
 
   function item(v, x) {
     switch (x.t) {
@@ -2825,16 +2747,8 @@ function App() {
           <div className="cardrow">
             {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
             {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
-            {x.saved && x.place && placeText(x.place) && <button className="savedAt" title="지도에서 보기" onClick={() => focusNode(x.place.id)}>{placeText(x.place)}</button>}
-            {x.saved && x.place?.entryId && placeText(x.place) && <button className="moveBtn" disabled={live} title={live ? '떠올리는 중에는 바꿀 수 없어요' : '저장 위치 바꾸기'} onClick={() => beginPick(v, x)}>바꾸기</button>}
-            <button className="x cardBtn" aria-label={x.saved ? '저장됨' : '카드로 저장'} title={x.saved ? '저장됨' : '카드로 저장'} aria-expanded={!!x.open} disabled={x.saved}
-              onClick={() => patch(v, x.id, { open: !x.open, fail: false })}>{x.saved ? CHECK : CARD}</button>
             <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
           </div>
-          {x.open && <SaveCard item={x} nodes={map?.nodes || []}
-            onSkip={() => patch(v, x.id, { open: false })}
-            onFail={() => patch(v, x.id, { open: false, fail: true })}
-            onSaved={(place) => { patch(v, x.id, { open: false, saved: true, place }); spark(place); load(); }} />}
         </>)}</div>;
       case 'err': return <div className="err">{ERR_ASK}</div>;
       case 'old': return map && !titleOf(x.node) ? null : <button className="old" onClick={() => focusNode(x.node)}><span><small>예전에 물은 것</small>{map && titleOf(x.node)}</span><span aria-hidden="true">→</span></button>;
@@ -2871,7 +2785,7 @@ function App() {
         <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{PLUS}<span>새 채팅</span></button>
         <button className="item" id="mapToggle" aria-label="map" title={min ? 'map' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => (mapOpen ? closeMap() : setMapOpen(true))}>
           {NODES}<span>map</span></button>
-        <button className="item" id="mdImport" aria-label="md 가져오기" title={min ? 'md 가져오기' : undefined} disabled={live || !!pick} onClick={pickMd}>{IMPORT}<span>md 가져오기</span></button>
+        <button className="item" id="mdImport" aria-label="md 가져오기" title={min ? 'md 가져오기' : undefined} disabled={live} onClick={pickMd}>{IMPORT}<span>md 가져오기</span></button>
         <div className="cap">최근 대화</div>
         <div id="recent">{recent.map((c) => (
           <div className="rec" key={c.id}>
@@ -2886,7 +2800,7 @@ function App() {
           {!narrow && (<>
             <aside className={'tree' + (treeMin ? ' min' : '')} id="tree" ref={treeRef} aria-label="지식 트리">
               <div className="thead"><button className="x" id="treeFold" aria-label={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} title={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} aria-expanded={!treeMin} onClick={() => setTreeMin(!treeMin)}>{PANEL}</button>{searchBtn}</div>
-              {!treeMin && map && <Tree nodes={map.nodes} up={up} colorOf={colorOf} picked={treeSel} mask={hidden} still={live} onPick={pick ? null : pickTree} onOpen={openTree} onMenu={treeMenu} onMove={live || pick ? null : moveInTree} onPeek={setTreeHover} />}
+              {!treeMin && map && <Tree nodes={map.nodes} up={up} colorOf={colorOf} picked={treeSel} mask={hidden} still={live} onPick={pickTree} onOpen={openTree} onMenu={treeMenu} onMove={live ? null : moveInTree} onPeek={setTreeHover} />}
             </aside>
             <Divider id="d3" label="트리 메뉴 폭 조절" dir={1} width={() => width(treeRef)} onWidth={(w) => setTreeW(clamp(w, 200, 420))} />
           </>)}
@@ -2897,7 +2811,7 @@ function App() {
             onFocus={(e) => { if (e.target.matches(':focus-visible')) setFocused(e.target.closest('.react-flow__node')?.dataset.id ?? null); }} onBlur={() => setFocused(null)}
             onPointerDownCapture={(e) => { const el = document.activeElement; if (e.target.closest('.react-flow__renderer') && (el?.tagName === 'TEXTAREA' || el?.isContentEditable)) el.blur(); }}>
             <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { land(); setReady(true); }}
-              onNodeDoubleClick={(e, n) => { if (!pick && !hidden(n.id) && !e.target.closest('.g')) openPanel(n.id); }}
+              onNodeDoubleClick={(e, n) => { if (!hidden(n.id) && !e.target.closest('.g')) openPanel(n.id); }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
@@ -2905,12 +2819,12 @@ function App() {
               onNodeDrag={(_e, _n, list) => moveSim(list)}
               onNodeDragStop={(_e, _n, list) => dragStop(list)}
               connectionLineComponent={PullLine}
-              nodesConnectable={!pick} connectionMode={ConnectionMode.Loose} onConnect={connect} isValidConnection={(c) => c.source !== c.target && !tucked.has(c.source) && !tucked.has(c.target)}
+              connectionMode={ConnectionMode.Loose} onConnect={connect} isValidConnection={(c) => c.source !== c.target && !tucked.has(c.source) && !tucked.has(c.target)}
               onConnectStart={() => endClick(null)}
               onConnectEnd={(e) => { dropAt.current = { x: e.clientX, y: e.clientY }; }}
               onClickConnectEnd={(e) => { dropAt.current = { x: e.clientX, y: e.clientY }; }}
-              onNodeContextMenu={(e, n) => { if (pick) e.preventDefault(); else menuAt(e, { node: n.id }); }}
-              onEdgeContextMenu={(e, edge) => { if (edge.className?.startsWith('link') && !pick) menuAt(e, { link: edge }); else e.preventDefault(); }}
+              onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
+              onEdgeContextMenu={(e, edge) => { if (edge.className?.startsWith('link')) menuAt(e, { link: edge }); else e.preventDefault(); }}
               selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
               onPaneClick={() => { setFind(''); setPicked([]); setTreeSel([]); }}
               onEdgeClick={(_e, edge) => pickEdge(edge)}
@@ -2945,7 +2859,7 @@ function App() {
             )}
             <div className="bar" id="mapbar">
               {narrow && searchBtn}
-              {map && <button className="ib" id="layoutBtn" aria-label="간격·글자 설정" data-tip="간격·글자 설정" aria-expanded={tuning} disabled={live || !!pick}
+              {map && <button className="ib" id="layoutBtn" aria-label="간격·글자 설정" data-tip="간격·글자 설정" aria-expanded={tuning} disabled={live}
                 onClick={() => { setSheet(null); setTuning(!tuning); }}>{GEAR}</button>}
               {map && [['filter', '필터', FILTER], ['legend', '범례', LEGEND]].map(([key, text, ic]) => <button key={key} className={key === 'filter' && filtered ? 'ib narrowed' : 'ib'} id={`${key}Btn`} aria-label={text} data-tip={text}
                 aria-expanded={sheet === key} onClick={() => { setTuning(false); setSheet(sheet === key ? null : key); }}>{ic}</button>)}
@@ -2967,7 +2881,7 @@ function App() {
                 <button className="btn" disabled={!filtered} onClick={() => setShow(UNFILTERED)}>전체 보기</button>
               </div>
             )}
-            {tuning && map && !live && !pick && (
+            {tuning && map && !live && (
               <div id="layoutPanel">
                 <Slide id="repel" text="척력 (Repel force)" unit="%" min="60" max="180" step="10" value={repel} onDone={(v) => relayout(v, linkDist)} />
                 <Slide id="dist" text="링크 거리 (Link distance)" min="120" max="420" step="10" value={linkDist} onDone={(v) => relayout(repel, v)} />
@@ -2985,11 +2899,8 @@ function App() {
             {local && byId.has(local.id) && <div className="practice" id="localBar" role="status"><span>「{titleOf(local.id)}」 주변 · 깊이</span>
               {[1, 2, 3].map((d) => <button key={d} className="btn" aria-pressed={local.depth === d} onClick={() => showLocal(local.id, d)}>{d}</button>)}
               <button className="btn" onClick={exitLocal}>전체 보기</button></div>}
-            {pick && <div className="practice" id="pickBar" role="status"><span>「{pick.label}」 붙일 지식을 누르세요</span>
-              <button className="btn" onClick={(e) => { if (pick.whole) relocate('branch', null); else { const r = e.currentTarget.getBoundingClientRect(); setTitling({ x: r.left, y: r.bottom + 6, target: null }); } }}>연관 없이 두기</button>
-              <button className="btn" onClick={() => setPick(null)}>취소 (Esc)</button></div>}
             </div>
-            {picked.length > 0 && !live && !pick && <SelBar at={boxEndAt} ids={picked} frame={mapRef} count={`${picked.length}개 선택`}>
+            {picked.length > 0 && !live && <SelBar at={boxEndAt} ids={picked} frame={mapRef} count={`${picked.length}개 선택`}>
               <button className="btn" id="conceptPicked" disabled={picked.every((id) => byId.get(id)?.concept)} onClick={() => {
                 const ids = picked.filter((id) => !byId.get(id)?.concept);
                 choose([]); setConcept(ids, true, `${ids.length}개를 개념 노드로 지정했어`);
@@ -3020,7 +2931,7 @@ function App() {
         </>)}
         {paired && <Divider id="d4" label="지도와 지식 패널 폭 조절" dir={-1} width={() => cols.panel} onWidth={widenPanel} />}
         {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
-          onClose={() => showPanel(null)} onChanged={load}
+          onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
           onSaved={() => say('저장했어요')} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
           onWidth={(w) => (trading ? trade(w) : setChatW(clamp(w, CHAT_MIN - freed, chatMax - freed)))} />}
@@ -3089,7 +3000,7 @@ function App() {
                 const on = !byId.get(menu.node)?.concept;
                 setMenu(null); setConcept([menu.node], on, on ? '개념 노드로 지정했어' : '개념 노드를 해제했어');
               }}>{byId.get(menu.node)?.concept ? '개념 해제' : '개념 지정'}</button>
-              <button role="menuitem" id="pullNode" disabled={live || !!pick} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { pull(menu.node); setMenu(null); }}>당기기</button>
+              <button role="menuitem" id="pullNode" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { pull(menu.node); setMenu(null); }}>당기기</button>
               <button role="menuitem" id="reparent" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => { setMoving({ x: menu.x, y: menu.y, node: menu.node }); setMenu(null); }}>연관 바꾸기</button>
               <button role="menuitem" id="copyNode" disabled={live} title={live ? '떠올리는 중에는 할 수 없어요' : undefined} onClick={() => {
                 const ids = selection().includes(menu.node) ? selection() : [menu.node];
@@ -3106,23 +3017,6 @@ function App() {
             await api.rename(group.node, text); await load();
           }}>
             <label className="f">주제<input name="text" defaultValue={group.text} required pattern=".*\S.*" autoComplete="off" /></label>
-            <button className="btn pri">확인</button>
-          </form>
-        </Pop>
-      )}
-      {pickAt && pick && (() => {
-        const title = titleOf(pickAt.target);
-        return (
-          <Pop x={pickAt.x} y={pickAt.y} onClose={closePickAt} id="pickMenu" role="menu">
-            <button role="menuitem" onClick={() => { if (pick.whole) relocate('branch', pickAt.target); else { setTitling(pickAt); setPickAt(null); } }}>「{title}」 연관 새 지식</button>
-            <button role="menuitem" onClick={() => relocate('append', pickAt.target)}>「{title}」에 덧붙임</button>
-          </Pop>
-        );
-      })()}
-      {titling && pick && (
-        <Pop x={titling.x} y={titling.y} onClose={closeTitling}>
-          <form id="titleForm" onSubmit={(e) => { e.preventDefault(); relocate('branch', titling.target, e.currentTarget.elements.title.value); }}>
-            <label className="f">새 지식 제목<input name="title" defaultValue={pick.q.slice(0, 40)} required pattern=".*\S.*" autoComplete="off" /></label>
             <button className="btn pri">확인</button>
           </form>
         </Pop>

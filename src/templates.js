@@ -3,7 +3,7 @@
 const rules = (...lines) => ['## 템플릿', '이 절은 개념 질문에 적용한다. 위 규칙과 다르면 이 절을 따른다. 이 절의 제목은 답에 쓰지 않는다.', ...lines].join('\n');
 
 module.exports = [
-  { id: 'basic', name: '기본', desc: '모델이 주는 답 그대로. 답변 규칙(answer-rule.md)을 보내지 않음', rules: '' },
+  { id: 'basic', name: '기본', desc: 'default_rule.md(상세하게 설명해줘)만 더함. answer-rule.md는 보내지 않음', rules: '' },
   { id: 'combined', name: '합침 (원리 중심)', desc: '뼈대 → 원리 → 예 또는 비유, 800자 안팎', rules: rules(
     '- 구성: 한 문장 정의 → 뼈대 한 문장 → `### 원리` 목록 3~5개 → `### 예` 또는 `### 비유` 중 하나',
     '- 이해의 중심은 원리다. 왜 그런지를 알면 답한 것이다.',

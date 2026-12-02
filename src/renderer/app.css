@@ -151,8 +151,6 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .old{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:var(--box);border-radius:var(--ctl);padding:10px 14px;min-height:44px}
 .old:hover{background:var(--hover)}
 .old small{display:block;color:var(--mute);font-size:var(--fs)}
-.card{border:1px solid var(--line);border-radius:min(var(--r),16px);padding:14px;display:flex;flex-direction:column;gap:10px;flex:none}
-.card h4{margin:0;font-size:var(--fs)}
 .f{display:flex;flex-direction:column;gap:4px;font-size:var(--fs);color:var(--mute)}
 .f input{height:40px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--ctl);padding:0 12px;font-size:var(--fs)}
 .row{display:flex;gap:8px}
@@ -163,15 +161,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .btn:disabled{background:var(--box);color:var(--mute);border-color:var(--box)}
 .cardrow{display:flex;justify-content:flex-end;align-items:center;gap:2px;margin-top:4px}
 .cardrow .tok{margin-right:6px}
-.savedAt{min-width:0;min-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-s);text-decoration:underline}
-.savedAt:hover{background:var(--hover)}
-.moveBtn{min-height:28px;padding:0 6px;border:0;background:none;border-radius:var(--ctl);color:var(--mute);font-size:var(--fs-s);white-space:nowrap}
-.moveBtn:hover:not(:disabled){background:var(--hover)}
-.moveBtn:disabled{opacity:.4}
 .cardrow .x{width:28px;min-width:28px;padding:0}
 .tok{color:#8a8a8a;font-size:11px;font-variant-numeric:tabular-nums}
-.x.cardBtn:disabled{opacity:1;color:var(--ok)}
-.cardrow+.card{margin-top:8px}
 /* 콤보 */
 .cb{position:relative;color:var(--ink)}
 .cb>button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);font-size:var(--fs)}

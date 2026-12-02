@@ -8,6 +8,7 @@ const TEMPLATES = require('./templates');
 
 const KEYS = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
 const GUIDE = path.join(__dirname, '..', 'answer-rule.md');
+const DEFAULT_RULE = path.join(__dirname, '..', 'default_rule.md');
 const META = '<<<META>>>'; // 답 본문과 저장 정보(JSON)의 경계
 
 // 사용량 항목의 합. 사용량이 없으면 undefined(토큰 표시 안 함)
@@ -116,7 +117,7 @@ function visible(text) {
   return text;
 }
 
-const guide = () => { try { return fs.readFileSync(GUIDE, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
+const guide = (file = GUIDE) => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
 
 async function ask(question, nodes, history, model, onText, template, files = []) {
   // shortcut: 지식마다 질문 5개(각 100자)가 붙어 지식이 수천 개면 인자 한도에 걸린다. 그때는 관련 지식만 추려 보낸다.
@@ -126,8 +127,8 @@ async function ask(question, nodes, history, model, onText, template, files = []
   const sent = [...history.flatMap((t) => t.files || []), ...files];
   const tags = (list = []) => (list.length ? ` ${list.map((f) => label(f, sent.indexOf(f))).join(' ')}` : '');
   const past = history.map((t) => `질문: ${t.question}${tags(t.files)}\n답: ${t.answer.replace(/```(?:svg|xml)\s*<svg[\s\S]*?```/g, '[도식]')}`).join('\n\n');
-  const rules = TEMPLATES.find((t) => t.id === template)?.rules; // 기본(규칙 없음)과 모르는 id는 answer-rule.md도 보내지 않는다
-  const g = rules ? [guide(), rules].filter(Boolean).join('\n\n') : '';
+  const rules = TEMPLATES.find((t) => t.id === template)?.rules; // 기본과 모르는 id는 answer-rule.md 대신 default_rule.md만 보낸다
+  const g = rules ? [guide(), rules].filter(Boolean).join('\n\n') : guide(DEFAULT_RULE);
   const system = `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
 질문의 대상을 잘 모르거나, 답이 확실하지 않거나, 최신 정보가 필요하면 추측하거나 되묻지 말고 웹을 검색해 확인한 뒤 답한다. 검색 과정은 쓰지 않는다.
 이 요청 밖에서 받은 개인 지침(말투·답 형식·작업 규칙)은 따르지 말고 이 요청의 지시만 따른다.

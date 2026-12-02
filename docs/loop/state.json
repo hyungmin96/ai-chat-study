@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 42,
+  "iter": 43,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1196,9 +1196,29 @@
     {
       "event": "review-skipped",
       "iter": 42
+    },
+    {
+      "event": "improve",
+      "round": 39,
+      "items": "1 흐름 선택 강조, 2 연결 도착, 3 작은 창 너비, 4 Esc·호버",
+      "after_iter": 42
+    },
+    {
+      "event": "skip",
+      "round": 39,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "간단한 수정, 전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 43
     }
   ],
-  "updated": 1796198290,
+  "updated": 1796201351,
   "gates": {
     "dev": {
       "iter": 41,
@@ -1567,8 +1587,8 @@
       "T99"
     ]
   },
-  "round": 38,
-  "round_start": 41,
+  "round": 39,
+  "round_start": 42,
   "skip": [
     "analyst",
     "review",

@@ -224,6 +224,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__node:hover .react-flow__handle-right{opacity:1}
 /* 긋는 동안의 파란 점은 끄는 방향을 따라가는 PullLine이 그린다 */
 .map .react-flow__node .react-flow__handle-right.connectingfrom{opacity:0}
+.map[data-linking]:not([data-pending]) .react-flow__handle-right{opacity:0}
+.map[data-linking]:not([data-pending]) .react-flow__handle-top{top:0;left:0;width:100%;height:100%;transform:none;border-radius:0;pointer-events:auto}
 .map .pull{fill:var(--link)}
 .map .pull-plus{fill:none;stroke:#fff;stroke-linecap:round}
 .map[data-alt] .react-flow__node .react-flow__handle-right{top:50%;right:50%;width:max(100%,calc(32px*var(--k,1)));height:auto;aspect-ratio:1;transform:translate(50%,-50%);opacity:0}
@@ -527,7 +529,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .panel{--bg:#252525;--ink:#cfcfcf;--mute:#bdbdbd;--line:#484848;--divider:#333;--hover:#383838;--accent:#f0946f;--link:#86c1ff;--code:#363636;--pre:#1b1b1b;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);color:var(--ink);border-left:1px solid var(--edge);margin-top:calc(-1 * var(--title))}
 .panel.inl{margin-top:0;border-left:0;display:block;background:none;padding:2px 0 0}
 .panel.inl .foot{display:flex;flex-direction:row-reverse;padding-top:8px}
-.fwin{position:fixed;display:flex;width:400px;height:460px;min-width:300px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008}
+.fwin{position:fixed;display:flex;width:600px;height:460px;min-width:300px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008}
 .fwin>.panel{flex:1;margin:0;border-left:0}
 .panel.float .ptools{margin:0;padding:4px 8px 0;min-height:34px;cursor:grab}
 .panel.float .ptools:active{cursor:grabbing}
@@ -541,7 +543,6 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .ph{display:flex;align-items:flex-start;gap:8px;padding-bottom:3px;border-bottom:1px solid var(--divider)}
 .ph h1{flex:1;min-width:0;margin:0;font-size:19px;font-weight:500}
 .panel .ed{display:block;padding:2px 8px;margin:0 -8px;border-radius:6px;cursor:text;outline:0;overflow-wrap:anywhere}
-.panel .ed:hover{background:#ffffff08}
 .panel .ed:focus-within{background:#ffffff0d}
 .panel.draft .ph .ed:empty::before{content:'제목';color:var(--mute)}
 .panel.draft .ProseMirror>p:only-child:has(>br:only-child)::before{content:'내용을 마크다운으로 써 보세요';color:var(--mute);float:left;height:0}

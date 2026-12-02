@@ -1847,8 +1847,9 @@ function App() {
   const hubSet = hubOver ? new Set(membersOf(map.nodes, up, hubOver)) : null;
   useEffect(() => { if (hubHover && !hubOver) setHubHover(null); }, [hubHover, hubOver]);
   const spotlit = live || linking || hubSet ? null : (chosenNodes.length === 1 && !found ? chosenNodes[0].id : null);
-  const near = hubSet ? new Set([...hubSet].flatMap((id) => [...circle(id)])) : spotlit ? circle(spotlit) : null;
-  const isLit = (id) => id === spotlit || !!hubSet?.has(id);
+  const chained = spotlit ? within(stream.adj, spotlit, stream.size) : null;
+  const near = hubSet ? new Set([...hubSet].flatMap((id) => [...circle(id)])) : spotlit ? new Set([...circle(spotlit), ...chained]) : null;
+  const isLit = (id) => id === spotlit || !!hubSet?.has(id) || !!chained?.has(id);
   const onMap = (e) => shows(e.source) && shows(e.target) && !hidden(e.source) && !hidden(e.target);
   const wires = strands.filter(onMap).map((l) => ({ ...l, link: true }));
   const algoSeen = algo.pairs.filter((e) => onMap(e) && !direct.get(e.source)?.has(e.target)).map((e) => ({ ...e, link: 'algo', draw: 'rel' }));
@@ -2165,6 +2166,7 @@ function App() {
         return;
       }
       if (document.querySelector('dialog[open], .pop, .attPop, .sets.open') || e.target.closest?.('[contenteditable], .bubble')) return;
+      if (e.key === 'Escape' && wins.length && !pending && !sheet) { e.preventDefault(); e.stopPropagation(); closeWin(wins.reduce((top, w) => (w.z > top.z ? w : top)).id); return; }
       if (e.key === 'Escape' && pending) { e.preventDefault(); e.stopPropagation(); endClick(null); return; }
       if (e.key === 'Escape' && sheet) { e.preventDefault(); e.stopPropagation(); setSheet(null); return; }
       if (e.key === 'Escape') { setTuning(false); setLocal(null); setEdgeSel(null); setTreeSel([]); setPicked([]); select(); if (local) place(true); return; }

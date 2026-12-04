@@ -157,4 +157,26 @@ ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` 
   return { answer, tokens, situation: r.situation, placement: { mode: p.mode, targetId: p.mode === 'new' ? null : String(p.targetId), title: p.title || '', children: known(r.children) }, relatedIds: known(r.relatedIds), knowledge: r.knowledge !== false };
 }
 
-module.exports = { ask };
+const KINDS = ['rel', 'tier', 'flow', 'solve', 'vs'];
+const brief = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+async function relate(node, cands) {
+  const list = cands.map((c) => `${c.id}\t${brief(c.title, 80)}\t${brief(c.body, 300)}`).join('\n');
+  const { final } = await run('Sonnet', '너는 개인 학습 지식 지도 앱에서 두 지식의 관계를 판단하는 도우미다. 이 요청 밖에서 받은 개인 지침은 따르지 않고, 도구 없이 JSON만 답한다.', `기준 지식: ${brief(node.title, 80)}
+${brief(node.body, 800)}
+
+후보(id<TAB>제목<TAB>내용 앞부분, 내용 벡터가 비슷한 순):
+${list}
+
+[출력 형식] JSON 객체 하나만 쓴다: {"picks": [{"id": "후보 id", "kind": "rel|tier|flow|solve|vs", "name": "관계 이름(10자 안팎)", "why": "근거 1~2문장"}]}
+- 기준 지식과 관련 없는 후보는 뺀다. 관련이 큰 순서로 최대 3개.
+- kind: rel 연관, tier 상하위(기준이 상위), flow 흐름(기준 다음 단계가 후보), solve 해결(기준이 후보의 문제를 해결), vs 대립. 맞는 것이 없으면 rel.`, null, []);
+  const r = json(final);
+  const ids = new Set(cands.map((c) => String(c.id))), seen = new Set();
+  return (Array.isArray(r.picks) ? r.picks : [])
+    .filter((p) => p && ids.has(String(p.id)) && !seen.has(String(p.id)) && seen.add(String(p.id)) && str(p.why))
+    .slice(0, 3)
+    .map((p) => ({ id: String(p.id), kind: KINDS.includes(p.kind) ? p.kind : 'rel', name: str(p.name) ? brief(p.name, 30) : null, why: brief(p.why, 300) }));
+}
+
+module.exports = { ask, relate };

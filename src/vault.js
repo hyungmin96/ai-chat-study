@@ -14,7 +14,7 @@ const LINK = /^\s*-\s+"?(?:(.*?)\s+)?\[\[(.+)\]\]"?\s*$/;
 const BAD_MARKS = '문답 구분 표시가 맞지 않아';
 const NO_TARGET = '상위·연관에 적은 지식을 찾을 수 없어';
 
-const rootFor = (env, dbFile, documents) => env.APP_VAULT || (env.APP_DB ? path.join(path.dirname(dbFile), 'vault') : path.join(documents, 'ai-chat-study'));
+const rootFor = (env, dbFile, home) => env.APP_VAULT || (env.APP_DB ? path.join(path.dirname(dbFile), 'vault') : home);
 const fold = (p) => p.normalize('NFC').toLowerCase();
 const clean = (s) => String(s ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
 const trim = (s) => clean(s).replace(/^\n+/, '').trimEnd();
@@ -430,10 +430,30 @@ function open(root, db) {
   return { root, sync, watch, addImage, localize, readImage };
 }
 
+function adopt(from, to) {
+  if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) return false;
+  fs.mkdirSync(to, { recursive: true });
+  if (fs.readdirSync(to).length) return false;
+  const files = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile())
+    .map((d) => path.relative(dir, path.join(d.parentPath, d.name))).sort();
+  const sum = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  try {
+    for (const name of fs.readdirSync(from)) fs.cpSync(path.join(from, name), path.join(to, name), { recursive: true, force: false, errorOnExist: true, preserveTimestamps: true });
+    const a = files(from), b = files(to);
+    if (a.join('\n') !== b.join('\n') || a.some((f) => sum(path.join(from, f)) !== sum(path.join(to, f)))) throw new Error('copy mismatch');
+  } catch (e) {
+    console.error('vault move', e.message);
+    for (const name of fs.readdirSync(to)) fs.rmSync(path.join(to, name), { recursive: true, force: true });
+    return false;
+  }
+  fs.rmSync(from, { recursive: true, force: true });
+  return true;
+}
+
 const readNote = (file) => {
   const s = fs.lstatSync(file);
   if (!s.isFile() || s.size > MAX) throw new Error('unreadable');
   return noteOf(file, new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file)));
 };
 
-module.exports = { open, rootFor, parse, render, safe, readNote };
+module.exports = { open, rootFor, adopt, parse, render, safe, readNote };

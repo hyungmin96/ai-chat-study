@@ -9,6 +9,7 @@ const phone = require('./src/phone');
 const qrcode = require('qrcode-generator');
 const speech = require('./src/speech');
 const vaults = require('./src/vault');
+const recalls = require('./src/recall');
 
 if (app.isPackaged) {
   try {
@@ -27,7 +28,11 @@ esbuild.buildSync({
 
 const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
 const base = store.open(dbFile);
-const vault = vaults.open(vaults.rootFor(process.env, dbFile, app.getPath('documents')), base);
+const oldVault = path.join(app.getPath('documents'), 'ai-chat-study');
+const vaultDir = vaults.rootFor(process.env, dbFile, app.isPackaged ? oldVault : path.join(__dirname, 'knowledge'));
+if (vaultDir !== oldVault && !process.env.APP_VAULT && !process.env.APP_DB) vaults.adopt(oldVault, vaultDir);
+const vault = vaults.open(vaultDir, base);
+const recall = recalls.open(path.dirname(dbFile), base);
 const READS = new Set(['listMap', 'getTimeline', 'getNode', 'recentQuestions', 'search', 'hasNode', 'saved']);
 let due;
 const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); }); };
@@ -40,6 +45,7 @@ const syncVault = (startup) => {
   notices.applied.push(...r.applied);
   notices.rejected.push(...r.rejected);
   if (r.applied.length) {
+    recall.refresh().catch((e) => console.error('recall', e.message));
     main?.webContents.send('mapChanged', true);
     detail?.webContents.send('mapChanged');
   }
@@ -85,6 +91,9 @@ ipcMain.handle('importMd', (_e, items, group) => {
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
+ipcMain.handle('find', (_e, text, mode) => recall.find(text, mode));
+ipcMain.handle('recommend', (_e, id) => recall.recommend(id));
+ipcMain.handle('ignoreRec', (_e, a, b) => recall.ignore(a, b));
 ipcMain.handle('grade', (_e, entryId, result) => {
   db.grade(entryId, result);
   main.webContents.send('mapChanged', true); // true: 지도에서 고른 노드는 그대로 둔다

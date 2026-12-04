@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 46,
+  "iter": 47,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1478,13 +1478,33 @@
     {
       "event": "tests-unlock",
       "reason": "loop 해시에서 .DS_Store 제외로 바뀌어 잠금 해시를 다시 계산(테스트 변경 없음)"
+    },
+    {
+      "event": "improve",
+      "round": 42,
+      "items": "1 상하위 선·화살촉 개선 / 2 대립 선 중앙 시작 / 3 vault를 knowledge 폴더로 / 4 임베딩 색인+Sonnet 검증 추천 / 5 추천 자동 표시는 첫 생성만 / 6 항목 올리기 깜빡임·선택 잇기·무시 / 7 트리 [검색][접기] / 8 검색 방식·후보 목록",
+      "after_iter": 46
+    },
+    {
+      "event": "skip",
+      "round": 42,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 47
     }
   ],
-  "updated": 1796373777,
+  "updated": 1796388083,
   "gates": {
     "dev": {
-      "iter": 44,
-      "sid": "2a0d6fad-7a28-4187-84e0-817e83735376"
+      "iter": 46,
+      "sid": "681d3f45-f7d1-473c-b05e-cc3ca0266217"
     },
     "tester": {
       "iter": 1,
@@ -1849,10 +1869,11 @@
       "T99"
     ]
   },
-  "round": 41,
-  "round_start": 44,
+  "round": 42,
+  "round_start": 46,
   "skip": [
     "analyst",
+    "review",
     "tdd"
   ]
 }

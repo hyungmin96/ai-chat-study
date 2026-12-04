@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { edgeSpot, joinAsk, splitAsk } from './mdshared.js';
 import { flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
-import { BaseEdge, EdgeLabelRenderer, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore, useConnectionStore, useOptionsStore } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore, useConnectionStore, useInternalNode, useOptionsStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
@@ -402,6 +402,7 @@ function crosses(path, r) {
 }
 // 두 점의 중심을 잇는 선을 점의 가장자리에서 끊는다(화살표가 점에 가리지 않게)
 const HEAD = 'M-9-8L10 0L-9 8L-3 0Z';
+const TRI = 'M-9-8L10 0L-9 8Z';
 const FLOW_SPEED = 40;
 function cutLine(a, b, { kind, aimed }, u, k, run) {
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -411,7 +412,7 @@ function cutLine(a, b, { kind, aimed }, u, k, run) {
   const gap = Math.hypot(x2 - x1, y2 - y1) || 1;
   const turn = Math.atan2(dy, dx) * 180 / Math.PI;
   const along = (p) => [x1 + (x2 - x1) * p, y1 + (y2 - y1) * p];
-  const cut = kind === 'tier' && aimed ? Math.min(.5, 7 * u / gap) : 0;
+  const cut = kind === 'tier' && aimed ? Math.min(.5, 10.8 * u / gap) : 0;
   const d = `M${along(cut)}L${along(1 - cut)}`;
   const [x, y] = along(.5);
   const arrows = gap / k < 120 ? 1 : gap / k < 320 ? 2 : 3, time = gap / k / FLOW_SPEED;
@@ -422,7 +423,7 @@ function cutLine(a, b, { kind, aimed }, u, k, run) {
     {aimed && <path className="head" d={HEAD} transform={`translate(${x2} ${y2}) rotate(${turn}) scale(${10.8 / 19 * u}) translate(-10 0)`} />}
   </>) : !aimed ? null : kind === 'tier' ? (<>
     <circle className="head ring" cx={x1 + ux * 3.5 * u} cy={y1 + uy * 3.5 * u} r={3.5 * u} strokeWidth={1.5 * u} />
-    <path className="head" d={HEAD} transform={`translate(${x2} ${y2}) rotate(${turn}) scale(${10.8 / 19 * u}) translate(-10 0)`} />
+    <path className="head" d={TRI} transform={`translate(${x2} ${y2}) rotate(${turn}) scale(${10.8 / 19 * u}) translate(-10 0)`} />
   </>) : Array.from({ length: arrows }, (_, i) => {
     const p = (i + .5) / arrows;
     return (
@@ -438,11 +439,13 @@ function Sample({ kind }) {
   const line = cutLine({ x: 2, y: 11, r: 0 }, { x: 88, y: 11, r: 0 }, { kind, aimed: true }, 1, 1);
   return <svg className={`sample k-${kind}`} viewBox="0 0 90 22" aria-hidden="true"><path className="line" d={line.d} />{line.tips}</svg>;
 }
-function DotEdge({ sourceX, sourceY, targetX, targetY, data, label }) {
+function DotEdge({ source, target, data, label }) {
+  const mid = (n) => ({ x: n.internals.positionAbsolute.x + n.measured.width / 2, y: n.internals.positionAbsolute.y + n.measured.height / 2 });
+  const a = mid(useInternalNode(source)), b = mid(useInternalNode(target));
   const zoom = useViewportStore((s) => s.transform[2]), k = 1 / zoom;
   const end = ({ r, room, px, ...spot }, x, y) => ({ x, y, ...spot, r: px ? px * k : r * fitScale(1 / k, room) });
   const u = k * headScale(Math.max(zoom, 0.4), Math.min(data.from.room ?? 1e6, data.to.room ?? 1e6));
-  const line = cutLine(end(data.from, sourceX, sourceY), end(data.to, targetX, targetY), data.look, u, k, data.run);
+  const line = cutLine(end(data.from, a.x, a.y), end(data.to, b.x, b.y), data.look, u, k, data.run);
   return (<>
     <BaseEdge path={line.d} />
     {line.tips}
@@ -934,18 +937,45 @@ function TemplateBox({ value, onPick, onClose }) {
 }
 
 // 지식 검색 상자(Spotlight처럼 화면 위쪽에 뜬다). Enter로 검색하고, Esc나 바깥을 누르면 닫기만 한다.
-function SearchBox({ text, onSearch, onClose }) {
+const SEARCH_MODES = [['title', '제목만'], ['body', '내용'], ['both', '제목+내용'], ['vec', '연관높은순']];
+const highlight = (text, q) => {
+  const w = q.trim();
+  if (!w) return text;
+  return text.split(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+};
+function foundNote(f, q, mode) {
+  const where = f.inTitle ? '제목 일치' : f.inBody ? '본문 일치' : '단어 일치 없음';
+  if (mode === 'vec') return `연관 ${f.score.toFixed(2)} · ${where}`;
+  if (f.inTitle || !f.snip) return `제목 ${f.inTitle}곳 · 본문 ${f.inBody}곳`;
+  return <>본문: "{highlight(f.snip, q)}"</>;
+}
+function SearchBox({ text, onSearch, onPick, onClose }) {
   const [none, setNone] = useState(false);
+  const [mode, setMode] = useStored('searchMode', 'both');
+  const [q, setQ] = useState(text);
+  const [found, setFound] = useState([]);
+  useEffect(() => {
+    let stale = false;
+    const t = setTimeout(() => api.find(q, mode).then((r) => { if (!stale) setFound(r); }, () => { if (!stale) setFound([]); }), mode === 'vec' ? 300 : 80);
+    return () => { stale = true; clearTimeout(t); };
+  }, [q, mode]);
   return (
     <dialog className="spot" id="searchDlg" aria-label="지식 검색" ref={(el) => { if (el && !el.open) el.showModal(); }} onClose={onClose}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <label>{FIND}<input id="mapSearch" aria-label="지식 검색어" placeholder="제목과 본문에서 검색" autoComplete="off" defaultValue={text}
-        onFocus={(e) => e.target.select()} onChange={() => setNone(false)}
+        onFocus={(e) => e.target.select()} onChange={(e) => { setNone(false); setQ(e.target.value); }}
         onKeyDown={async (e) => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
           e.preventDefault();
           if (!await onSearch(e.currentTarget.value)) setNone(true);
         }} /></label>
+      <div className="methods" role="radiogroup" aria-label="검색 방식">
+        {SEARCH_MODES.map(([value, name]) => <label key={value}><input type="radio" name="searchMode" value={value} checked={mode === value} onChange={() => setMode(value)} /> {name}</label>)}
+      </div>
+      {found.length > 0 && <ul className="cands" aria-label="검색 후보">
+        {found.map((f) => <li key={f.id}><button type="button" data-node={f.id} onClick={() => onPick(f.id, q, found.map((x) => x.id))}>
+          <span className="t">{highlight(f.title, q)}</span><span className="s">{foundNote(f, q, mode)}</span></button></li>)}
+      </ul>}
       {none && <p role="status">맞는 지식이 없어요.</p>}
     </dialog>
   );
@@ -1388,11 +1418,61 @@ function draftValue({ title, answer }) {
   return { title: name, answer: answer.trim() ? answer : name };
 }
 
-function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow }) {
+const REC_KINDS = Object.fromEntries(LINE_KINDS);
+function Recs({ id, auto, onHint, onChanged }) {
+  const [list, setList] = useState(null);
+  const [state, setState] = useState({ text: '' });
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setState({ text: '연관 지식을 찾는 중이에요' });
+    try {
+      const r = await api.recommend(id);
+      setList(r);
+      setState({ text: r.length ? `추천 ${r.length}개` : '추천할 지식이 없어요' });
+    } catch { setState({ text: '추천하지 못했어요. 잠시 뒤 다시 눌러 주세요.', err: true }); }
+    setBusy(false);
+  };
+  useEffect(() => { if (auto) run(); }, []);
+  const join = async (r) => {
+    if (r.done) return;
+    try {
+      await api.batch([['link', { source: id, target: r.id, sourceHandle: 'r', targetHandle: 'l', kind: r.kind }], ...(r.name ? [['nameLink', id, r.id, r.name]] : [])], '추천 잇기');
+      setList((now) => now.map((x) => (x.id === r.id ? { ...x, done: true } : x)));
+      await onChanged();
+    } catch (e) { setState({ text: e.message.includes('순환') ? LOOP_ERR : '잇지 못했어요. 지도를 확인해 주세요.', err: true }); }
+  };
+  const drop = (r) => { api.ignoreRec(id, r.id); setList((now) => now.filter((x) => x.id !== r.id)); };
+  const [over, setOver] = useState(null);
+  const lead = list?.find((r) => r.id === over && !r.done) || list?.find((r) => !r.done);
+  useEffect(() => {
+    onHint(lead ? { from: id, to: lead.id, kind: lead.kind, name: lead.name, pick: () => join(lead) } : null);
+  }, [lead?.id, lead?.kind]);
+  useEffect(() => () => onHint(null), []);
+  return (
+    <section className="recs" aria-label="연관 추천">
+      <div className="recHead"><strong>연관 추천</strong><button className="btn" id="recRun" disabled={busy} onClick={run}>연관 추천</button></div>
+      <p className={state.err ? 'recStatus err' : 'recStatus'} aria-live="polite">{state.text}</p>
+      {list?.map((r) => (
+        <div key={r.id} className={'recRow' + (r.done ? ' done' : '')} role="button" tabIndex={r.done ? -1 : 0} aria-disabled={r.done || undefined}
+          onMouseEnter={() => setOver(r.id)} onMouseLeave={() => setOver(null)} onFocus={() => setOver(r.id)} onBlur={() => setOver(null)}
+          onClick={() => join(r)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); join(r); } }}>
+          <span className="name">{r.title}</span><span className="score">점수 {r.score.toFixed(2)}</span>
+          <span className="rel">관계: {[r.name, REC_KINDS[r.kind]].filter(Boolean).join(' · ')}</span>
+          <p className="why">{r.why}</p>
+          {r.done ? <span className="doneMsg">연결됨</span>
+            : <div className="acts"><button className="btn" onClick={(e) => { e.stopPropagation(); drop(r); }}>무시</button></div>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow, onHint }) {
   const draft = isDraft(id);
   const typed = useRef({ title: '', answer: '' }), made = useRef(null), making = useRef(null), gone = useRef(false);
   const filled = () => !!(typed.current.title.trim() || typed.current.answer.trim());
   const [data, setData] = useState(null);
+  const [born, setBorn] = useState(null);
   const [status, setStatus] = useState({ text: '' });
   const [view, setView] = useState(null);
   const [, setTick] = useState(0);
@@ -1416,6 +1496,7 @@ function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWi
     const newId = await onCreate(draftValue(typed.current));
     const [entry] = await api.getTimeline(newId);
     made.current = { id: newId, entry: entry.id };
+    setBorn(newId);
     return made.current;
   })().catch((err) => { making.current = null; throw err; }));
   const put = async (key, text) => {
@@ -1502,6 +1583,7 @@ function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWi
         {draft ? <ol className="tl"><li><RichField value="" ctx={ctx} save={(text) => put('answer', text)} saveNow={(text) => putNow('answer', text)} /></li></ol> : (<>
           {data?.entries[0] && <ol className="tl"><li key={data.entries[0].id}><PanelEntry e={data.entries[0]} ctx={ctx} /></li></ol>}
         </>)}
+        {onHint && (draft ? born : id) && <Recs key={draft ? born : id} id={draft ? born : id} auto={draft} onHint={onHint} onChanged={onChanged} />}
       </div>
       {far && !folded && <button className="x ptop" id={float ? undefined : 'panelTop'} aria-label="맨 위로" title="맨 위로" onClick={toTop}>{UP}</button>}
       {!folded && <Bubble view={view} ctx={ctx} />}
@@ -1776,10 +1858,11 @@ function App() {
   const treeRef = useRef(null);
   const [narrow, setNarrow] = useState(NARROW.matches); // 좁은 창에는 트리 대신 지도 위에 검색 버튼
   useEffect(() => { const on = () => setNarrow(NARROW.matches); NARROW.addEventListener('change', on); return () => NARROW.removeEventListener('change', on); }, []);
-  const treeCol = treeMin ? 48 : treeW;
+  const treeCol = treeMin ? 76 : treeW;
   const [winW, setWinW] = useState(window.innerWidth);
   useEffect(() => { const on = () => flushSync(() => setWinW(window.innerWidth)); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   const [edgeSel, setEdgeSel] = useState(null);
+  const [hint, setHint] = useState(null);
   // 선이 아닌 곳을 누르면 선 고르기를 푼다(다른 곳의 Delete가 선을 지우지 않게)
   useEffect(() => {
     if (!edgeSel) return undefined;
@@ -2261,10 +2344,16 @@ function App() {
     return true;
   }
 
-  function focusNode(id, shown = hits) {
+  function pickFound(id, text) {
+    setSearching(false); setLocal(null); setTreeSel([]);
+    setFind(text);
+    focusNode(id, null, (i) => { if (!hidden(i)) { setPicked([]); select(i); showPanel(i); } });
+  }
+
+  function focusNode(id, shown = hits, open = openNode) {
     if (shown && !shown.includes(id)) setFind(''); // 가려는 지식이 흐리게 남지 않게
     focus.current = id; setLocal(null); setTreeSel([]); setAim(id);
-    openNode(id);
+    open(id);
     if (mapOpen) place(); else setMapOpen(true); // 닫혀 있으면 onInit에서 옮긴다
   }
 
@@ -2758,6 +2847,9 @@ function App() {
     edge.data.pick = () => pickEdge(edge);
     return edge;
   });
+  const recEdges = hint && byId.has(hint.from) && byId.has(hint.to) && shownEdge({ source: hint.from, target: hint.to }) ? [{ id: `rec:${hint.from}>${hint.to}`, source: hint.from, target: hint.to, type: 'dot', sourceHandle: 'c', targetHandle: 'c', selectable: false, focusable: false,
+    data: { from: endOf(hint.from), to: endOf(hint.to), look: { kind: hint.kind, aimed: ['tier', 'flow', 'solve'].includes(hint.kind) }, tone: '', pick: hint.pick, rec: hint.pick },
+    className: `link rec k-${hint.kind}`, label: hint.name || undefined }] : [];
   const lit = (id) => chosen.has(id);
   const algoWires = algoSeen.filter(shownEdge);
   const algoEdges = merge(algoWires, keyOf).map(({ first: { source, target }, list }) => {
@@ -2849,7 +2941,7 @@ function App() {
         {mapOpen && (<>
           {!narrow && (<>
             <aside className={'tree' + (treeMin ? ' min' : '')} id="tree" ref={treeRef} aria-label="지식 트리">
-              <div className="thead"><button className="x" id="treeFold" aria-label={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} title={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} aria-expanded={!treeMin} onClick={() => setTreeMin(!treeMin)}>{PANEL}</button>{searchBtn}</div>
+              <div className="thead">{searchBtn}<button className="x" id="treeFold" aria-label={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} title={treeMin ? '트리 메뉴 펴기' : '트리 메뉴 접기'} aria-expanded={!treeMin} onClick={() => setTreeMin(!treeMin)}>{PANEL}</button></div>
               {!treeMin && map && <Tree nodes={map.nodes} up={up} colorOf={colorOf} picked={treeSel} mask={hidden} still={live} onPick={pickTree} onOpen={openTree} onMenu={treeMenu} onMove={live ? null : moveInTree} onPeek={setTreeHover} />}
             </aside>
             <Divider id="d3" label="트리 메뉴 폭 조절" dir={1} width={() => width(treeRef)} onWidth={(w) => setTreeW(clamp(w, 200, 420))} />
@@ -2860,7 +2952,7 @@ function App() {
             onPointerMoveCapture={(e) => { mouseAt.current = { x: e.clientX, y: e.clientY }; }} onPointerLeave={() => { mouseAt.current = null; }}
             onFocus={(e) => { if (e.target.matches(':focus-visible')) setFocused(e.target.closest('.react-flow__node')?.dataset.id ?? null); }} onBlur={() => setFocused(null)}
             onPointerDownCapture={(e) => { const el = document.activeElement; if (e.target.closest('.react-flow__renderer') && (el?.tagName === 'TEXTAREA' || el?.isContentEditable)) el.blur(); }}>
-            <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { land(); setReady(true); }}
+            <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges, ...recEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { land(); setReady(true); }}
               onNodeDoubleClick={(e, n) => { if (!hidden(n.id) && !e.target.closest('.g')) openPanel(n.id); }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
@@ -2877,7 +2969,7 @@ function App() {
               onEdgeContextMenu={(e, edge) => { if (edge.className?.startsWith('link')) menuAt(e, { link: edge }); else e.preventDefault(); }}
               selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
               onPaneClick={() => { setFind(''); setPicked([]); setTreeSel([]); }}
-              onEdgeClick={(_e, edge) => pickEdge(edge)}
+              onEdgeClick={(_e, edge) => (edge.data.rec ? edge.data.rec() : pickEdge(edge))}
               minZoom={MIN_ZOOM} maxZoom={2} proOptions={{ hideAttribution: true }}>
               <Scale target={mapRef} fade={titleZoom} keyFade={keyZoom} /><Covered />
               <ViewportPortal>{frames.filter((f) => !balls.has(f.name)).map(({ name, rect }) => (
@@ -2982,7 +3074,7 @@ function App() {
         {paired && <Divider id="d4" label="지도와 지식 패널 폭 조절" dir={-1} width={() => cols.panel} onWidth={widenPanel} />}
         {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
           onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
-          onSaved={() => say('저장했어요')} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
+          onSaved={() => say('저장했어요')} onHint={setHint} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
         {mapOpen && wins.map((w) => <FloatWin key={w.id} id={w.id} at={w.at} z={w.z} map={map} onFront={() => { if (w.z !== zTop.current) raise(w.id); }}
           onDock={() => dock(w.id)} onWiki={goWikiFloat} onClose={() => closeWin(w.id)} onChanged={load} onSaved={() => say('저장했어요')} />)}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
@@ -3102,7 +3194,7 @@ function App() {
           </Pop>
         );
       })()}
-      {searching && <SearchBox text={find} onSearch={runSearch} onClose={() => setSearching(false)} />}
+      {searching && <SearchBox text={find} onSearch={runSearch} onPick={pickFound} onClose={() => setSearching(false)} />}
       {renaming && <GroupDialog rename={renaming} taken={(name) => name !== renaming && up.has(name)} onMake={(name) => renameGroup(renaming, name)} onClose={() => setRenaming(null)} />}
       {making && <GroupDialog parent={making.ids ? sameGroup(making.ids) : making.parent} count={making.ids?.length} taken={(name) => up.has(name)}
         onMake={(name) => (making.ids ? assignGroup(making.ids, name) : makeGroup(making.parent, name))} onClose={() => setMaking(null)} />}

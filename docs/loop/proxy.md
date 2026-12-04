@@ -119,3 +119,7 @@
 - 2026-12-04 · review · 45 리뷰 FAIL 22건 전부 '테스트가 tdd 이후 바뀜' · 원인 tests/.DS_Store가 잠금 해시에 섞임(제외 해시=잠금 해시), tdd-lock --unlock로 갱신
 - 2026-12-04 · review · 46 리뷰 FAIL 14건(T120,T32~39,T47,T48,T54,T58,T75) · 회차 44와 같은 낡은 테스트라 보류로 마감
 확인함: 2026-12-04
+- 2026-12-04 · implement · 47 항목3 배포 앱에서 프로젝트 knowledge/는 앱 번들 안이라 재설치 때 지워짐 · 배포 앱은 예전 문서 폴더 유지, 개발 실행(npm start)만 knowledge/로 옮김
+- 2026-12-04 · implement · 47 항목4 임베딩 모델 미지정 · Xenova/multilingual-e5-small(q8, 384차원, 다국어) + @huggingface/transformers 4.3.2
+- 2026-12-04 · implement · 47 항목8 Enter 동작 미지정 · 기존 Enter(첫 결과로 이동·지식 창) 유지, 후보 누르기만 지식 패널
+- 2026-12-04 · implement · 47 항목4 테스트(FAKE_CLI_DIR) 중 모델 내려받기 · FAKE_CLI_DIR가 있으면 원격 모델 금지(allowRemoteModels=false)

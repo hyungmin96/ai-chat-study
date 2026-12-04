@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#d1b443;--solve:#5fbf6a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#e8cd5a;--solve:#5fbf6a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -182,11 +182,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .cb li[aria-selected=true] svg{visibility:visible;color:var(--accent)}
 /* 지도 왼쪽의 트리 메뉴. 머리의 버튼은 메뉴 접기 버튼과 같은 높이 */
 .tree{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin-top:calc(-1 * var(--title));padding:4px 0 8px;background:#202020}
-.thead{position:relative;z-index:10;display:flex;flex:none;justify-content:space-between;align-items:center;padding:0 8px}
+.thead{position:relative;z-index:10;display:flex;flex:none;justify-content:flex-end;align-items:center;gap:4px;padding:0 8px}
 .thead>*{-webkit-app-region:no-drag}
-/* 접기 버튼은 검색 오른쪽. 접으면 접기 버튼이 같은 높이에 남고 검색이 그 아래 */
-.tree:not(.min) #treeFold{order:1;margin-left:auto}
-.tree.min .thead{flex-direction:column;justify-content:flex-start;gap:4px;padding-inline:0}
+.tree.min .thead{padding-inline:0}
 .tbody{flex:1;min-height:0;overflow:auto;padding:4px 10px 40px}
 .tbody ul{list-style:none;margin:0;padding:0}
 .tbody ul ul ul{margin-left:16px}
@@ -250,7 +248,8 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 :is(.react-flow__edge,.tie,.sample) :is(.vs rect,.chk circle){fill:var(--bg);stroke:var(--kc)}
 :is(.react-flow__edge,.tie,.sample) :is(.vs,.chk) path{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .react-flow__edge :is(.react-flow__edge-path,.head){opacity:.55}
-.react-flow__edge.k-tier :is(.react-flow__edge-path,.head){opacity:.8}
+.react-flow__edge.k-tier :is(.react-flow__edge-path,.head){opacity:1}
+.react-flow__edge.k-tier .react-flow__edge-path,.sample.k-tier .line{stroke-linecap:butt}
 .react-flow__edge.k-vs .react-flow__edge-path,.react-flow__edge:is(.k-flow,.k-solve) :is(.react-flow__edge-path,.head){opacity:1}
 .react-flow__edge:is(.strong,.on,.sel,.run,:hover) :is(.react-flow__edge-path,.head){opacity:1}
 .map .react-flow__edge.sel{--kc:var(--accent)}
@@ -417,6 +416,32 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
 .spot input{flex:1;height:56px;border:0;background:none;outline:0;font-size:20px}
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
+.spot .methods{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 16px;border-top:1px solid var(--line);font-size:13px}
+.spot .methods label{display:flex;align-items:center;gap:5px;padding:0;color:var(--ink);cursor:pointer}
+.spot .methods input{flex:none;height:auto;margin:0}
+.cands{list-style:none;margin:0;padding:0;border-top:1px solid var(--line);max-height:50vh;overflow:auto}
+.cands li+li{border-top:1px solid var(--divider)}
+.cands button{width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:9px 16px;cursor:pointer}
+.cands button:hover,.cands button:focus-visible{background:var(--hover)}
+.cands .t{display:block}
+.cands .s{display:block;color:var(--mute);font-size:12px}
+.cands mark{background:#d1b44455;color:var(--ink);border-radius:3px;padding:0 1px}
+.recs{margin-top:16px;border-top:1px solid var(--divider);padding-top:10px}
+.recHead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.recHead .btn,.recRow .btn{min-height:28px;padding:0 10px;font-size:13px}
+.recStatus{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0}
+.recStatus.err{color:var(--weak)}
+.recRow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid var(--divider);padding:10px 0;cursor:pointer}
+.recRow.done{cursor:default}
+.recRow .name{font-size:14px}
+.recRow .score{color:var(--mute);font-size:12px;text-align:right}
+.recRow .rel{font-size:13px;color:var(--link)}
+.recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0}
+.recRow .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.recRow .doneMsg{grid-column:1/-1;color:var(--ok);font-size:13px}
+.react-flow__edge.rec :is(.react-flow__edge-path,.head){animation:recBlink 1.2s ease-in-out infinite}
+@keyframes recBlink{0%,100%{opacity:.12}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.react-flow__edge.rec :is(.react-flow__edge-path,.head){animation:none;opacity:1}}
 .map .react-flow__node.hit .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
 .map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:pulse-hit 1.2s ease-in-out infinite}

@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개선 42 목업</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--box:#303030;--panel:#202020;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--tier:#d1b443;--tier-2:#e8cd5a;--vs:#b48ef0;--flow:#3270ae;--solve:#5fbf6a;--accent:#d97757;--link:#4da3ff;--ok:#9ecfa5;--node:#6b6b6b;--r:12px;--ctl:6px;--font:-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", system-ui, sans-serif;--mono:ui-monospace, Menlo, monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.55 var(--font)}
+main{max-width:1180px;margin:0 auto;padding:24px}
+h1{font-size:20px;font-weight:600;margin:8px 0 4px}
+h2{font-size:16px;font-weight:600;margin:0 0 6px}
+h3{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
+p{margin:6px 0}
+small,.note{color:var(--mute);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:var(--ctl);padding:4px 10px;font-size:13px}
+nav a:hover{background:var(--hover)}
+.banner{background:var(--side);border-radius:var(--ctl);padding:8px 12px;color:var(--mute);font-size:13px}
+section{margin-top:34px;border-top:1px solid var(--divider);padding-top:18px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;min-width:0}
+.tag{display:inline-block;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-left:6px;font-weight:400}
+.tag.after{color:var(--ok);border-color:#3f5a46}
+.cap{font-size:12px;color:var(--mute);margin-top:6px}
+svg text{font-family:var(--font);font-size:12px;fill:var(--ink)}
+svg .lbl-s{font-size:11px;fill:var(--mute)}
+svg .node{fill:var(--node)}
+svg .node-sel{fill:var(--wire)}
+svg .ring{fill:var(--bg)}
+.k-tier-line{fill:none;stroke-linecap:round}
+.before .k-tier-line{stroke:#d1b443;stroke-width:1.2;opacity:.8}
+.before .k-tier-head{fill:#d1b443;opacity:.8}
+.after .k-tier-line{stroke:var(--tier-2);stroke-width:1.2;opacity:1;stroke-linecap:butt}
+.after .k-tier-head{fill:var(--tier-2);opacity:1}
+.k-tier-ring{fill:var(--bg);stroke-width:1.5}
+.before .k-tier-ring{stroke:#d1b443;opacity:.8}
+.after .k-tier-ring{stroke:var(--tier-2);opacity:1}
+.vs-line{fill:none;stroke:var(--vs);stroke-width:1.2;stroke-dasharray:6 4;stroke-linecap:round}
+.vs-badge rect{fill:var(--bg);stroke:var(--vs);stroke-width:1.2}
+.vs-badge path{fill:none;stroke:var(--vs);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+.cand{opacity:0}
+.cand.kept{opacity:1}
+.cand text{fill:var(--mute);font-size:11px}
+.cand.k-rel line{stroke:var(--wire);stroke-width:1.5;stroke-dasharray:.6 3.4;stroke-linecap:round}
+.cand.k-solve line{stroke:var(--solve);stroke-width:1.8;stroke-dasharray:3 3;stroke-linecap:round}
+.cand.k-flow line{stroke:var(--flow);stroke-width:2;stroke-linecap:round}
+.map-box[data-hl="tx"] [data-cand="tx"],.map-box[data-hl="ix"] [data-cand="ix"],.map-box[data-hl="sh"] [data-cand="sh"]{opacity:1;animation:recBlink 1.6s ease-in-out infinite}
+@keyframes recBlink{0%,100%{opacity:.12}50%{opacity:1}}
+.algo-line{stroke:var(--wire);stroke-width:1.2;stroke-dasharray:.6 3.4;stroke-linecap:round;opacity:.55}
+.tier-map{stroke:#d1b443;stroke-width:1.2;opacity:.8}
+.btn{font:inherit;color:inherit;min-height:34px;padding:0 14px;border:1px solid var(--line);background:transparent;border-radius:var(--ctl);cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:#b4b4b4;border-color:#b4b4b4;color:#191919}
+.btn.small{min-height:28px;padding:0 10px;font-size:13px}
+.panel{background:var(--side);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px}
+.panel .row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.status{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0}
+.rec-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid var(--divider);padding:10px 0}
+.rec-row .name{font-size:14px}
+.rec-row .score{color:var(--mute);font-size:12px;text-align:right}
+.rec-row{cursor:pointer}
+.rec-row.done{cursor:default}
+.rec-row .rel{font-size:13px;color:var(--link)}
+.rec-row .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0}
+.rec-row .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.rec-row.done .acts{display:none}
+.rec-row.gone{display:none}
+.rec-row .done-msg{grid-column:1/-1;color:var(--ok);font-size:13px;display:none}
+.rec-row.done .done-msg{display:block}
+.tree-box{background:#202020;border:1px solid var(--line);border-radius:var(--r);padding:10px;width:200px}
+.thead{display:flex;gap:6px;align-items:center;padding:0 2px}
+.thead.col{flex-direction:column;align-items:flex-start}
+.thead.row{flex-direction:row;justify-content:flex-end}
+.ibtn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--ink);border-radius:var(--ctl)}
+.ibtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.spot{background:var(--box);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 20px 60px #000a;max-width:520px;overflow:hidden}
+.spot label{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--mute)}
+.spot label svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.spot input[type=text]{flex:1;height:56px;border:0;background:none;outline:0;font-size:20px;color:var(--ink);font-family:inherit}
+.spot .meta{padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;margin:0}
+.methods{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 16px;border-top:1px solid var(--line);font-size:13px}
+.methods label{display:flex;align-items:center;gap:5px;color:var(--ink);padding:0;cursor:pointer}
+.cands{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.cands li{border-top:1px solid var(--divider)}
+.cands li:first-child{border-top:0}
+.cands button{width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:9px 16px;cursor:pointer}
+.cands button:hover{background:var(--hover)}
+.cands .t{display:block}
+.cands .s{display:block;color:var(--mute);font-size:12px}
+mark{background:#d1b44455;color:var(--ink);border-radius:3px;padding:0 1px}
+.map-box{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;position:relative}
+.map-box.with-panel{display:grid;grid-template-columns:1fr 200px}
+.mini-panel{display:none;border-left:1px solid var(--line);padding:12px;background:var(--side)}
+.picked .mini-panel{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--mute);font-size:12px;margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;height:0;border-top:2px solid}
+pre.tree{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;font:13px/1.6 var(--mono);color:var(--ink);margin:8px 0;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;border-top:1px solid var(--divider);padding:7px 8px;vertical-align:top}
+th{color:var(--mute);font-weight:400}
+code{font-family:var(--mono);font-size:12.5px;background:var(--box);border-radius:4px;padding:1px 5px}
+.zoom{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:flex;align-items:center;gap:10px}
+.zoom svg{width:240px;height:200px}
+@media (prefers-reduced-motion:reduce){.map-box[data-hl] [data-cand]{animation:none;opacity:1}}
+@media (max-width:820px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<div class="banner" data-cid-skip>목업: 여기서는 AI 호출·저장이 일어나지 않는다</div>
+<h1>개선 42 · 지도 선 · 연관 추천 · 검색 목업</h1>
+<p class="note" data-cid-skip>데이터는 모두 예시다. 색·글꼴·배치는 지금 앱(app.css, app.jsx)을 따른다. 바뀌는 곳은 전·후를 나란히 그렸다.</p>
+<nav data-cid-skip>
+  <a href="#tier">1-1 상하위 선</a>
+  <a href="#vs">1-2 대립 선</a>
+  <a href="#folder">2 지식 폴더</a>
+  <a href="#rec">2 연관 추천</a>
+  <a href="#search">3 검색</a>
+  <a href="#tree">3 트리 머리줄</a>
+</nav>
+
+<section id="tier">
+  <h2>1-1 상하위 선 (노란 선)</h2>
+  <p class="note">앱: <code>.react-flow__edge.k-tier</code> 선과 화살촉 opacity .8(app.css:253), 화살촉은 <code>cutLine</code> tier 화살촉(app.jsx:404~425). 예시: 데이터베이스 → RDBMS, NoSQL.</p>
+  <div class="pair">
+    <div class="pane before" data-cid="map.tier-line">
+      <h3>전 <span class="tag">현재 opacity .8</span></h3>
+      <svg viewBox="0 0 640 230" width="100%" role="img" aria-label="상하위 선 전">
+        <path class="k-tier-line" d="M307 65.1L213 174.8"/>
+        <path class="k-tier-line" d="M333 65.1L427 174.8"/>
+        <circle class="k-tier-ring" cx="308.6" cy="63.3" r="3.5"/>
+        <circle class="k-tier-ring" cx="331.4" cy="63.3" r="3.5"/>
+        <path class="k-tier-head" d="M-9-8L10 0L-9 8L-3 0Z" transform="translate(209.11 179.37) rotate(130.6) scale(.568) translate(-10 0)"/>
+        <path class="k-tier-head" d="M-9-8L10 0L-9 8L-3 0Z" transform="translate(430.89 179.37) rotate(49.4) scale(.568) translate(-10 0)"/>
+        <circle class="node" cx="320" cy="50" r="14"/><text x="320" y="24" text-anchor="middle">데이터베이스</text>
+        <circle class="node" cx="200" cy="190" r="14"/><text x="200" y="222" text-anchor="middle">RDBMS</text>
+        <circle class="node" cx="440" cy="190" r="14"/><text x="440" y="222" text-anchor="middle">NoSQL</text>
+      </svg>
+      <div class="zoom" data-cid-skip>
+        <svg viewBox="192 164 30 24" aria-label="화살촉 확대 전">
+          <g class="before">
+            <path class="k-tier-line" d="M213 174.8L209 178"/>
+            <path class="k-tier-head" d="M-9-8L10 0L-9 8L-3 0Z" transform="translate(209.11 179.37) rotate(130.6) scale(.568) translate(-10 0)"/>
+          </g>
+        </svg>
+        <span class="cap">화살촉 확대(4배 가까이, 가장자리가 흐리다)</span>
+      </div>
+    </div>
+    <div class="pane after" data-cid="map.tier-line">
+      <h3>후 <span class="tag after">선은 밑변 중앙에서 끊김 · 노치 없는 삼각형 · opacity 1</span></h3>
+      <svg viewBox="0 0 640 230" width="100%" role="img" aria-label="상하위 선 후">
+        <path class="k-tier-line" d="M307 65.1L216.1 171.2"/>
+        <path class="k-tier-line" d="M333 65.1L423.9 171.2"/>
+        <circle class="k-tier-ring" cx="308.6" cy="63.3" r="3.5"/>
+        <circle class="k-tier-ring" cx="331.4" cy="63.3" r="3.5"/>
+        <path class="k-tier-head" d="M-9-8L10 0L-9 8Z" transform="translate(209.11 179.37) rotate(130.6) scale(.568) translate(-10 0)"/>
+        <path class="k-tier-head" d="M-9-8L10 0L-9 8Z" transform="translate(430.89 179.37) rotate(49.4) scale(.568) translate(-10 0)"/>
+        <circle class="node" cx="320" cy="50" r="14"/><text x="320" y="24" text-anchor="middle">데이터베이스</text>
+        <circle class="node" cx="200" cy="190" r="14"/><text x="200" y="222" text-anchor="middle">RDBMS</text>
+        <circle class="node" cx="440" cy="190" r="14"/><text x="440" y="222" text-anchor="middle">NoSQL</text>
+      </svg>
+      <div class="zoom" data-cid-skip>
+        <svg viewBox="192 164 30 24" aria-label="화살촉 확대 후">
+          <g class="after">
+            <path class="k-tier-line" d="M218.1 168.9L216.1 171.2"/>
+            <path class="k-tier-head" d="M-9-8L10 0L-9 8Z" transform="translate(209.11 179.37) rotate(130.6) scale(.568) translate(-10 0)"/>
+          </g>
+        </svg>
+        <span class="cap">선은 밑변 중앙(216.1,171.2)에서 끊기고 삼각형 안으로 들어가지 않는다. 선·화살촉 opacity 1</span>
+      </div>
+    </div>
+  </div>
+  <p class="note" data-cid-skip>원인(코드 근거): app.jsx:414 <code>cutLine</code>은 tier 선을 끝에서 7u만큼만 자른다. app.jsx:404 <code>HEAD</code>의 뒤쪽 노치(-3)는 꼭짓점에서 13×(10.8/19)=약 7.4u 깊이라, 선 끝이 노치 안쪽 약 1u까지 삼각형 몸통으로 들어간다. app.css:237이 선 끝을 <code>round</code>로 둬서 둥근 끝(반지름 약 0.6u)이 삼각형 안에서 튀어나온다. app.css:253의 선·화살촉 opacity .8이 겹친 곳을 더 밝게 만든다. 수정안(후): 선을 밑변 중앙(10.8u)에서 butt으로 끊고 노치 없는 삼각형을 쓴다. 후 값 #e8cd5a·opacity 1은 제안이다. 확대 그림은 같은 기하(끝점 209.11,179.37, 회전 130.6°)다. 실제 렌더 확인은 미검증.</p>
+</section>
+
+<section id="vs">
+  <h2>1-2 대립 선 (보라 점선, ⇄)</h2>
+  <p class="note">앱: 핸들 <code>Position.Top</code>(app.jsx:560), <code>.react-flow__handle-top</code>은 <code>top:50%</code>(app.css:227). 위쪽에서 시작하는지는 렌더 확인 전이라 미검증. 아래 전은 설명대로 그린 모습이다.</p>
+  <div class="pair">
+    <div class="pane before" data-cid="map.vs-line">
+      <h3>전 <span class="tag">위쪽 핸들에서 시작</span></h3>
+      <svg viewBox="0 0 520 170" width="100%" role="img" aria-label="대립 선 전">
+        <path class="vs-line" d="M110 72L410 72"/>
+        <g class="vs-badge" transform="translate(260 72)"><rect x="-9" y="-8" width="18" height="16" rx="8"/><path d="M-5-2H5L2.5-4.5M5 2H-5L-2.5 4.5"/></g>
+        <circle class="node" cx="110" cy="90" r="18"/><text x="110" y="130" text-anchor="middle">RDBMS</text>
+        <circle class="node" cx="410" cy="90" r="18"/><text x="410" y="130" text-anchor="middle">NoSQL</text>
+      </svg>
+      <p class="cap" data-cid-skip>점의 윗 가장자리(y 72)에서 출발해 점 중심과 어긋난다.</p>
+    </div>
+    <div class="pane after" data-cid="map.vs-line">
+      <h3>후 <span class="tag after">점 중심 방향에서 시작, 가장자리에서 끊김</span></h3>
+      <svg viewBox="0 0 520 170" width="100%" role="img" aria-label="대립 선 후">
+        <path class="vs-line" d="M128 90L392 90"/>
+        <g class="vs-badge" transform="translate(260 90)"><rect x="-9" y="-8" width="18" height="16" rx="8"/><path d="M-5-2H5L2.5-4.5M5 2H-5L-2.5 4.5"/></g>
+        <circle class="node" cx="110" cy="90" r="18"/><text x="110" y="130" text-anchor="middle">RDBMS</text>
+        <circle class="node" cx="410" cy="90" r="18"/><text x="410" y="130" text-anchor="middle">NoSQL</text>
+      </svg>
+      <p class="cap" data-cid-skip>선은 중심 (110,90)과 (410,90)을 잇고, 점 반지름 18만큼 끊는다(cutLine의 r과 같은 방식).</p>
+    </div>
+  </div>
+</section>
+
+<section id="folder">
+  <h2>2 지식 폴더 (UI 없음: 입력 → 결과 예시)</h2>
+  <p class="note">지식은 프로젝트 <code>knowledge/</code> 폴더에 <code>.md</code>로 저장한다. 최상위 폴더 = 그룹, 하위 폴더 = 하위 그룹. 기존 문서 폴더의 파일은 이 폴더로 옮긴다.</p>
+  <pre class="tree" data-cid="folder.tree">knowledge/
+  데이터베이스/            그룹 「데이터베이스」
+    RDBMS.md               노드 「RDBMS」
+    NoSQL/                 하위 그룹 「NoSQL」
+      문서형.md             노드 「문서형」
+  네트워크/
+    HTTP.md                노드 「HTTP」</pre>
+  <table data-cid="folder.io">
+    <tr><th>입력 (예시)</th><th>결과 (예시)</th></tr>
+    <tr><td><code>knowledge/데이터베이스/NoSQL/문서형.md</code> 본문을 밖의 편집기에서 고쳐 저장</td><td>「문서형」 노드만 다시 색인(벡터 다시 계산). 다른 노드는 그대로. 「문서형」과 관련된 추천 캐시만 지움</td></tr>
+    <tr><td><code>knowledge/데이터베이스/RDBMS.md</code> 를 <code>knowledge/네트워크/</code>로 옮김</td><td>노드 「RDBMS」의 그룹이 「네트워크」로 바뀜. 본문은 그대로(예시, 이동 규칙은 미정)</td></tr>
+  </table>
+  <p class="note" data-cid-skip>미정: 이동 시 연관 선·추천 캐시 처리는 이 목업에서 정하지 않았다. 확인 필요.</p>
+</section>
+
+<section id="rec">
+  <h2>2 연관 추천 (새 노드 자동 · 수정 후 버튼만 · 행오버 깜빡임 · 무시 삭제)</h2>
+  <p class="note">후보: 로컬 소형 다국어 임베딩 → 코사인 유사도 상위 5개. 검증: claude-sonnet이 관련 없는 것 제외·순서 조정·근거 1~2문장·관계 이름 제안 후 3개. 이 목업은 AI를 부르지 않는다. 아래 점수·근거·관계는 모두 예시다.</p>
+  <p class="note" data-cid-skip>규칙(사용자 요청): 목록 자동 표시는 새 노드가 처음 생성될 때만. 노드 내용을 고친 뒤에는 연관 추천 버튼을 누를 때만 계산·표시. 항목에 올리면 지도에서 그 추천 노드와의 간선이 관계 종류 모양으로 깜빡인다. 항목을 누르면 잇고, 무시하면 목록에서 지운다. 잇기 버튼은 없다.</p>
+  <div class="pair">
+    <div class="pane rec-pane" data-cid="rec.pane">
+      <h3>전 · 새 노드 생성 <span class="tag">처음 만들 때만 목록 자동 표시</span></h3>
+      <div class="map-box" data-cid="rec.map">
+        <svg viewBox="0 0 520 300" width="100%" role="img" aria-label="추천 간선 깜빡임 전">
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="70"/>
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="230"/>
+          <line class="algo-line" x1="110" y1="230" x2="410" y2="240"/>
+          <g class="cand k-rel" data-cand="tx"><line x1="250" y1="150" x2="400" y2="60"/><text x="318" y="98" text-anchor="middle">보장 방식</text></g>
+          <g class="cand k-solve" data-cand="ix"><line x1="250" y1="150" x2="410" y2="240"/><text x="352" y="210" text-anchor="middle">해결</text></g>
+          <g class="cand k-flow" data-cand="sh"><line x1="266" y1="150" x2="418" y2="150"/><text x="342" y="140" text-anchor="middle">흐름</text></g>
+          <circle class="node" cx="110" cy="70" r="12"/><text x="110" y="52" text-anchor="middle">RDBMS</text>
+          <circle class="node" cx="110" cy="230" r="12"/><text x="110" y="262" text-anchor="middle">NoSQL</text>
+          <circle class="node" cx="410" cy="240" r="12"/><text x="410" y="270" text-anchor="middle">인덱스</text>
+          <circle class="node" cx="400" cy="60" r="12"/><text x="400" y="42" text-anchor="middle">트랜잭션</text>
+          <circle class="node" cx="430" cy="150" r="12"/><text x="430" y="182" text-anchor="middle">샤딩</text>
+          <circle class="node-sel" cx="250" cy="150" r="16"/><text x="250" y="184" text-anchor="middle">데이터베이스</text>
+        </svg>
+      </div>
+      <div class="panel">
+        <div class="row"><strong>데이터베이스</strong><button class="btn small" data-cid="rec.button" data-act="calc">연관 추천</button></div>
+        <p class="status" data-cid="rec.status" aria-live="polite">새 노드 · 후보 3개를 자동으로 보여 준다(예시).</p>
+        <div data-cid="rec.list" data-list>
+          <div class="rec-row" data-cid="rec.row" data-cand="tx" tabindex="0"><span class="name">트랜잭션</span><span class="score">점수 0.74 (예시)</span><span class="rel">관계: 보장 방식 · 연관</span><p class="why">예시: ACID 같은 일관성 보장을 다루므로 데이터베이스 선택 기준과 이어진다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+          <div class="rec-row" data-cid="rec.row" data-cand="ix" tabindex="0"><span class="name">인덱스</span><span class="score">점수 0.71 (예시)</span><span class="rel">관계: 성능 수단 · 해결</span><p class="why">예시: 조회 속도를 올리는 수단이라 데이터베이스 설계 장과 이어진다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+          <div class="rec-row" data-cid="rec.row" data-cand="sh" tabindex="0"><span class="name">샤딩</span><span class="score">점수 0.69 (예시)</span><span class="rel">관계: 확장 방식 · 흐름</span><p class="why">예시: 저장소를 나누는 방식이라 NoSQL 장과 같이 읽힌다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="pane rec-pane" data-cid="rec.pane">
+      <h3>후 · 노드 내용 수정 <span class="tag after">자동 없음 · 버튼을 눌러야 계산</span></h3>
+      <div class="map-box" data-cid="rec.map">
+        <svg viewBox="0 0 520 300" width="100%" role="img" aria-label="추천 간선 깜빡임 후">
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="70"/>
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="230"/>
+          <line class="algo-line" x1="110" y1="230" x2="410" y2="240"/>
+          <g class="cand k-rel" data-cand="tx"><line x1="250" y1="150" x2="400" y2="60"/><text x="318" y="98" text-anchor="middle">보장 방식</text></g>
+          <g class="cand k-solve" data-cand="ix"><line x1="250" y1="150" x2="410" y2="240"/><text x="352" y="210" text-anchor="middle">해결</text></g>
+          <g class="cand k-flow" data-cand="sh"><line x1="266" y1="150" x2="418" y2="150"/><text x="342" y="140" text-anchor="middle">흐름</text></g>
+          <circle class="node" cx="110" cy="70" r="12"/><text x="110" y="52" text-anchor="middle">RDBMS</text>
+          <circle class="node" cx="110" cy="230" r="12"/><text x="110" y="262" text-anchor="middle">NoSQL</text>
+          <circle class="node" cx="410" cy="240" r="12"/><text x="410" y="270" text-anchor="middle">인덱스</text>
+          <circle class="node" cx="400" cy="60" r="12"/><text x="400" y="42" text-anchor="middle">트랜잭션</text>
+          <circle class="node" cx="430" cy="150" r="12"/><text x="430" y="182" text-anchor="middle">샤딩</text>
+          <circle class="node-sel" cx="250" cy="150" r="16"/><text x="250" y="184" text-anchor="middle">데이터베이스</text>
+        </svg>
+      </div>
+      <div class="panel">
+        <div class="row"><strong>데이터베이스</strong><button class="btn small" data-cid="rec.button" data-act="calc">연관 추천</button></div>
+        <p class="status" data-cid="rec.status" aria-live="polite">내용이 바뀌었다. 자동으로 추천하지 않는다. 버튼을 누르면 계산한다.</p>
+        <div data-cid="rec.list" data-list hidden>
+          <div class="rec-row" data-cid="rec.row" data-cand="tx" tabindex="0"><span class="name">트랜잭션</span><span class="score">점수 0.74 (예시)</span><span class="rel">관계: 보장 방식 · 연관</span><p class="why">예시: ACID 같은 일관성 보장을 다루므로 데이터베이스 선택 기준과 이어진다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+          <div class="rec-row" data-cid="rec.row" data-cand="ix" tabindex="0"><span class="name">인덱스</span><span class="score">점수 0.71 (예시)</span><span class="rel">관계: 성능 수단 · 해결</span><p class="why">예시: 조회 속도를 올리는 수단이라 데이터베이스 설계 장과 이어진다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+          <div class="rec-row" data-cid="rec.row" data-cand="sh" tabindex="0"><span class="name">샤딩</span><span class="score">점수 0.69 (예시)</span><span class="rel">관계: 확장 방식 · 흐름</span><p class="why">예시: 저장소를 나누는 방식이라 NoSQL 장과 같이 읽힌다.</p><div class="acts"><button class="btn small" data-cid="rec.ignore" data-act="ignore">무시</button></div><span class="done-msg">연결됨 · 선 유지</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note" data-cid-skip>깜빡임 모양(예시): 연관 = 회색 점선, 해결 = 초록 점선, 흐름 = 파란 실선. 목록 항목은 올릴 때만 해당 간선이 깜빡인다.</p>
+  <p class="note" data-cid-skip>상태 규칙(예시): 자동 표시는 새 노드 생성 때 한 번. 내용 수정 뒤에는 연관 추천 버튼만 계산한다. 선택한 항목은 "연결됨"으로 남고 간선이 지도에 유지된다(사용자 말에 없는 표시 방식: 목업에서 정함). 무시한 항목은 목록에서 지운다(되돌리기 없음, 목업에서 정함). 계산 결과 캐시 규칙은 이 목업에서 정하지 않았다. 미정.</p>
+</section>
+
+<section id="search">
+  <h2>3 검색 (상자 · 방식 선택 · 후보 목록)</h2>
+  <p class="note">검색 상자(#searchDlg)는 지금처럼 화면 위에 뜬다. 방식은 제목만 / 내용 / 제목+내용 / 연관높은순. 후보를 고르면 지도가 그 노드로 옮겨지고 지식 패널이 열린다. 예시 검색어: 트랜잭션.</p>
+  <div class="pair">
+    <div class="pane">
+      <h3>전 <span class="tag">현재: Enter하면 첫 결과로 이동</span></h3>
+      <div class="spot" data-cid="search.box">
+        <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="text" data-cid="search.input" aria-label="지식 검색어" value="트랜잭션" placeholder="제목과 본문에서 검색"></label>
+      </div>
+      <div class="map-box with-panel" style="margin-top:10px" data-cid="search.map">
+        <svg viewBox="150 0 330 260" width="100%" role="img" aria-label="검색 전 지도">
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="70"/>
+          <circle class="node" cx="110" cy="70" r="12"/><text x="110" y="52" text-anchor="middle">RDBMS</text>
+          <circle class="node" cx="250" cy="150" r="12"/><text x="250" y="184" text-anchor="middle">데이터베이스</text>
+          <circle class="node-sel" cx="400" cy="60" r="12"/><text x="400" y="42" text-anchor="middle">트랜잭션</text>
+        </svg>
+        <div class="mini-panel" style="display:block" data-cid="search.panel"><strong>트랜잭션</strong><p class="note">지식 패널 열림(예시)</p></div>
+      </div>
+    </div>
+    <div class="pane" id="search-after">
+      <h3>후 <span class="tag after">방식 선택 + 후보 목록 · 고르면 이동</span></h3>
+      <div class="spot" data-cid="search.box">
+        <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="text" data-cid="search.input" aria-label="지식 검색어" value="트랜잭션" placeholder="제목과 본문에서 검색"></label>
+        <div class="methods" role="radiogroup" aria-label="검색 방식" data-cid="search.method">
+          <label><input type="radio" name="sm" value="title"> 제목만</label>
+          <label><input type="radio" name="sm" value="body"> 내용</label>
+          <label><input type="radio" name="sm" value="both" checked> 제목+내용</label>
+          <label><input type="radio" name="sm" value="vec"> 연관높은순</label>
+        </div>
+        <ul class="cands" data-cid="search.list">
+          <li><button type="button" data-node="tx" data-cid="search.item"><span class="t"><mark>트랜잭션</mark> 처리</span><span class="s">제목 1곳 · 본문 2곳 (예시)</span></button></li>
+          <li><button type="button" data-node="db" data-cid="search.item"><span class="t">데이터베이스</span><span class="s">본문: "…여러 <mark>트랜잭션</mark>을 한 단위로 묶어…" (예시)</span></button></li>
+          <li><button type="button" data-node="ix" data-cid="search.item"><span class="t">인덱스</span><span class="s">본문: "…<mark>트랜잭션</mark> 중에도 조회가…" (예시)</span></button></li>
+        </ul>
+      </div>
+      <div class="map-box with-panel" id="smMap" style="margin-top:10px" data-cid="search.map">
+        <svg viewBox="150 0 330 260" width="100%" id="smSvg" role="img" aria-label="검색 후 지도">
+          <line class="tier-map" x1="250" y1="150" x2="110" y2="70"/>
+          <circle class="node" cx="110" cy="70" r="12"/><text x="110" y="52" text-anchor="middle">RDBMS</text>
+          <circle class="node" cx="250" cy="150" r="12"/><text x="250" y="184" text-anchor="middle">데이터베이스</text>
+          <circle class="node" cx="400" cy="60" r="12"/><text x="400" y="42" text-anchor="middle">트랜잭션</text>
+        </svg>
+        <div class="mini-panel" data-cid="search.panel"><strong id="smTitle">트랜잭션</strong><p class="note">지식 패널 열림(예시)</p></div>
+      </div>
+      <p class="cap" data-cid-skip>후보를 누르면 위 지도가 그 노드로 옮겨지고 패널이 열린다. 누르기 전에는 패널이 닫혀 있다.</p>
+    </div>
+  </div>
+  <div class="pane" style="margin-top:16px" data-cid="search.vec">
+    <h3>연관높은순 선택 시 <span class="tag">검색어와 내용 벡터가 가까운 순 · 단어가 없어도 나온다</span></h3>
+    <ul class="cands">
+      <li><button type="button" data-cid="search.item"><span class="t">낙관적 잠금</span><span class="s">연관 0.87 · 단어 일치 없음 (예시)</span></button></li>
+      <li><button type="button" data-cid="search.item"><span class="t">트랜잭션 처리</span><span class="s">연관 0.92 · 제목 일치 (예시)</span></button></li>
+      <li><button type="button" data-cid="search.item"><span class="t">인덱스</span><span class="s">연관 0.74 · 단어 일치 없음 (예시)</span></button></li>
+    </ul>
+  </div>
+</section>
+
+<section id="tree">
+  <h2>3 트리 메뉴 머리줄 (검색 · 트리 접기 순서)</h2>
+  <p class="note">현재 DOM 순서는 접기 → 검색(app.jsx:2852, 2810). CSS는 펼친 상태에서 접기에 <code>order:1</code>을 줘 검색이 앞에 온다(app.css:188). 접은 상태는 세로(app.css:189). 실제 렌더 순서는 미검증.</p>
+  <div class="pair">
+    <div class="pane before">
+      <h3>전 <span class="tag">접은 상태: 접기 위, 검색 아래</span></h3>
+      <div class="tree-box" style="width:72px" data-cid="tree.head">
+        <div class="thead col">
+          <button class="ibtn" data-cid="tree.fold" aria-label="트리 메뉴 접기"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+          <button class="ibtn" data-cid="tree.search" aria-label="지식 검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="pane after">
+      <h3>후 <span class="tag after">검색 · 트리 접기 나란히</span></h3>
+      <div class="tree-box" style="width:200px" data-cid="tree.head">
+        <div class="thead row">
+          <button class="ibtn" data-cid="tree.search" aria-label="지식 검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+          <button class="ibtn" data-cid="tree.fold" aria-label="트리 메뉴 접기"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+        </div>
+      </div>
+      <p class="cap" data-cid-skip>접은 상태에서도 같은 순서로 나란히 둔다(가로 배치, 폭 확인 미검증).</p>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+(function () {
+  document.querySelectorAll('.rec-pane').forEach(function (pane) {
+    var map = pane.querySelector('.map-box');
+    var list = pane.querySelector('[data-list]');
+    var status = pane.querySelector('[data-cid="rec.status"]');
+    var calc = pane.querySelector('[data-act="calc"]');
+    var timer = null;
+    pane.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (b && b.getAttribute('data-act') === 'calc') {
+        status.textContent = '계산 중 · 후보 5개 고르는 중(예시)';
+        calc.disabled = true;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          status.textContent = '결과 3개 (예시) · 계산 결과는 캐시된다';
+          list.hidden = false;
+          calc.disabled = false;
+        }, 900);
+        return;
+      }
+      if (b && b.getAttribute('data-act') === 'ignore') {
+        b.closest('.rec-row').classList.add('gone');
+        return;
+      }
+      var row = e.target.closest('.rec-row');
+      if (row && !row.classList.contains('done')) {
+        row.classList.add('done');
+        map.querySelector('[data-cand="' + row.getAttribute('data-cand') + '"]').classList.add('kept');
+      }
+    });
+    pane.querySelectorAll('.rec-row').forEach(function (row) {
+      var cand = row.getAttribute('data-cand');
+      row.addEventListener('mouseenter', function () { map.setAttribute('data-hl', cand); });
+      row.addEventListener('mouseleave', function () { map.removeAttribute('data-hl'); });
+    });
+  });
+  var smBtns = document.querySelectorAll('#search-after .cands button');
+  var smMap = document.getElementById('smMap');
+  var smSvg = document.getElementById('smSvg');
+  var smTitle = document.getElementById('smTitle');
+  var views = { tx: '150 0 330 260', db: '120 60 330 260', ix: '120 60 330 260' };
+  var names = { tx: '트랜잭션', db: '데이터베이스', ix: '인덱스' };
+  smBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-node');
+      smSvg.setAttribute('viewBox', views[id]);
+      smTitle.textContent = names[id];
+      smMap.classList.add('picked');
+    });
+  });
+})();
+</script>
+<script data-cid-inspect>
+(() => {
+  const host = document.createElement('div');
+  host.setAttribute('data-inspect', '');
+  host.style.cssText = 'all:initial;pointer-events:auto';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+*{box-sizing:border-box;font:12px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;color:#eee}
+.bar{position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;gap:6px}
+button{background:#222;border:1px solid #888;border-radius:6px;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#0b57d0;border-color:#0b57d0}
+.tip,.panel{position:fixed;z-index:2147483647;background:#111;border:1px solid #888;border-radius:8px;padding:8px 10px}
+.tip{display:none;pointer-events:none;max-width:420px}
+.panel{display:none;right:12px;bottom:56px;width:340px;max-height:70vh;overflow:auto}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.color{border-top:1px solid #444;padding:6px 0}
+.chip{padding:1px 6px;margin:2px 4px 0 0}
+.box{position:fixed;z-index:2147483646;border:2px solid #ff2d95;pointer-events:none}
+.id{font-weight:700}
+</style><div class="panel"></div><div class="tip"></div><div class="marks"></div><div class="bar"><button data-a="inspect" aria-pressed="false">검사 모드</button><button data-a="colors" aria-pressed="false">색 목록</button></div>`;
+  const [tip, panel, marks] = ['.tip', '.panel', '.marks'].map((s) => root.querySelector(s));
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  root.append(probe);
+  const block = document.createElement('style');
+  block.textContent = 'body *:not([data-inspect]){pointer-events:none!important}';
+
+  let on = false;
+  let open = false;
+  let copied = '';
+  let timer = 0;
+  let unmark = 0;
+
+  const h = (tag, cls, ...kids) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    e.append(...kids);
+    return e;
+  };
+  const swatch = (color) => {
+    const s = h('span', 'sw');
+    s.style.background = color.split(' (')[0];
+    return s;
+  };
+  const hex = (css) => {
+    const m = css.match(/^rgba?\(([^)]+)\)/);
+    if (!m) return css;
+    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (a === 0) return null;
+    const code = `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    return a < 1 ? `${code} (불투명도 ${Math.round(a * 100)}%)` : code;
+  };
+  const varNames = () => {
+    const names = new Set([...document.documentElement.style].filter((p) => p.startsWith('--')));
+    const walk = (rules) => {
+      for (const r of rules) {
+        for (const p of r.style || []) if (p.startsWith('--')) names.add(p);
+        if (r.cssRules) walk(r.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      let rules = [];
+      try { rules = sheet.cssRules; } catch { rules = []; }
+      walk(rules);
+    }
+    return [...names];
+  };
+  const varsFor = (el, color, names) => {
+    const style = getComputedStyle(el);
+    return names.filter((n) => {
+      const v = style.getPropertyValue(n).trim();
+      if (!v || !CSS.supports('color', v)) return false;
+      probe.style.color = v;
+      return hex(getComputedStyle(probe).color) === color;
+    });
+  };
+  const colorsOf = (el) => {
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+    const s = getComputedStyle(el);
+    const out = [];
+    const add = (role, css) => {
+      const color = css !== 'none' && hex(css);
+      if (color) out.push({ role, color, el });
+    };
+    if (el instanceof SVGElement) {
+      if (el instanceof SVGTextContentElement) add('글자', s.fill);
+      else if (el instanceof SVGGeometryElement) {
+        if (el.tagName !== 'line') add('배경', s.fill);
+        if (parseFloat(s.strokeWidth)) add('테두리', s.stroke);
+      }
+      return out;
+    }
+    add('배경', s.backgroundColor);
+    if (s.backgroundImage !== 'none') out.push({ role: '배경', color: '그라데이션·이미지', el });
+    if (el.matches('input,textarea,select') || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) add('글자', s.color);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(s[`border${side}Width`]) && s[`border${side}Style`] !== 'none') add('테두리', s[`border${side}Color`]);
+    }
+    return out;
+  };
+  const backgroundOf = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      const color = s.backgroundImage !== 'none' ? '그라데이션·이미지' : hex(s.backgroundColor);
+      if (color) return { role: '배경', color, el: e, note: e === el ? '' : ' · 상위에서 비침' };
+    }
+    return null;
+  };
+  const named = (name) => [...document.querySelectorAll(`[data-cid="${CSS.escape(name)}"]`)];
+
+  const show = (el, event) => {
+    const cid = el.closest('[data-cid]');
+    const target = cid || el;
+    const own = cid ? [cid, ...cid.querySelectorAll('*')].filter((e) => e.closest('[data-cid]') === cid) : [el];
+    const colors = own.flatMap(colorsOf);
+    const svg = target instanceof SVGElement;
+    const rows = [
+      ...(svg ? colors.filter((c) => c.role === '배경') : [backgroundOf(target)].filter(Boolean)),
+      ...colors.filter((c) => c.role === '글자'),
+      ...(svg ? colors : colorsOf(target)).filter((c) => c.role === '테두리'),
+    ].filter((c, i, list) => list.findIndex((d) => d.role === c.role && d.color === c.color) === i);
+    const path = [];
+    for (let e = cid; e; e = e.parentElement?.closest('[data-cid]')) path.unshift(e.dataset.cid);
+    const same = cid ? named(cid.dataset.cid) : [];
+    const title = (path.join(' > ') || 'ID 없음') + (same.length > 1 ? ` (${same.indexOf(cid) + 1}/${same.length}번째)` : '');
+    const names = varNames();
+    const lines = rows.map((c) => {
+      const vars = varsFor(c.el, c.color, names);
+      return { color: c.color, text: `${c.role} ${c.color}${vars.length ? ` (${vars.join(', ')})` : ''}${c.note || ''}` };
+    });
+    copied = [cid ? cid.dataset.cid : 'ID 없음', ...lines.map((l) => l.text)].join(' | ');
+    tip.replaceChildren(h('div', 'id', title), ...lines.map((l) => h('div', '', swatch(l.color), l.text)));
+    if (event.altKey) tip.append(h('div', '', '마우스를 올린 상태의 색'));
+    tip.style.display = 'block';
+    const x = event.clientX + 14;
+    const y = event.clientY + 14;
+    tip.style.left = `${Math.max(4, x + tip.offsetWidth > innerWidth ? event.clientX - tip.offsetWidth - 14 : x)}px`;
+    tip.style.top = `${Math.max(4, y + tip.offsetHeight > innerHeight ? event.clientY - tip.offsetHeight - 14 : y)}px`;
+  };
+
+  const mount = () => {
+    const parent = document.querySelector('dialog:modal') || document.body;
+    if (host.parentNode !== parent) parent.append(host);
+  };
+  const draw = () => {
+    mount();
+    if (!open) return;
+    const names = varNames();
+    const found = new Map();
+    const elements = [document.documentElement, document.body, ...document.body.querySelectorAll('*')]
+      .filter((e) => e !== host && !e.closest('[data-cid-skip]'));
+    for (const el of elements) {
+      for (const { role, color } of colorsOf(el)) {
+        if (!found.has(color)) found.set(color, { vars: varsFor(el, color, names), roles: new Map() });
+        const { roles } = found.get(color);
+        if (!roles.has(role)) roles.set(role, new Set());
+        roles.get(role).add(el.closest('[data-cid]')?.dataset.cid || '');
+      }
+    }
+    const top = panel.scrollTop;
+    panel.replaceChildren(h('div', 'id', '색 목록 (지금 보이는 화면)'));
+    for (const [color, { vars, roles }] of [...found].sort((a, b) => a[0].localeCompare(b[0]))) {
+      const item = h('div', 'color', h('div', 'id', swatch(color), `${color}${vars.length ? ` (${vars.join(', ')})` : ''}`));
+      for (const [role, ids] of roles) {
+        item.append(h('div', '', `${role}: `, ...[...ids].map((id) => {
+          if (!id) return h('span', 'chip', 'ID 없음');
+          const b = h('button', 'chip', id);
+          b.dataset.mark = id;
+          return b;
+        })));
+      }
+      panel.append(item);
+    }
+    panel.scrollTop = top;
+  };
+  const schedule = () => {
+    if (!timer) timer = setTimeout(() => { timer = 0; draw(); }, 300);
+  };
+  const mark = (name) => {
+    clearTimeout(unmark);
+    const list = named(name).filter((e) => e.checkVisibility());
+    list[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    marks.replaceChildren(...list.map((el) => {
+      const r = el.getBoundingClientRect();
+      const box = h('div', 'box');
+      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      return box;
+    }));
+    unmark = setTimeout(() => marks.replaceChildren(), 2000);
+  };
+
+  const sync = (alt) => { block.disabled = !on || alt; };
+  const inside = (e) => e.composedPath().includes(host);
+  const hit = (e) => {
+    if (e.altKey) return e.target;
+    block.disabled = true;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    block.disabled = false;
+    return el;
+  };
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.mark) mark(b.dataset.mark);
+    if (b.dataset.a === 'inspect') {
+      on = !on;
+      b.setAttribute('aria-pressed', on);
+      tip.style.display = 'none';
+      sync(false);
+    }
+    if (b.dataset.a === 'colors') {
+      open = !open;
+      b.setAttribute('aria-pressed', open);
+      panel.style.display = open ? 'block' : 'none';
+      draw();
+    }
+  });
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  addEventListener('mousemove', (e) => {
+    if (!on) return;
+    sync(e.altKey);
+    const el = !inside(e) && hit(e);
+    if (el) show(el, e);
+    else tip.style.display = 'none';
+  }, true);
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+    addEventListener(type, (e) => {
+      if (!on || !e.isTrusted || e.altKey || inside(e) || (type === 'click' && !e.detail)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const el = type === 'click' && hit(e);
+      if (!el) return;
+      show(el, e);
+      const note = (text) => tip.prepend(h('div', '', text));
+      navigator.clipboard.writeText(copied).then(() => note('복사함'), () => note('복사 실패'));
+    }, true);
+  }
+  addEventListener('wheel', (e) => {
+    if (!on || e.altKey || inside(e)) return;
+    for (let el = hit(e); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      const y = el.scrollHeight > el.clientHeight && /auto|scroll/.test(s.overflowY);
+      const x = el.scrollWidth > el.clientWidth && /auto|scroll/.test(s.overflowX);
+      if (x || y) {
+        e.preventDefault();
+        el.scrollBy(e.deltaX, e.deltaY);
+        return;
+      }
+    }
+  }, { capture: true, passive: false });
+  addEventListener('keydown', (e) => { if (e.key === 'Alt') sync(true); }, true);
+  addEventListener('keyup', (e) => { if (e.key === 'Alt') sync(false); }, true);
+  addEventListener('blur', () => sync(false));
+  addEventListener('transitionend', schedule, true);
+
+  document.head.append(block);
+  sync(false);
+  mount();
+  new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+})();
+</script>
+</body>
+</html>

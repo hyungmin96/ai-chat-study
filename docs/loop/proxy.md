@@ -116,3 +116,5 @@
 - 2026-12-04 · implement · 해결 선 id·색, 상하위 새 색, 슬라이더 이름 미정 · kind 'solve', --solve #5fbf6a 점선 3 3, --tier #a6d96a→#d1b443, 라벨 '글자 크기'(#chatFs)
 - 2026-12-04 · implement · 열린 노드 선택 효과 범위 · .selected와 같은 grow 효과·제목 보이기·약점 점선 제외를 .viewed에도 적용, 접힌 공은 .ball.sel
 - 2026-12-04 · implement · 슬라이더 기본값(14px)에서 AI 답 크기 · 지금과 같은 13px 유지(값 −1px), 소제목·코드는 지금 13px 대비 비율(em)로 따라감
+- 2026-12-04 · review · 45 리뷰 FAIL 22건 전부 '테스트가 tdd 이후 바뀜' · 원인 tests/.DS_Store가 잠금 해시에 섞임(제외 해시=잠금 해시), tdd-lock --unlock로 갱신
+- 2026-12-04 · review · 46 리뷰 FAIL 14건(T120,T32~39,T47,T48,T54,T58,T75) · 회차 44와 같은 낡은 테스트라 보류로 마감

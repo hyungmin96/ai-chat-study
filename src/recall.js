@@ -10,6 +10,8 @@ const MODES = ['title', 'body', 'both', 'vec'];
 const hash = (s) => createHash('sha1').update(s).digest('hex');
 const pairOf = (a, b) => [a, b].sort().join('|');
 const cosine = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+const words = (s) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => [...w].length >= 2));
+const jaccard = (a, b) => { const all = new Set([...a, ...b]); return all.size ? [...a].filter((w) => b.has(w)).length / all.size : 0; };
 const count = (text, q) => { let n = 0; for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) n++; return n; };
 
 function open(dir, db) {
@@ -57,7 +59,7 @@ function open(dir, db) {
     return all;
   }));
 
-  const recommend = async (id) => {
+  const recommend = async (id, signal) => {
     const all = await refresh();
     const me = all.find((n) => n.id === id);
     if (!me || !vecs[id]) throw new Error('unknown node');
@@ -67,10 +69,14 @@ function open(dir, db) {
       || links.some((l) => (l.source === id && l.target === b) || (l.source === b && l.target === id));
     const open = (b) => b !== id && byId.has(b) && !joined(b) && !ignored.has(pairOf(id, b));
     if (!recs[id]) {
-      const cands = all.filter((n) => open(n.id) && vecs[n.id]).map((n) => ({ ...n, score: cosine(vecs[id].v, vecs[n.id].v) }))
-        .sort((a, b) => b.score - a.score).slice(0, PICK);
-      const picks = cands.length ? await ai.relate(me, cands) : [];
-      recs[id] = picks.map((p) => ({ ...p, score: cands.find((c) => c.id === p.id).score }));
+      const mine = words(`${me.title}\n${me.body}`);
+      const cands = all.filter((n) => open(n.id) && vecs[n.id]).map((n) => {
+        const cos = cosine(vecs[id].v, vecs[n.id].v), jac = jaccard(mine, words(`${n.title}\n${n.body}`));
+        return { ...n, cos, jac, score: 0.8 * cos + 0.2 * jac };
+      }).sort((a, b) => b.score - a.score).slice(0, PICK);
+      signal?.throwIfAborted();
+      const picks = cands.length ? await ai.relate(me, cands, signal) : [];
+      recs[id] = picks.map((p) => { const { score, cos, jac } = cands.find((c) => c.id === p.id); return { ...p, score, cos, jac }; });
       keep();
     }
     return recs[id].filter((r) => open(r.id)).map((r) => ({ ...r, title: byId.get(r.id).title }));

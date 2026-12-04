@@ -307,11 +307,13 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__node.mini :is(.lbl,.book){display:none}
 .faded .react-flow__node:not(.key) .lbl,.keyfaded .node .lbl,.keyfaded .gname,.keyfaded .ball .lbl{opacity:0;pointer-events:none}
 .faded .react-flow__node:is(:hover,.front,.selected,.viewed,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl,.keyfaded .ball.top .lbl{opacity:1}
-#layoutPanel{position:absolute;right:14px;top:44px;z-index:6;width:250px;max-height:calc(100% - 56px);overflow-y:auto;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
+#layoutPanel{position:absolute;right:14px;top:44px;z-index:20;width:250px;max-height:calc(100% - 56px);overflow-y:auto;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
 #layoutPanel label{display:grid;grid-template-columns:1fr auto;gap:2px}
 #layoutPanel input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+#layoutPanel .sw{display:flex;justify-content:space-between;align-items:center}
+#layoutPanel .sw input{width:auto}
 #layoutPanel small{color:var(--mute)}
-.sheet{position:absolute;right:14px;top:44px;z-index:6;width:230px;max-height:calc(100% - 52px);overflow:auto;display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:13px;-webkit-app-region:no-drag}
+.sheet{position:absolute;right:14px;top:44px;z-index:20;width:230px;max-height:calc(100% - 52px);overflow:auto;display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:13px;-webkit-app-region:no-drag}
 .sheet>:is(div,label){display:flex;flex:none;align-items:center;gap:10px;min-height:36px;padding:0 8px}
 .sheet input{margin:0;accent-color:var(--accent)}
 .sheet h5{margin:4px 8px 0;font-size:12px;font-weight:400;color:var(--mute)}
@@ -426,7 +428,9 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .cands .t{display:block}
 .cands .s{display:block;color:var(--mute);font-size:12px}
 .cands mark{background:#d1b44455;color:var(--ink);border-radius:3px;padding:0 1px}
-.recs{margin-top:16px;border-top:1px solid var(--divider);padding-top:10px}
+#recCard{position:absolute;right:14px;top:48px;z-index:19;width:280px;max-width:calc(100% - 28px);max-height:calc(100% - 60px);overflow-y:auto;padding:10px 12px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;-webkit-app-region:no-drag}
+.recBar{height:3px;margin-top:10px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent) 0 0/50% 100% no-repeat var(--divider);animation:recSlide 1.2s linear infinite}
+@keyframes recSlide{from{background-position:-50% 0}to{background-position:150% 0}}
 .recHead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .recHead .btn,.recRow .btn{min-height:28px;padding:0 10px;font-size:13px}
 .recStatus{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0}

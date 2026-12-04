@@ -13,7 +13,7 @@ FAIL
 - T36 PASS: 테스트 통과
 - T37 PASS: 테스트 통과
 - T38 PASS: 테스트 통과
-- T39 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/36-review.log)
+- T39 FAIL: 테스트 실패 또는 결과 없음
 - T40 PASS: 테스트 통과
 - T47 PASS: 테스트 통과
 - T48 PASS: 테스트 통과

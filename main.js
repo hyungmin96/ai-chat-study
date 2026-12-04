@@ -92,7 +92,13 @@ ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
 ipcMain.handle('find', (_e, text, mode) => recall.find(text, mode));
-ipcMain.handle('recommend', (_e, id) => recall.recommend(id));
+let recing = null;
+ipcMain.handle('recommend', async (_e, id) => {
+  recing?.abort();
+  const c = (recing = new AbortController());
+  try { return await recall.recommend(id, c.signal); } finally { if (recing === c) recing = null; }
+});
+ipcMain.handle('cancelRec', () => recing?.abort());
 ipcMain.handle('ignoreRec', (_e, a, b) => recall.ignore(a, b));
 ipcMain.handle('grade', (_e, entryId, result) => {
   db.grade(entryId, result);

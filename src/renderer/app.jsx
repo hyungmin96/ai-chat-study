@@ -1419,20 +1419,22 @@ function draftValue({ title, answer }) {
 }
 
 const REC_KINDS = Object.fromEntries(LINE_KINDS);
-function Recs({ id, auto, onHint, onChanged }) {
+function RecCard({ id, onHint, onChanged, onClose }) {
   const [list, setList] = useState(null);
   const [state, setState] = useState({ text: '' });
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    setBusy(true); setState({ text: '연관 지식을 찾는 중이에요' });
-    try {
-      const r = await api.recommend(id);
-      setList(r);
-      setState({ text: r.length ? `추천 ${r.length}개` : '추천할 지식이 없어요' });
-    } catch { setState({ text: '추천하지 못했어요. 잠시 뒤 다시 눌러 주세요.', err: true }); }
-    setBusy(false);
-  };
-  useEffect(() => { if (auto) run(); }, []);
+  const gone = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await api.recommend(id);
+        if (gone.current) return;
+        setList(r);
+        setState({ text: r.length ? '' : '추천할 지식이 없어요' });
+      } catch { if (!gone.current) setState({ text: '추천하지 못했어요. 잠시 뒤 다시 시도해 주세요.', err: true }); }
+    })();
+    return () => { gone.current = true; api.cancelRec(); onHint(null); };
+  }, []);
+  const busy = !list && !state.text;
   const join = async (r) => {
     if (r.done) return;
     try {
@@ -1445,18 +1447,19 @@ function Recs({ id, auto, onHint, onChanged }) {
   const [over, setOver] = useState(null);
   const lead = list?.find((r) => r.id === over && !r.done) || list?.find((r) => !r.done);
   useEffect(() => {
-    onHint(lead ? { from: id, to: lead.id, kind: lead.kind, name: lead.name, pick: () => join(lead) } : null);
+    if (!gone.current) onHint(lead ? { from: id, to: lead.id, kind: lead.kind, name: lead.name, pick: () => join(lead) } : null);
   }, [lead?.id, lead?.kind]);
-  useEffect(() => () => onHint(null), []);
   return (
-    <section className="recs" aria-label="연관 추천">
-      <div className="recHead"><strong>연관 추천</strong><button className="btn" id="recRun" disabled={busy} onClick={run}>연관 추천</button></div>
-      <p className={state.err ? 'recStatus err' : 'recStatus'} aria-live="polite">{state.text}</p>
+    <section id="recCard" aria-label="연관 추천">
+      <div className="recHead"><strong>연관 추천</strong>
+        {busy ? <button className="btn" onClick={onClose}>취소</button> : <button className="btn" onClick={onClose}>닫기</button>}</div>
+      {busy && <><div className="recBar" role="progressbar" aria-label="연관관계 추천 검색중" /><p className="recStatus">연관관계 추천 검색중..</p></>}
+      {state.text && <p className={state.err ? 'recStatus err' : 'recStatus'} aria-live="polite">{state.text}</p>}
       {list?.map((r) => (
         <div key={r.id} className={'recRow' + (r.done ? ' done' : '')} role="button" tabIndex={r.done ? -1 : 0} aria-disabled={r.done || undefined}
           onMouseEnter={() => setOver(r.id)} onMouseLeave={() => setOver(null)} onFocus={() => setOver(r.id)} onBlur={() => setOver(null)}
           onClick={() => join(r)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); join(r); } }}>
-          <span className="name">{r.title}</span><span className="score">점수 {r.score.toFixed(2)}</span>
+          <span className="name">{r.title}</span><span className="score">{r.score.toFixed(2)}{r.cos != null && ` (뜻 ${r.cos.toFixed(2)} · 단어 ${r.jac.toFixed(2)})`}</span>
           <span className="rel">관계: {[r.name, REC_KINDS[r.kind]].filter(Boolean).join(' · ')}</span>
           <p className="why">{r.why}</p>
           {r.done ? <span className="doneMsg">연결됨</span>
@@ -1467,12 +1470,11 @@ function Recs({ id, auto, onHint, onChanged }) {
   );
 }
 
-function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow, onHint }) {
+function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow, onBorn }) {
   const draft = isDraft(id);
   const typed = useRef({ title: '', answer: '' }), made = useRef(null), making = useRef(null), gone = useRef(false);
   const filled = () => !!(typed.current.title.trim() || typed.current.answer.trim());
   const [data, setData] = useState(null);
-  const [born, setBorn] = useState(null);
   const [status, setStatus] = useState({ text: '' });
   const [view, setView] = useState(null);
   const [, setTick] = useState(0);
@@ -1496,7 +1498,7 @@ function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWi
     const newId = await onCreate(draftValue(typed.current));
     const [entry] = await api.getTimeline(newId);
     made.current = { id: newId, entry: entry.id };
-    setBorn(newId);
+    onBorn?.(newId);
     return made.current;
   })().catch((err) => { making.current = null; throw err; }));
   const put = async (key, text) => {
@@ -1583,7 +1585,6 @@ function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWi
         {draft ? <ol className="tl"><li><RichField value="" ctx={ctx} save={(text) => put('answer', text)} saveNow={(text) => putNow('answer', text)} /></li></ol> : (<>
           {data?.entries[0] && <ol className="tl"><li key={data.entries[0].id}><PanelEntry e={data.entries[0]} ctx={ctx} /></li></ol>}
         </>)}
-        {onHint && (draft ? born : id) && <Recs key={draft ? born : id} id={draft ? born : id} auto={draft} onHint={onHint} onChanged={onChanged} />}
       </div>
       {far && !folded && <button className="x ptop" id={float ? undefined : 'panelTop'} aria-label="맨 위로" title="맨 위로" onClick={toTop}>{UP}</button>}
       {!folded && <Bubble view={view} ctx={ctx} />}
@@ -1741,7 +1742,7 @@ function App() {
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
   const [panelFolded, setPanelFolded] = useState(false);
-  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setWins([]); setReady(false); setAim(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setWins([]); setReady(false); setAim(null); setRec(null); setRecFor(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -1863,6 +1864,16 @@ function App() {
   useEffect(() => { const on = () => flushSync(() => setWinW(window.innerWidth)); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   const [edgeSel, setEdgeSel] = useState(null);
   const [hint, setHint] = useState(null);
+  const [rec, setRec] = useState(null);
+  const [recFor, setRecFor] = useState(null);
+  const recSeq = useRef(0);
+  const [autoRec, setAutoRec] = useStored('autoRec', true);
+  const startRec = (id) => setRec({ id, n: ++recSeq.current });
+  useEffect(() => {
+    const has = (id) => map?.nodes.some((n) => n.id === id);
+    if (rec && !has(rec.id)) setRec(null);
+    if (recFor && !has(recFor)) setRecFor(null);
+  }, [map]);
   // 선이 아닌 곳을 누르면 선 고르기를 푼다(다른 곳의 Delete가 선을 지우지 않게)
   useEffect(() => {
     if (!edgeSel) return undefined;
@@ -2097,7 +2108,7 @@ function App() {
       const to = { mode: 'new', title: text.replace(/\s+/g, ' ').trim().slice(0, 10), children: [] };
       const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
       const kept = !!place;
-      if (kept) { spark(place); await load(); }
+      if (kept) { spark(place); await load(); if (autoRec && mapOpen && place.mode !== 'append') startRec(place.id); }
       swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: !kept }));
       loadRecent();
     } catch {
@@ -2953,7 +2964,7 @@ function App() {
             onFocus={(e) => { if (e.target.matches(':focus-visible')) setFocused(e.target.closest('.react-flow__node')?.dataset.id ?? null); }} onBlur={() => setFocused(null)}
             onPointerDownCapture={(e) => { const el = document.activeElement; if (e.target.closest('.react-flow__renderer') && (el?.tagName === 'TEXTAREA' || el?.isContentEditable)) el.blur(); }}>
             <ReactFlow nodes={marked} edges={[...rfEdges, ...algoEdges, ...recEdges]} nodesDraggable={!gliding} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodeOrigin={[0.5, 0.5]} connectionRadius={32} onNodesChange={onNodesChange} onNodeClick={(e, n) => clickNode(n.id, e)} onInit={() => { land(); setReady(true); }}
-              onNodeDoubleClick={(e, n) => { if (!hidden(n.id) && !e.target.closest('.g')) openPanel(n.id); }}
+              onNodeDoubleClick={(e, n) => { if (!hidden(n.id) && !e.target.closest('.g')) { openPanel(n.id); setRecFor(n.id); } }}
               /* 바탕 왼쪽·휠 버튼 끌기는 이동, 오른쪽 끌기는 여러 노드 고르기(boxDown) */
               panOnDrag={[0, 1]} selectNodesOnDrag={false} elevateNodesOnSelect={false}
               nodeDragThreshold={4}
@@ -2968,7 +2979,7 @@ function App() {
               onNodeContextMenu={(e, n) => menuAt(e, { node: n.id })}
               onEdgeContextMenu={(e, edge) => { if (edge.className?.startsWith('link')) menuAt(e, { link: edge }); else e.preventDefault(); }}
               selectionKeyCode={null} multiSelectionKeyCode={null} deleteKeyCode={null}
-              onPaneClick={() => { setFind(''); setPicked([]); setTreeSel([]); }}
+              onPaneClick={() => { setFind(''); setPicked([]); setTreeSel([]); setRecFor(null); }}
               onEdgeClick={(_e, edge) => (edge.data.rec ? edge.data.rec() : pickEdge(edge))}
               minZoom={MIN_ZOOM} maxZoom={2} proOptions={{ hideAttribution: true }}>
               <Scale target={mapRef} fade={titleZoom} keyFade={keyZoom} /><Covered />
@@ -3001,6 +3012,7 @@ function App() {
             )}
             <div className="bar" id="mapbar">
               {narrow && searchBtn}
+              {recFor && <button className="btn" onClick={() => startRec(recFor)}>연관추천</button>}
               {map && <button className="ib" id="layoutBtn" aria-label="간격·글자 설정" data-tip="간격·글자 설정" aria-expanded={tuning} disabled={live}
                 onClick={() => { setSheet(null); setTuning(!tuning); }}>{GEAR}</button>}
               {map && [['filter', '필터', FILTER], ['legend', '범례', LEGEND]].map(([key, text, ic]) => <button key={key} className={key === 'filter' && filtered ? 'ib narrowed' : 'ib'} id={`${key}Btn`} aria-label={text} data-tip={text}
@@ -3025,6 +3037,7 @@ function App() {
             )}
             {tuning && map && !live && (
               <div id="layoutPanel">
+                <label className="sw">노드 생성 시 연관 추천<input type="checkbox" role="switch" checked={autoRec} onChange={(e) => setAutoRec(e.target.checked)} /></label>
                 <Slide id="repel" text="척력 (Repel force)" unit="%" min="60" max="180" step="10" value={repel} onDone={(v) => relayout(v, linkDist)} />
                 <Slide id="dist" text="링크 거리 (Link distance)" min="120" max="420" step="10" value={linkDist} onDone={(v) => relayout(repel, v)} />
                 <small>두 값은 손을 떼면 한 번 다시 배치해요. 링크 거리는 직접 만든 선에만 적용돼요.</small>
@@ -3068,13 +3081,14 @@ function App() {
                   {run.fail && <span className="err" role="alert">{ERR_GRADE}</span>}
                 </div>);
             })()}
+            {rec && <RecCard key={rec.n} id={rec.id} onHint={setHint} onChanged={load} onClose={() => setRec(null)} />}
             {box && <div className="marquee" style={{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }} />}
           </section>
         </>)}
         {paired && <Divider id="d4" label="지도와 지식 패널 폭 조절" dir={-1} width={() => cols.panel} onWidth={widenPanel} />}
         {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
           onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
-          onSaved={() => say('저장했어요')} onHint={setHint} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
+          onSaved={() => say('저장했어요')} onBorn={(id) => { if (autoRec) startRec(id); }} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
         {mapOpen && wins.map((w) => <FloatWin key={w.id} id={w.id} at={w.at} z={w.z} map={map} onFront={() => { if (w.z !== zTop.current) raise(w.id); }}
           onDock={() => dock(w.id)} onWiki={goWikiFloat} onClose={() => closeWin(w.id)} onChanged={load} onSaved={() => say('저장했어요')} />)}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}

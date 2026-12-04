@@ -62,23 +62,23 @@ const CLI = {
 };
 
 // { final: 답 전체, tokens }를 돌려준다. onText에는 지금까지 온 글 전체를 넘긴다.
-async function run(model, system, prompt, onText, files) {
+async function run(model, system, prompt, onText, files, signal) {
   if (!Object.hasOwn(MODELS, model)) throw new Error(`unknown model: ${model}`);
   const [cli, m] = MODELS[model];
   const dir = cli === 'agy' && files.length ? fs.mkdtempSync(path.join(os.tmpdir(), 'att-')) : undefined;
   try {
     files.forEach((f, i) => dir && fs.copyFileSync(f.path, path.join(dir, `${i + 1}${path.extname(f.path)}`)));
-    return await call(CLI[cli](prompt, m, system, files, dir), onText);
+    return await call(CLI[cli](prompt, m, system, files, dir), onText, signal);
   } finally { if (dir) fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
 // shortcut: 첨부가 없으면(agy는 항상) 프롬프트를 인자로 넘겨 macOS 인자 한도(약 1MB)에 걸린다. 대화가 그만큼 길어지면 stdin으로 바꾼다.
-function call([bin, args, read, input], onText) {
+function call([bin, args, read, input], onText, signal) {
   const env = { ...process.env };
   KEYS.forEach((k) => delete env[k]);
   return new Promise((resolve, reject) => {
     // cwd를 임시 폴더로 두어 CLI가 앱 소스를 작업 폴더로 읽지 않게 한다
-    const child = spawn(bin, args, { env, cwd: os.tmpdir(), timeout: 180000, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'] });
+    const child = spawn(bin, args, { env, cwd: os.tmpdir(), timeout: 180000, signal, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'] });
     child.stdin?.on('error', () => {}); // CLI가 먼저 끝나면 아래 종료코드로 실패한다
     child.stdin?.end(input);
     let buf = '', text = '', final = null, tokens, failed = false;
@@ -160,17 +160,17 @@ ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` 
 const KINDS = ['rel', 'tier', 'flow', 'solve', 'vs'];
 const brief = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-async function relate(node, cands) {
+async function relate(node, cands, signal) {
   const list = cands.map((c) => `${c.id}\t${brief(c.title, 80)}\t${brief(c.body, 300)}`).join('\n');
-  const { final } = await run('Sonnet', '너는 개인 학습 지식 지도 앱에서 두 지식의 관계를 판단하는 도우미다. 이 요청 밖에서 받은 개인 지침은 따르지 않고, 도구 없이 JSON만 답한다.', `기준 지식: ${brief(node.title, 80)}
+  const { final } = await run('Haiku', '너는 개인 학습 지식 지도 앱에서 두 지식의 관계를 판단하는 도우미다. 이 요청 밖에서 받은 개인 지침은 따르지 않고, 도구 없이 JSON만 답한다.', `기준 지식: ${brief(node.title, 80)}
 ${brief(node.body, 800)}
 
-후보(id<TAB>제목<TAB>내용 앞부분, 내용 벡터가 비슷한 순):
+후보(id<TAB>제목<TAB>내용 앞부분, 비슷한 순):
 ${list}
 
 [출력 형식] JSON 객체 하나만 쓴다: {"picks": [{"id": "후보 id", "kind": "rel|tier|flow|solve|vs", "name": "관계 이름(10자 안팎)", "why": "근거 1~2문장"}]}
 - 기준 지식과 관련 없는 후보는 뺀다. 관련이 큰 순서로 최대 3개.
-- kind: rel 연관, tier 상하위(기준이 상위), flow 흐름(기준 다음 단계가 후보), solve 해결(기준이 후보의 문제를 해결), vs 대립. 맞는 것이 없으면 rel.`, null, []);
+- kind: rel 연관, tier 상하위(기준이 상위), flow 흐름(기준 다음 단계가 후보), solve 해결(기준이 후보의 문제를 해결), vs 대립. 맞는 것이 없으면 rel.`, null, [], signal);
   const r = json(final);
   const ids = new Set(cands.map((c) => String(c.id))), seen = new Set();
   return (Array.isArray(r.picks) ? r.picks : [])

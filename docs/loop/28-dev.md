@@ -6,7 +6,7 @@
 |---|---|---|
 | `ERR_MOVE` 정의가 없어 `#reparentForm`을 그릴 때 렌더러가 죽는다 | `node /tmp/errmove.JJUoqw/repro.mjs`(임시 APP_DB·userData) → `form: 0 rootChildren: 0 pageerror: ["ERR_MOVE is not defined"]`. `git log -S'ERR_MOVE' -p -- src` → `7f5f609`에서 정의 줄 삭제 | 채택 |
 | 우클릭 메뉴 항목이 비활성이거나 이름·선택자가 바뀌어 창이 열리지 않는다 | 같은 재현 → `menu item: 연관 바꾸기 enabled: true`, 클릭 직후 pageerror 발생 | 기각 |
-| T115는 린트 '단언 없음' 오탐일 뿐이다 | `27-review.log` → `not ok 52 - T115`, `locator('#reparentForm')` 대기 TimeoutError | 기각 |
+| T115는 린트 '단언 없음' 오탐일 뿐이다 | `not ok 52 - T115`, `locator('#reparentForm')` 대기 TimeoutError | 기각 |
 
 - 수정 후 같은 재현: `form: 1 rootChildren: 1 pageerror: []`, `새 상위`를 골라 `바꾸기` 후 창 닫힘, pageerror 없음
 ## 남은 문제

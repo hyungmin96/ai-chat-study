@@ -123,3 +123,5 @@
 - 2026-12-04 · implement · 47 항목4 임베딩 모델 미지정 · Xenova/multilingual-e5-small(q8, 384차원, 다국어) + @huggingface/transformers 4.3.2
 - 2026-12-04 · implement · 47 항목8 Enter 동작 미지정 · 기존 Enter(첫 결과로 이동·지식 창) 유지, 후보 누르기만 지식 패널
 - 2026-12-04 · implement · 47 항목4 테스트(FAKE_CLI_DIR) 중 모델 내려받기 · FAKE_CLI_DIR가 있으면 원격 모델 금지(allowRemoteModels=false)
+- 2026-12-04 · implement · 43 항목4 "패널"이 고정 패널인지 플로팅 작은 창인지 · 지금 앱대로 더블클릭=플로팅 작은 창 유지, 카드·설정 패널을 z-index 19로 작은 창 위에 · 테스트 불일치 T136 T137 T139 T140 T141 T143
+- 2026-12-04 · implement · 43 항목2 이전 회차 캐시(recall.json recs에 cos·jac 없음) · 점수만 표시(구성 생략), 캐시는 노드 내용이 바뀔 때 다시 계산

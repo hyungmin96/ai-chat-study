@@ -1,4 +1,4 @@
-# 화면 구성 (구현 기준, 회차 42)
+# 화면 구성 (구현 기준, 회차 43)
 ## 흐름
 ```mermaid
 flowchart LR
@@ -109,6 +109,11 @@ flowchart LR
 | 필터(아이콘, 이름 "필터") / `#filterBtn`(`.narrowed`) → `#filter` | 지도 오른쪽 위 창, 다른 버튼과 같은 색이고 좁혀 보는 동안만 주황. `간선 종류`(네 종류)·`노드`(개념 노드) 체크박스 다중, `전체 보기`(고른 것이 없으면 비활성). 맞지 않는 점·선·원은 불투명도 .13. 종류만 고르면 그 선이 닿는 점만 진하게, 개념 노드는 개념 점과 개념끼리의 선만. 범례·필터·설정 창은 하나만, 버튼 다시 누르기·Esc·지도 닫기로 닫힘. 선택은 지도를 닫아도 유지(재시작하면 초기화) | `setSheet`, `setShow`, `fits` | 저장 안 함 | 개선 35 | - | map.filter-open, map.filter, map.filter-item, map.filter-clear |
 | 범례(아이콘, 이름 "범례") / `#legendBtn` → `#legend` | 선 네 종류의 모양·이름(보기만)과 `흐름 움직임` 스위치. 버튼은 다른 버튼과 같은 색 | `setSheet`, `setFlowMotion` | localStorage `flowMotion` | 개선 35 | - | map.legend-open, map.legend, map.legend-item |
 | 설정 패널 / `#layoutPanel` | 슬라이더 5개와 `지금 배율로`· `군집 정리`·`기본값`. Esc·버튼 다시 누르기·지도 닫기·패널과 버튼 밖 누르기로 닫힘 | `setTuning` | 저장 안 함 | 개선 29-3 | - | map.layout-panel |
+| 노드 생성 시 연관 추천 / `#layoutPanel .sw [role=switch]` | 설정 패널 맨 위 스위치, 기본 켜짐. 켜져 있으면 지도에서 만든 노드(첫 생성 때)와 지도가 열린 동안 채팅 답으로 생긴 노드(new·branch)의 연관 추천 카드를 자동으로 연다. 지도가 닫혀 있으면 시작 안 함 | `setAutoRec`, `startRec` | localStorage `autoRec` | 개선 43-1 | 연관 추천 카드 | - |
+| 연관추천 / `#mapbar` 안 버튼(`연관추천`) | 노드를 더블클릭하면(작은 창도 열림) 보이고, 마지막으로 더블클릭한 노드 기준으로 추천 카드를 연다. 지도 빈 곳 클릭·그 노드 삭제·지도 닫기로 사라짐 | `setRecFor`, `startRec` | 없음 | 개선 43-4 | 연관 추천 카드 | - |
+| 연관 추천 카드 / `#recCard` | `#map` 안 오른쪽 위(right 14px·top 48px, z-index 19로 작은 창 위). 한 번에 한 노드분, 새 추천이면 진행 중 작업을 취소하고 바꿈. 계산 중: 진행 바(`.recBar[role=progressbar]`)·`연관관계 추천 검색중..`·[취소](Haiku CLI 프로세스 종료, 결과 안 띄움, 다시 누를 때까지 안 띄움, 임베딩은 저장). 끝나면 [닫기]. 0건 `추천할 지식이 없어요`, 실패 `추천하지 못했어요. 잠시 뒤 다시 시도해 주세요.`. 노드 삭제·지도 닫기로 사라짐. 계산: 임베딩 코사인·키워드 Jaccard(제목+내용 소문자, 글자·숫자 아닌 문자로 나눈 2자 이상 낱말)를 0.8·0.2로 합한 상위 5개 → claude Haiku가 최대 3개 | `RecCard`, `api.recommend`/`api.cancelRec` → `recall.recommend(id, signal)` → `ai.relate` | userData `recall.json`·`models/` | 개선 43-2·3·5·6 | - | - |
+| 추천 항목 / `.recRow`(`role=button`) | `#recCard` 안. 제목·`.score` `0.82 (뜻 0.85 · 단어 0.70)`·`관계: 이름 · 종류`·근거. 올리거나 초점이 가면 지도에서 두 노드 사이에 그 관계 모양의 추천 간선(`.react-flow__edge.rec`)이 1.2s 주기로 깜빡임, 그 밖에는 1순위(아직 안 이은 첫 항목) 간선이 깜빡임. 항목·추천 간선을 누르면 그 관계로 이음(이름도, ⌘Z 가능)·`연결됨`으로 남음. 상하위 순환이면 `순환이 되는 상하위 선은 만들 수 없어` | `join` → `api.batch(link, nameLink)`, `onHint` → `recEdges` | links | 개선 42-6 | - | rec.row |
+| 무시 / `.recRow .acts .btn` | 목록에서 지우고 그 쌍은 다시 추천하지 않음(되돌리기 없음) | `drop` → `api.ignoreRec` | recall.json `ignored` | 개선 42-6·43-6 | - | rec.ignore |
 | 척력 (Repel force) / `#repel` | 60~180%(10 단위, 기본 100). 손을 떼면 한 번 다시 배치(중심 기준으로 비율만큼 벌린 뒤 직접 선·가지 선 당김과 점 최소 간격을 60회 반복), 약 450ms 애니메이션(`prefers-reduced-motion`이면 즉시), 위치 저장, ⌘Z 한 번으로 위치·값 복원. 안내 `척력에 맞춰 다시 배치했어요 · ⌘Z로 되돌리기` | `Slide` → `relayout` → `respread`, `savePlaces` → `api.batch` | localStorage `repel`, looks(x, y) | 개선 29-3 | - | map.repel |
 | 링크 거리 (Link distance) / `#dist` | 120~420(10 단위, 기본 180). 직접 선·가지 선에만 적용. 동작은 척력과 같고 안내는 `링크 거리에 맞춰 …` | `Slide` → `relayout` | localStorage `linkDistance`, looks(x, y) | 개선 29-3 | - | map.link-distance |
 | 글자가 보이는 배율 / `#fade` | 10~150%(5 단위, 기본 70). 움직이는 동안 바로 적용 | `Slide` → `setTitleZoom` | localStorage `titleZoom` | 개선 29-1·3 | - | map.title-zoom |
@@ -151,9 +156,6 @@ flowchart LR
 | 답 / `.panel .ProseMirror`(이름 "답") | 서식이 보이는 채로 입력(마크다운 저장, 밑줄은 `<u>`). `#`~`###`·`-`·`*`·`1.` + 공백, `**굵게**`. svg 도식은 그림(삭제만), 이미지는 https와 저장 폴더의 `_images/`만. `[[제목]]`은 글자 그대로 저장. 링크는 ⌘/Ctrl+클릭. 고치면 내용이 달라질 답은 읽기만(안내 문구) | `RichField`, `openEditor`(editor.js) → `api.editEntry` | edits | 개선 27-7 | - | panel.entry |
 | 서식 메뉴 / `.bubble button`(`role=toolbar`, 이름 "서식") | 답에서 글을 고르면 위에 뜸(제목·질문 제외). 굵게·기울임·밑줄·취소선·제목·글머리 목록·번호 목록·코드(`data-tool`, 적용 상태 `aria-pressed`), 링크 추가(주소 입력, `http`·`https`만)·링크 삭제. Esc·선택 해제·스크롤로 닫힘 | `Bubble`, `runTool`·`activeTools`·`linkAt`·`setLink`(editor.js) | edits | 개선 27-10 | - | - |
 | 지식 링크 / `.wl[data-wl]` | 답의 `[[제목]]`(코드 안 제외)을 누르면 패널이 그 지식으로(같은 제목이면 먼저 만든 것). 없으면 알림. 지도에 선은 안 만듦 | `wikiProps`, `goWiki` | - | 개선 27-16 | 지식 패널 | - |
-| 연관 추천 / `.recs`(이름 "연관 추천"), `#recRun` | 본문 아래. 새 노드(`.panel.draft`)가 처음 생성되면 한 번 자동 계산, 그 밖(기존 노드 열기·내용 수정 뒤)은 `연관 추천` 버튼을 눌러야 계산. 계산: 앱 안 임베딩(`Xenova/multilingual-e5-small`, 첫 사용 때 내려받음)으로 코사인 상위 5개(자기·이미 이은 지식·상하위·무시한 쌍 제외) → Sonnet(구독 CLI)이 관련 없는 것 제외·순서·근거·관계 종류 정해 최대 3개. 결과는 캐시하고 본문이 바뀐 노드만 다시 계산. 안내(`.recStatus`): `연관 지식을 찾는 중이에요`·`추천 n개`·`추천할 지식이 없어요`·`추천하지 못했어요. 잠시 뒤 다시 눌러 주세요.` | `Recs`, `api.recommend` → `recall.recommend` → `ai.relate` | userData `recall.json`·`models/` | 개선 42-4·5 | - | rec.button, rec.status, rec.list |
-| 추천 항목 / `.recRow`(`role=button`) | 제목·`점수 0.74`·`관계: 이름 · 종류`·근거. 올리거나 초점이 가면 지도에서 두 노드 사이에 그 관계 모양의 추천 간선(`.react-flow__edge.rec`)이 1.2s 주기로 깜빡임, 그 밖에는 1순위(아직 안 이은 첫 항목) 간선이 깜빡임. 항목·추천 간선을 누르면 그 관계로 이음(이름도, ⌘Z 가능)·`연결됨`으로 남음. 상하위 순환이면 `순환이 되는 상하위 선은 만들 수 없어` | `join` → `api.batch(link, nameLink)`, `onHint` → `recEdges` | links | 개선 42-6 | - | rec.row |
-| 무시 / `.recRow .acts .btn` | 목록에서 지우고 그 쌍은 다시 추천하지 않음(되돌리기 없음) | `drop` → `api.ignoreRec` | recall.json `ignored` | 개선 42-6 | - | rec.ignore |
 | 앱 종료 중 저장 | 쓰던 글을 저장하고 닫음. 실패하면 닫기를 막음 | `beforeunload` → `api.saveNow` | nodes.title, edits | 개선 27-7 | - | - |
 
 ## 플로팅 지식 창 (진입: 지도·트리 노드 더블클릭, Enter. 개선 38-1)

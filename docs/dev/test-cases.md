@@ -1,7 +1,7 @@
 # 테스트 케이스
 
 근거: docs/spec.md(승인 2026-11-26), docs/pm/brief.html(확정 시안 C), docs/dev/tdd-candidates.md(사용자 선택: 채택 31, 제외 5).
-실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs tests/e2e/round18-pane.test.mjs`
+실행: `node --test --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs tests/e2e/round18-pane.test.mjs tests/e2e/round43.test.mjs`
 
 seam: 화면은 Playwright `_electron`(`playwright` 라이브러리 + `node:test`), AI는 `CLAUDE_BIN`(가짜 CLI `tests/fixtures/fake-claude.mjs`), 저장소는 `APP_DB`(sqlite3 CLI로 조회). 공용 도우미 `tests/e2e/helpers.mjs`.
 
@@ -117,6 +117,42 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 선택자(항목 22~27): `#reviewStart` `#reviewChoose`(버튼 `5개`·`10개`·`전부 n개`, 마지막에 고른 값 `aria-pressed`) `#review`(`이어서`·`끝내기`·`닫기`) `.react-flow__node.cur`, 지식 창 `#reviewNext` `#titleRow`.
 
 선택자(항목 28~34, graph-view로 갱신): `.node`(`.lbl`·`.keep`·`.hid`) `.react-flow__handle[data-handleid="r"]` `.react-flow__edge.link`(`.strong`) `#localView`.
+
+## 개선 회차 43
+근거: docs/analyst/approved.md `## 개선 회차 43` 항목 1~6과 `결정`. 승인 목업 없음. 실행: `node --test --test-force-exit tests/e2e/round43.test.mjs`(임시 APP_DB·`--user-data-dir`, `CLAUDE_BIN`=`tests/fixtures/fake-claude-slow.mjs`). 임베딩 모델은 `os.tmpdir()/ai-chat-study-e5`에 없으면 테스트가 한 번 내려받고, 임시 폴더의 `models`로 링크한다(앱은 `FAKE_CLI_DIR`이 있으면 원격 모델을 받지 않으므로).
+
+| ID | 기능 | 조건 | 시작 상태 | 조작·입력 | 기대 결과(관찰 가능한 값) | 확인(자동/눈) | 테스트 코드 |
+|---|---|---|---|---|---|---|---|
+| T130 | 지도 생성 자동 추천 | 항목1 | 지식 2개, 지도 열림 | 빈 곳 우클릭 → `#makeNode` → 제목·답 입력 → ⌘S | `#recCard`에 행 1개(`자바 배열 정렬`), relate 호출 1번·기준이 새 노드 (필수) | 자동 | tests/e2e/round43.test.mjs::T130 |
+| T131 | 채팅 생성 자동 추천·지도 닫힘 | 항목1·2, 결정 | 지식 2개, 지도 닫힘 | 질문 1 보내기 → 지도 열기 → 질문 2 보내기 | 지도 닫힘 질문은 relate 0번·지도 열어도 카드 0, 지도 열림 질문은 카드 행 1개, relate `--model haiku`, 채팅 답은 `sonnet` (필수) | 자동 | tests/e2e/round43.test.mjs::T131 |
+| T132 | 설정 끄기·값 기억 | 항목1 | 지식 2개, 새 프로필 | `#layoutBtn` → 스위치 `노드 생성 시 연관 추천` 끄기 → 새로고침 → 채팅·지도 생성 → 다시 켜기 → 새로고침 | 기본 켜짐, 새로고침 뒤 꺼짐 유지, 5초간 카드 0·relate 0, 수동 [연관추천]은 동작, 다시 켠 값 유지 (필수) | 자동 | tests/e2e/round43.test.mjs::T132 |
+| T133 | 점수 = 0.8·코사인 + 0.2·Jaccard | 항목2, 결정 | 지식 8개(코사인만의 상위 5와 합산 상위 5가 다름) | 기준 노드 [연관추천] | Haiku 입력에 합산 상위 5개 id만, `.score`가 `0.82 (뜻 0.85 · 단어 0.70)` 형식, 단어 = Jaccard(소수 둘째), 뜻 ≈ 코사인(±0.01), 합 = 0.8·뜻+0.2·단어(±0.011) (필수) (가정: 내용 = 문답 질문+답, 임베딩 글 = 지금의 `passage: 제목\n내용`) | 자동 | tests/e2e/round43.test.mjs::T133 |
+| T134 | Haiku 순위·표시 | 항목2 | 기준 + 후보 4개 | Haiku가 4개를 돌려줌 | Haiku 순서 앞 3개(`라`·`가`·`다`), `.rel` `관계: 다음 단계 · 흐름` 등, `.why` 근거 | 자동 | tests/e2e/round43.test.mjs::T134 |
+| T135 | 진행 바·문구 | 항목3 | relate 6초 지연 | [연관추천] | 계산 중 `[role=progressbar]`·`연관관계 추천 검색중..`·[취소], 행 0. 끝나면 셋 모두 없고 행 1개 (필수) | 자동 | tests/e2e/round43.test.mjs::T135 |
+| T136 | 취소 | 항목3 | relate 6초 지연 | [취소] → 7초 대기 → 더블클릭(작은 창 `.fwin` 열림 → 닫음) → [연관추천] | 카드 2초 안 사라짐, CLI pid 3초 안 종료, finished 기록 0, 카드·추천 간선 0, 재요청 전 카드 0·추가 호출 0, 재요청 뒤 행 1개 (필수) | 자동 | tests/e2e/round43.test.mjs::T136 |
+| T137 | 새 추천이 이전 추천 교체 | 항목3, 결정 | 느린 기준(8초)·빠른 기준(서로 이음) | 느린 기준 추천 중 빠른 기준 추천(더블클릭마다 열린 `.fwin`은 닫고 진행) | 느린 pid 종료, 카드 1개에 `자바 배열 정렬`, 간선 `rec:빠른>자바` 존재·경로 `d` 있음, 9초 뒤에도 그대로 | 자동 | tests/e2e/round43.test.mjs::T137 |
+| T138 | 더블클릭 [연관추천] | 항목4 | 지식 3개 | 노드 더블클릭 → `.fwin` 닫기 → `#mapbar` [연관추천] | 더블클릭 전 버튼 0, 뒤 지도 위 작은 창 `.fwin` 1개(그 노드)·버튼 보임, 누르기 전 카드 0·호출 0, 창을 닫아도 버튼 유지, 누르면 그 노드 기준 행 1개·추천 간선 존재·경로 `d` 있음(세 노드가 같은 높이면 수평 경로라 visible 대신 attached로 판정) (필수) | 자동 | tests/e2e/round43.test.mjs::T138 |
+| T139 | 버튼·카드 사라짐 | 항목4, 결정 | 추천 카드 열림 | 지도 빈 곳 클릭 → 다시 더블클릭(`.fwin` 닫음) → 노드 우클릭 삭제 | 빈 곳 클릭: 버튼 사라짐·카드 유지. 삭제: 카드·버튼·추천 간선 0 | 자동 | tests/e2e/round43.test.mjs::T139 |
+| T140 | 카드 위치 | 항목5 | 추천 카드 열림 | 창 1600×900으로 넓힘 → 더블클릭 `.fwin`의 `패널로 접기`로 고정 패널 `aside.panel:not(.float)` 열기 → `#pbtn` 접기 → 펴기 → `#pclose` → 더블클릭으로 `.fwin` 연 상태 | 카드는 `#map` 안·오른쪽 끝 32px 안·위 120px 안·`#mapbar`와 안 겹침. 펼침·접힘이면 고정 패널 왼쪽 0~40px. `.fwin`이 열린 상태에서도 카드 유지·지도 우측 상단 (필수) | 자동 | tests/e2e/round43.test.mjs::T140 |
+| T141 | 패널 안 칸 제거 | 항목6 | 추천 카드 열림 | `.fwin` 확인 → 고정 패널로 접어 확인 → `#pclose` → 지도에서 새 노드 만들기 → 새 노드 고정 패널·`.fwin` 확인 | 작은 창 `.fwin`과 고정 패널 `aside.panel:not(.float)` 각각 안 `.recs`·`#recRun`·`.recRow`·`#recCard` 0, 글 `연관 추천` 없음 (필수) | 자동 | tests/e2e/round43.test.mjs::T141 |
+| T142 | 잇기·깜빡임·마우스 올림 | 항목6 | 후보 `가`(flow)·`나`(vs) | 2번째 행 올림 → 1번째 행 클릭 | 1순위 간선 1개(존재·경로 `d`)·animation 있음, 올리면 `rec:기준>나` 존재, 클릭하면 `연결됨`·links에 기준→가 kind flow, 이은 뒤 1순위는 `나` | 자동 | tests/e2e/round43.test.mjs::T142 |
+| T143 | 무시·닫기 | 항목6 | 후보 2개 | `가` [무시] → [닫기] → 재요청 → 새로고침 뒤 재요청(재요청은 더블클릭 → `.fwin` 닫기 → [연관추천]) | 행 `나`만, 닫으면 카드·추천 간선 0, 재요청·새로고침 뒤에도 `나`만 | 자동 | tests/e2e/round43.test.mjs::T143 |
+| T144 | 추천 실패 | 항목3 | relate 종료코드 1 | [연관추천] | 카드에 `추천하지 못했어요`, 진행 바 0, 행 0, [닫기]로 사라짐 | 자동 | tests/e2e/round43.test.mjs::T144 |
+| T145 | 후보 0건 | 항목2 | 지식 1개 | [연관추천] | `추천할 지식이 없어요`, relate 0번, 행 0 | 자동 | tests/e2e/round43.test.mjs::T145 |
+| T146 | 좁은 지도에서 카드 폭 줄임 | 항목7, 결정 | 기본 크기 창, 추천 카드 열림 | `.fwin` `패널로 접기`로 고정 패널 펼침(전제: `#map` 폭 < 308, 실측 232) | `#recCard` 전체가 `#map` 안, 오른쪽 여백 0~32px·위 120px 안, 왼쪽 여백 ≥ 오른쪽 여백, 폭 = min(280, 지도 폭 − 2×오른쪽 여백) ±1이고 280 미만, 결과 행 1개 유지 (필수) (가정: 좌우 여백은 같은 값(지금 right 14px), 다른 해석=좌우 여백이 다름) | 자동 | tests/e2e/round43.test.mjs::T146 |
+| T147 | 넓은 창 280 유지·창 크기 변화 따라감 | 항목7, 결정 | T146과 같은 좁은 상태 | 메인 창을 1600×900으로 넓힘(새로고침 없음) | 넓히기 전 폭 280 미만, 넓힌 뒤 폭 280 ±1, 두 상태 모두 T146의 위치·폭 조건 만족 | 자동 | tests/e2e/round43.test.mjs::T147 |
+| T148 | 패널 접기·펴기 따라감 | 항목7, 결정 | T146과 같은 좁은 상태 | `#pbtn` 접기 → `#pbtn` 펴기 | 접으면 지도 폭이 넓어지고 카드 폭도 늘어남, 다시 펴면 처음 폭 ±1, 세 상태 모두 T146의 위치·폭 조건 만족 | 자동 | tests/e2e/round43.test.mjs::T148 |
+
+선택자·계약(회차 43, /create implement는 같은 이름으로 구현):
+- 카드 `#recCard`(`#map` 안, 한 번에 하나). 행 `.recRow`(`.name` 제목, `.score` `합 (뜻 c · 단어 j)` 소수 둘째, `.rel` `관계: 이름 · 종류`, `.why`, 이으면 `.doneMsg` `연결됨`), 버튼 이름 정확히 `무시`·`닫기`·`취소`. 계산 중 `[role=progressbar]`와 글 `연관관계 추천 검색중..`. 실패 글 `추천하지 못했어요` 포함, 0건 글 `추천할 지식이 없어요`.
+- 지도 도구줄 `#mapbar` 안 버튼 이름 정확히 `연관추천`(마지막으로 더블클릭한 노드 대상).
+- 노드 더블클릭은 지도 위 작은 창 `.fwin`(안에 `aside.panel.float`, 버튼 `패널로 접기`·`창 닫기`)을 연다(개선 41-2 유지, 사용자 확정). 작은 창이 클릭을 가로채면 `창 닫기`로 닫고 조작한다. 고정 패널은 `aside.panel:not(.float)`(`#pbtn` 접기·`#pclose` 닫기)이고 `.fwin`의 `패널로 접기`로 연다.
+- 카드 폭(항목 7): `#recCard` 폭 = min(280px, `#map` 폭 − 좌우 여백), 지도 폭이 바뀌면(패널 펼침·접힘, 창 크기 변경) 새로고침 없이 따라간다. 위치(우측 상단 right·top)는 그대로. T146~T148은 도구줄 겹침은 보지 않는다(T140 몫).
+- 추천 간선 판정은 보임(visible) 대신 DOM 존재와 `.react-flow__edge-path`의 `d` 값으로 한다(수평 경로는 높이 0).
+- 설정 스위치: `#layoutBtn`을 누르면 보이는 `role="switch"`, 접근 이름 `노드 생성 시 연관 추천`(가정: 위치는 지도 `간격·글자 설정` 패널, 다른 해석=별도 설정 화면).
+- 추천 간선 `.react-flow__edge.rec[data-id="rec:기준id>후보id"]`.
+- relate 호출 프롬프트에 `picks`가 그대로 있어야 한다(가짜 CLI가 이 글로 relate 호출을 가린다). 모델 인자 `--model haiku`.
+- fixture `tests/fixtures/fake-claude-slow.mjs`: 응답 항목의 `delay`(ms)만큼 기다린 뒤 기존 fake-claude.mjs로 넘긴다. 시작·끝을 `FAKE_CLI_DIR/started.jsonl`·`finished.jsonl`에 `{pid, match}`로 남긴다.
 
 ## 제외
 - T109: 개선 회차 28 항목 3으로 대체
@@ -241,3 +277,4 @@ brief.html의 id·클래스·문구와 React Flow 기본 클래스다.
 - T87: 개선 회차 32 항목 15로 대체
 - T81: 개선 회차 35 항목 7로 대체
 - T82: 개선 회차 35 항목 7로 대체
+- 후보 1: 취소해도 이미 계산한 임베딩이 저장되는지(항목3, recall.json 내부 형식이라 화면 경로로 확인 불가)

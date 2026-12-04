@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   search: (text) => ipcRenderer.invoke('search', text),
   find: (text, mode) => ipcRenderer.invoke('find', text, mode),
   recommend: (id) => ipcRenderer.invoke('recommend', id),
+  cancelRec: () => ipcRenderer.invoke('cancelRec'),
   ignoreRec: (a, b) => ipcRenderer.invoke('ignoreRec', a, b),
   grade: (entryId, result) => ipcRenderer.invoke('grade', entryId, result),
   save: (item) => ipcRenderer.invoke('save', item),

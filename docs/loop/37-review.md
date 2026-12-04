@@ -13,8 +13,8 @@ FAIL
 - T36 PASS: 테스트 통과
 - T37 PASS: 테스트 통과
 - T38 PASS: 테스트 통과
-- T39 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
-- T40 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
+- T39 FAIL: 테스트 실패 또는 결과 없음
+- T40 FAIL: 테스트 실패 또는 결과 없음
 - T47 PASS: 테스트 통과
 - T48 PASS: 테스트 통과
 - T54 PASS: 테스트 통과
@@ -22,7 +22,7 @@ FAIL
 - T58 PASS: 테스트 통과
 - T63 PASS: 테스트 통과
 - T75 PASS: 테스트 통과
-- T76 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
-- T81 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
-- T82 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
-- T86 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/37-review.log)
+- T76 FAIL: 테스트 실패 또는 결과 없음
+- T81 FAIL: 테스트 실패 또는 결과 없음
+- T82 FAIL: 테스트 실패 또는 결과 없음
+- T86 FAIL: 테스트 실패 또는 결과 없음

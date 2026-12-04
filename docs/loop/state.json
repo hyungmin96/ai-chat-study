@@ -1474,9 +1474,13 @@
           "ts": "2026-12-04 17:39"
         }
       ]
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "loop 해시에서 .DS_Store 제외로 바뀌어 잠금 해시를 다시 계산(테스트 변경 없음)"
     }
   ],
-  "updated": 1796373598,
+  "updated": 1796373777,
   "gates": {
     "dev": {
       "iter": 44,
@@ -1492,7 +1496,7 @@
     }
   },
   "tests_lock": {
-    "hash": "9614fd44a9608588e8532a0d47316ac7c4d9f30357b82e3d2c00fb6a6d28a1c8",
+    "hash": "23e5db90c34ab4640718ffa22bead7dd26c25ede678742b282363c0866b7a02c",
     "red": {
       "T32": "PASS",
       "T33": "PASS",

@@ -6,9 +6,12 @@
     "start": "electron .",
     "start:dummy": "ELECTRON_RUN_AS_NODE=1 electron scripts/dummy.js --if-empty && APP_VAULT= APP_DB=\"$HOME/.ai-chat-study-dummy/knowledge.db\" electron .",
     "postinstall": "electron-rebuild -f -w better-sqlite3",
-    "test": "node --test --test-force-exit \"tests/e2e/round*.test.mjs\""
+    "test": "node --test --test-force-exit \"tests/e2e/round*.test.mjs\"",
+    "dist": "electron-packager . 생각그래프 --executable-name=ai-chat-study --app-bundle-id=com.electron.ai-chat-study --icon=build/icon.icns --platform=darwin --arch=arm64 --out=release --overwrite --no-asar --ignore=^/docs --ignore=^/tests --ignore=^/release --ignore=^/bench --ignore=^/build --ignore=^/graphify-out --ignore=^/handoff.md --ignore=^/.claude && plutil -replace CFBundleDisplayName -string 생각그래프 release/생각그래프-darwin-arm64/생각그래프.app/Contents/Info.plist && codesign --force --deep -s - release/생각그래프-darwin-arm64/생각그래프.app",
+    "install-app": "npm run dist && (pkill -x ai-chat-study; while pgrep -x ai-chat-study >/dev/null; do sleep 0.2; done; true) && rm -rf /Applications/생각그래프.app && ditto release/생각그래프-darwin-arm64/생각그래프.app /Applications/생각그래프.app && open /Applications/생각그래프.app"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@electron/rebuild": "^4.2.1",
     "electron": "^45.5.0",
     "playwright": "^1.65.1"

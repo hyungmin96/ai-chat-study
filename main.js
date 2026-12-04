@@ -10,6 +10,14 @@ const qrcode = require('qrcode-generator');
 const speech = require('./src/speech');
 const vaults = require('./src/vault');
 
+if (app.isPackaged) {
+  try {
+    const out = require('node:child_process').execFileSync(process.env.SHELL || '/bin/zsh', ['-ilc', 'echo __PATH__$PATH'], { encoding: 'utf8', timeout: 5000 });
+    const found = out.match(/__PATH__(.*)/);
+    if (found) process.env.PATH = found[1];
+  } catch {}
+}
+
 // shortcut: 개발 실행 전용 앱이라 시작할 때마다 화면을 번들한다(npm start·테스트 모두 `electron .` 한 경로). 배포하게 되면 빌드 단계로 뺀다.
 esbuild.buildSync({
   entryPoints: [path.join(__dirname, 'src/renderer/app.jsx')],

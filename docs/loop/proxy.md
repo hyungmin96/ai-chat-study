@@ -125,3 +125,6 @@
 - 2026-12-04 · implement · 47 항목4 테스트(FAKE_CLI_DIR) 중 모델 내려받기 · FAKE_CLI_DIR가 있으면 원격 모델 금지(allowRemoteModels=false)
 - 2026-12-04 · implement · 43 항목4 "패널"이 고정 패널인지 플로팅 작은 창인지 · 지금 앱대로 더블클릭=플로팅 작은 창 유지, 카드·설정 패널을 z-index 19로 작은 창 위에 · 테스트 불일치 T136 T137 T139 T140 T141 T143
 - 2026-12-04 · implement · 43 항목2 이전 회차 캐시(recall.json recs에 cos·jac 없음) · 점수만 표시(구성 생략), 캐시는 노드 내용이 바뀔 때 다시 계산
+- 2026-12-04 23:22 · implement(48 FAIL) · 테스트 불일치 T32 T33 T34 T35 T36 T37 T38 T47 T48 T54 T58 T75(회차 36 항목2 #autoSort 삭제 approved.md:1041, 회차 37 저장 카드 삭제 cbc832f, src/renderer에 autoSort·cardBtn 0건) · 앱은 그대로, 테스트는 고치지 않고 보류
+- 2026-12-04 23:22 · implement(48 FAIL) · 테스트 불일치 T39(회차 42 항목8 검색 방식 변경 approved.md:1124, 문구 app.jsx:979 '맞는 지식이 없어요.') · 보류
+- 2026-12-04 23:22 · implement(48 FAIL) · 테스트 불일치 T120(린트 단언 없음, 48-review.log:1109 실행 통과, 단언은 helper eq·count 안) · 보류

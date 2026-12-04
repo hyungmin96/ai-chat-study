@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 47,
+  "iter": 48,
   "approach": 1,
   "status": "review",
   "history": [
@@ -1516,13 +1516,37 @@
     {
       "event": "tests-unlock",
       "reason": "회차 43 테스트를 작은 창 동작 기준으로 수정(사용자 확정)"
+    },
+    {
+      "iter": 48,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 27,
+      "total": 41,
+      "failed": [
+        "T120",
+        "T32",
+        "T33",
+        "T34",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T47",
+        "T48",
+        "T54",
+        "T58",
+        "T75"
+      ],
+      "independence": "declared"
     }
   ],
-  "updated": 1796393090,
+  "updated": 1796394148,
   "gates": {
     "dev": {
-      "iter": 47,
-      "sid": "032808fa-b44d-45d7-b2f1-06d0ee931b64"
+      "iter": 48,
+      "sid": "256936e8-cb8e-402f-a492-9c36a56bbfaa"
     },
     "tester": {
       "iter": 1,

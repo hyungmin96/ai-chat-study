@@ -1,0 +1,45 @@
+FAIL
+# 리뷰 48
+검증 주체: 스크립트 실행(독립 실행, LLM 없음)
+실행: node --test --test-reporter=tap --test-force-exit tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs tests/e2e/round18-pane.test.mjs tests/e2e/round43.test.mjs
+- T116 PASS: 테스트 통과
+- T120 FAIL: 린트: 단언이 없다
+- T123 PASS: 테스트 통과
+- T128 PASS: 테스트 통과
+- T32 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T33 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T34 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T35 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T36 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T37 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T38 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T39 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T40 PASS: 테스트 통과
+- T47 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T48 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T54 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T55 PASS: 테스트 통과
+- T58 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T63 PASS: 테스트 통과
+- T75 FAIL: 테스트 실패 또는 결과 없음(로그 docs/loop/48-review.log)
+- T76 PASS: 테스트 통과
+- T86 PASS: 테스트 통과
+- T130 PASS: 테스트 통과
+- T131 PASS: 테스트 통과
+- T132 PASS: 테스트 통과
+- T133 PASS: 테스트 통과
+- T134 PASS: 테스트 통과
+- T135 PASS: 테스트 통과
+- T136 PASS: 테스트 통과
+- T137 PASS: 테스트 통과
+- T138 PASS: 테스트 통과
+- T139 PASS: 테스트 통과
+- T140 PASS: 테스트 통과
+- T141 PASS: 테스트 통과
+- T142 PASS: 테스트 통과
+- T143 PASS: 테스트 통과
+- T144 PASS: 테스트 통과
+- T145 PASS: 테스트 통과
+- T146 PASS: 테스트 통과
+- T147 PASS: 테스트 통과
+- T148 PASS: 테스트 통과

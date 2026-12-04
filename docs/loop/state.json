@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 44,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -1327,13 +1327,28 @@
           "ts": "2026-12-02 21:03"
         }
       ]
+    },
+    {
+      "event": "improve",
+      "round": 41,
+      "items": "1 열린 노드 선택효과 / 2 더블클릭 작은창 960x600·펼치기 버튼 삭제 / 3 작은창 사방 크기조절 / 4 채팅 말풍선 글자 크기 슬라이더 / 5 상하위 간선 어두운 노란색 / 6 해결 간선(초록 점선·화살표·체크)",
+      "after_iter": 44
+    },
+    {
+      "event": "skip",
+      "round": 41,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
     }
   ],
-  "updated": 1796213031,
+  "updated": 1796358779,
   "gates": {
     "dev": {
-      "iter": 41,
-      "sid": "bd5d3978-15b2-4694-b6ff-29cd1820a6fc"
+      "iter": 44,
+      "sid": "2a0d6fad-7a28-4187-84e0-817e83735376"
     },
     "tester": {
       "iter": 1,
@@ -1698,8 +1713,8 @@
       "T99"
     ]
   },
-  "round": 40,
-  "round_start": 43,
+  "round": 41,
+  "round_start": 44,
   "skip": [
     "analyst",
     "tdd"

@@ -260,7 +260,7 @@ ipcMain.handle('toPanel', (_e, id) => {
 });
 ipcMain.handle('openNode', (_e, id, practice) => {
   if (!detail) {
-    detail = createWindow({ width: 960, height: 600 });
+    detail = createWindow({ width: 960, height: 600, backgroundColor: '#252525' });
     detail.on('closed', () => { detail = null; aside = null; });
   }
   // 옆 칸을 열어 둔 지식을 다시 누르면 그대로 둔다(떠올리기는 새로 연다)

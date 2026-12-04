@@ -1,5 +1,5 @@
 /* 토큰·규칙: docs/pm/brief.html 확정 시안(안 A + 수정 1라운드). 크기·글자색은 docs/tester/approved.md 회차 4, 글꼴(macOS 기본)은 회차 11, 모서리·테두리·제목 줄은 회차 5, 스크롤바는 회차 7, 색은 회차 8(같은 화면의 Claude 데스크톱 앱을 캡처해 sRGB로 실측: 본문 #191919, 메뉴·상자 #303030) */
-:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#a6d96a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#d1b443;--solve:#5fbf6a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--side-w:260px;--rail-w:68px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--toast-err:#ffd5d5;--toast-err-ink:#7a0f0f;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body,#root{margin:0;height:100%}
@@ -115,6 +115,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .me{align-self:flex-end;max-width:85%;background:var(--box);border-radius:var(--r);padding:10px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .who{font-size:var(--fs);color:var(--mute);margin-bottom:2px}
 .ai{line-height:1.7;overflow-wrap:anywhere}
+.log :is(.me,.ai){font-size:var(--chat-fs,var(--fs))}
+.fsz label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:var(--fs-keep)}
+.fsz input{width:80px;accent-color:var(--accent)}
 /* 마크다운 답 */
 .md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
 .md p{margin:8px 0;white-space:pre-wrap}
@@ -125,6 +128,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 :is(.panel,.page,.cell) .md :is(strong,.term){font-weight:700;background:none;padding:0}
 .md .ask{font-size:13px;color:var(--pri)}
 .md.ai{font-size:13px;color:#cbcbcb}.md.ai :is(strong,.term){color:#e0e0e0}.md.ai h1{font-size:19px}.md.ai h2{font-size:17px}.md.ai :is(h3,h4){font-size:15px}.md.ai code{font-size:13px}
+.log .md.ai{font-size:calc(var(--chat-fs) - 1px)}.log .md.ai h1{font-size:calc(19em/13)}.log .md.ai h2{font-size:calc(17em/13)}.log .md.ai :is(h3,h4){font-size:calc(15em/13)}.log .md.ai code{font-size:1em}
 .md .askBtn{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;vertical-align:top;cursor:pointer}
 .md .askBtn:hover{color:var(--ink);text-decoration:underline}
 .panel .tl .q:not(.memo),.panel .md :is(.askh,.ask){display:none}
@@ -236,16 +240,18 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .k-flow{--kc:var(--flow)}
 .k-rel{--kc:var(--wire)}
 .k-vs{--kc:var(--vs)}
+.k-solve{--kc:var(--solve)}
 .react-flow__edge .react-flow__edge-path{stroke:var(--kc,var(--wire));stroke-width:calc(1.2px*var(--k,1))}
 .react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(1.5px*var(--k,1));stroke-dasharray:calc(.6px*var(--k,1)) calc(3.4px*var(--k,1))}
 .react-flow__edge.k-vs .react-flow__edge-path{stroke-dasharray:calc(6px*var(--k,1)) calc(4px*var(--k,1))}
+.react-flow__edge.k-solve .react-flow__edge-path{stroke-dasharray:calc(3px*var(--k,1)) calc(3px*var(--k,1))}
 :is(.react-flow__edge,.tie,.sample) .head{fill:var(--kc,var(--wire))}
 :is(.react-flow__edge,.tie,.sample) .head.ring{fill:var(--bg);stroke:var(--kc)}
-:is(.react-flow__edge,.tie,.sample) .vs rect{fill:var(--bg);stroke:var(--kc)}
-:is(.react-flow__edge,.tie,.sample) .vs path{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+:is(.react-flow__edge,.tie,.sample) :is(.vs rect,.chk circle){fill:var(--bg);stroke:var(--kc)}
+:is(.react-flow__edge,.tie,.sample) :is(.vs,.chk) path{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .react-flow__edge :is(.react-flow__edge-path,.head){opacity:.55}
 .react-flow__edge.k-tier :is(.react-flow__edge-path,.head){opacity:.8}
-.react-flow__edge.k-vs .react-flow__edge-path,.react-flow__edge.k-flow :is(.react-flow__edge-path,.head){opacity:1}
+.react-flow__edge.k-vs .react-flow__edge-path,.react-flow__edge:is(.k-flow,.k-solve) :is(.react-flow__edge-path,.head){opacity:1}
 .react-flow__edge:is(.strong,.on,.sel,.run,:hover) :is(.react-flow__edge-path,.head){opacity:1}
 .map .react-flow__edge.sel{--kc:var(--accent)}
 /* 선은 눌러서 고르고 지운다. 잡히는 폭은 화면에서 같다 */
@@ -270,7 +276,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .node .mark{color:var(--weak);font-size:calc(.9em - .5px)}
 .map .react-flow__node.key small{font-size:max(.9em,calc(11px*var(--k,1)))}
 /* 덧붙임 버튼(제목 길이)과 펼친 문답. 펼친 동안에는 제목이 흐려지지 않고 다른 노드 위에 놓인다 */
-.map .react-flow__node.weak:not(.selected,.hit,.tsel) .node:not(:focus-visible){outline:calc(2.5px*var(--k,1)) dotted var(--weak);outline-offset:0}
+.map .react-flow__node.weak:not(.selected,.viewed,.hit,.tsel) .node:not(:focus-visible){outline:calc(2.5px*var(--k,1)) dotted var(--weak);outline-offset:0}
 .node.hid{--halo:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--bg);border:calc(1.5px*var(--k,1)) dashed var(--accent)}
 .node.hid b{font-size:1.6em;color:var(--accent)}
 .node .t{position:absolute;inset:0;width:100%;padding:0;border:0;border-radius:50%;background:none}
@@ -301,7 +307,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .map .react-flow__node.mini .node{width:calc(5px*var(--k,1));height:calc(5px*var(--k,1));opacity:.35;box-shadow:none;outline:none}
 .map .react-flow__node.mini :is(.lbl,.book){display:none}
 .faded .react-flow__node:not(.key) .lbl,.keyfaded .node .lbl,.keyfaded .gname,.keyfaded .ball .lbl{opacity:0;pointer-events:none}
-.faded .react-flow__node:is(:hover,.front,.selected,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl,.keyfaded .ball.top .lbl{opacity:1}
+.faded .react-flow__node:is(:hover,.front,.selected,.viewed,.hit,.tsel,:focus-visible) .lbl,.faded .node:is(:focus-visible,:has(>.t:focus-visible)) .lbl,.faded .ball:is(:hover,:focus-visible) .lbl,.keyfaded .ball.top .lbl{opacity:1}
 #layoutPanel{position:absolute;right:14px;top:44px;z-index:6;width:250px;max-height:calc(100% - 56px);overflow-y:auto;padding:12px;gap:10px;display:flex;flex-direction:column;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;font-size:12px;-webkit-app-region:no-drag}
 #layoutPanel label{display:grid;grid-template-columns:1fr auto;gap:2px}
 #layoutPanel input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
@@ -320,6 +326,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .sample .line{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round}
 .sample.k-rel .line{stroke-width:1.5;stroke-dasharray:.6 3.4}
 .sample.k-vs .line{stroke-dasharray:6 4}
+.sample.k-solve .line{stroke-dasharray:3 3}
 /* 위 왼쪽의 선택 줄·바꾸기 줄·복습 상태 줄은 겹치지 않게 세로로 쌓는다 */
 .bars{position:absolute;left:10px;right:14px;top:50px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:3;pointer-events:none}
 .bars>.practice{position:static;max-width:100%;pointer-events:auto}
@@ -378,11 +385,11 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .tplDlg .tag{margin:0;color:var(--mute);font-size:var(--fs-keep)}
 .tplDlg .row{justify-content:flex-end}
 .tplDlg .row .btn{flex:none}
-.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node{--grow:calc(var(--d) * var(--dot) * (.11 + .03 * var(--fx,0)) + max(0px,9px * var(--k,1) - 8px) * var(--fx,0))}
-.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node:not(.hid)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--c);animation:grow 1.2s ease-in-out infinite}
-.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:grow 1.2s ease-in-out infinite}
+.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node{--grow:calc(var(--d) * var(--dot) * (.11 + .03 * var(--fx,0)) + max(0px,9px * var(--k,1) - 8px) * var(--fx,0))}
+.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node:not(.hid)::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--c);animation:grow 1.2s ease-in-out infinite}
+.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:grow 1.2s ease-in-out infinite}
 @keyframes grow{50%{box-shadow:0 0 0 var(--grow) var(--halo,var(--c))}}
-.map[data-linking] .react-flow__node.selected:not(.end,:has(.react-flow__handle-right:hover)) .node,.map[data-linking] .react-flow__node.selected:not(.end,:has(.react-flow__handle-right:hover)) .node::after{animation:none;box-shadow:none;content:none}
+.map[data-linking] .react-flow__node:is(.selected,.viewed):not(.end,:has(.react-flow__handle-right:hover)) .node,.map[data-linking] .react-flow__node:is(.selected,.viewed):not(.end,:has(.react-flow__handle-right:hover)) .node::after{animation:none;box-shadow:none;content:none}
 @keyframes pulse-hit{50%{box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 .tip{width:max-content;max-width:240px;background:var(--deep);border:1px solid var(--line);border-radius:var(--ctl);padding:8px 10px;pointer-events:none}
 .tip p{margin:0;font-size:10px;line-height:1.5;color:var(--mute);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
@@ -412,9 +419,9 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .spot p{margin:0;padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:var(--fs)}
 .map .react-flow__node.hit .node{box-shadow:0 0 0 calc(3px*var(--k,1)) var(--accent)}
 .map .react-flow__node.miss{opacity:.3}
-.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:pulse-hit 1.2s ease-in-out infinite}
+.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:pulse-hit 1.2s ease-in-out infinite}
 .map .react-flow__node.hit .node:not(.hid)::after{content:none}
-@media (prefers-reduced-motion:reduce){.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node::after,.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:none;box-shadow:0 0 0 var(--grow) var(--halo,var(--c))}.map .react-flow__node:is(.selected,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:none;box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
+@media (prefers-reduced-motion:reduce){.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node::after,.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))) .node.hid{animation:none;box-shadow:0 0 0 var(--grow) var(--halo,var(--c))}.map .react-flow__node:is(.selected,.viewed,.end,:where(.map[data-pending] :has(.react-flow__handle-right:hover))).hit .node{animation:none;box-shadow:0 0 0 var(--grow) var(--c),0 0 0 calc(var(--grow) + 3px*var(--k,1)) var(--accent)}}
 /* 이웃 강조 */
 .map .react-flow__node.far{opacity:.13}
 .map .react-flow__edge.far{opacity:.1}
@@ -426,7 +433,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .map.zfar .react-flow__edge.attach:not(.strong,.on,.sel,.run,:hover) .react-flow__edge-path{opacity:.5}
 .map.zfar .spokes line{opacity:.5}
 .map.zfar :where(.node:not(.hid)){box-shadow:0 0 0 calc(1px*var(--k,1)) var(--bg)}
-.map.zfar .react-flow__node.weak:not(.selected,.hit,.tsel) .node:not(:focus-visible){outline:none}
+.map.zfar .react-flow__node.weak:not(.selected,.viewed,.hit,.tsel) .node:not(:focus-visible){outline:none}
 .map.zfar .react-flow__node.weak .node:not(.hid),.map.zfar .react-flow__node.weak .node:not(.hid)::after{background:var(--weak)}
 .map[data-pending] .react-flow__node.aside:has(.react-flow__handle-right:hover){opacity:1}
 /* 주변만 보기 */
@@ -460,6 +467,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .tl .md :is(ul,ol) ul{list-style-type:"- "}
 .tl .md :is(ul,ol) :is(ul,ol) ul{list-style-type:"· "}
 /* 지식 창 */
+:root.kpw{--bg:#252525}
 .page{height:calc(100% - var(--title));margin-top:var(--title);overflow:auto;padding:8px max(20px,calc((100% - 880px)/2)) 24px}
 .page header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
 .page h1{margin:0;font-size:20px}
@@ -529,8 +537,14 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .panel{--bg:#252525;--ink:#cfcfcf;--mute:#bdbdbd;--line:#484848;--divider:#333;--hover:#383838;--accent:#f0946f;--link:#86c1ff;--code:#363636;--pre:#1b1b1b;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);color:var(--ink);border-left:1px solid var(--edge);margin-top:calc(-1 * var(--title))}
 .panel.inl{margin-top:0;border-left:0;display:block;background:none;padding:2px 0 0}
 .panel.inl .foot{display:flex;flex-direction:row-reverse;padding-top:8px}
-.fwin{position:fixed;display:flex;width:900px;height:460px;min-width:300px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);resize:both;overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008}
+.fwin{position:fixed;display:flex;min-width:300px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008}
 .fwin>.panel{flex:1;margin:0;border-left:0}
+.fwin .rz{position:absolute;z-index:3}
+.rz:is(.n,.s){left:10px;right:10px;height:6px;cursor:ns-resize}
+.rz:is(.e,.w){top:10px;bottom:10px;width:6px;cursor:ew-resize}
+.rz:is(.ne,.nw,.se,.sw){width:10px;height:10px}
+.rz:is(.n,.ne,.nw){top:0}.rz:is(.s,.se,.sw){bottom:0}.rz:is(.e,.ne,.se){right:0}.rz:is(.w,.nw,.sw){left:0}
+.rz:is(.nw,.se){cursor:nwse-resize}.rz:is(.ne,.sw){cursor:nesw-resize}
 .panel.float .ptools{margin:0;padding:4px 8px 0;min-height:34px;cursor:grab}
 .panel.float .ptools:active{cursor:grabbing}
 .panel.fold{align-items:center}

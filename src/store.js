@@ -39,7 +39,7 @@ create view current_entries as select e.id, coalesce(m.to_node, e.node_id) as no
   from entries e left join moves m on m.id = (select max(id) from moves where entry_id = e.id)
   left join edits d on d.id = (select max(id) from edits where entry_id = e.id);
 `;
-const KINDS = ['tier', 'flow', 'rel', 'vs'];
+const KINDS = ['tier', 'flow', 'rel', 'vs', 'solve'];
 const LOOPS = `with recursive tier(source, target) as (
     select l.source, l.target from links l left join links r on r.source = l.target and r.target = l.source
     where case when r.source is null then l.kind = 'tier' else l.name is null and r.name is null and l.rowid > r.rowid end

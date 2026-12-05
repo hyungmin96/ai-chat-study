@@ -26,14 +26,14 @@ function open(dir, db) {
   };
 
   let model = null;
+  const load = () => (model ||= (async () => {
+    const t = require('@huggingface/transformers');
+    t.env.cacheDir = path.join(dir, 'models');
+    t.env.allowRemoteModels = !process.env.FAKE_CLI_DIR;
+    return t.pipeline('feature-extraction', MODEL, { dtype: 'q8' });
+  })().catch((e) => { model = null; throw e; }));
   const embed = async (text) => {
-    model ||= (async () => {
-      const t = require('@huggingface/transformers');
-      t.env.cacheDir = path.join(dir, 'models');
-      t.env.allowRemoteModels = !process.env.FAKE_CLI_DIR;
-      return t.pipeline('feature-extraction', MODEL, { dtype: 'q8' });
-    })().catch((e) => { model = null; throw e; });
-    const out = await (await model)(text.slice(0, 2000), { pooling: 'mean', normalize: true });
+    const out = await (await load())(text.slice(0, 2000), { pooling: 'mean', normalize: true });
     return Array.from(out.data);
   };
 
@@ -101,7 +101,7 @@ function open(dir, db) {
     return { id: n.id, title: n.title, inTitle: count(n.title.toLowerCase(), q), inBody: count(body.toLowerCase(), q), snip };
   };
 
-  return { refresh, recommend, ignore, find };
+  return { refresh, recommend, ignore, find, warm: load };
 }
 
 module.exports = { open };

@@ -433,7 +433,7 @@ function cutLine(a, b, { kind, aimed }, u, k, run) {
       </g>
     );
   });
-  return { d, x, y, tips };
+  return { d, x, y, tips, ux, uy, gap };
 }
 function Sample({ kind }) {
   const line = cutLine({ x: 2, y: 11, r: 0 }, { x: 88, y: 11, r: 0 }, { kind, aimed: true }, 1, 1);
@@ -450,8 +450,8 @@ function DotEdge({ source, target, data, label }) {
     <BaseEdge path={line.d} />
     {line.tips}
     {label && (Math.round(zoom * 100) > 25 || data.tone?.includes('strong')) && <EdgeLabelRenderer>
-      <div className={`react-flow__edge-textwrapper edgeName ${data.tone}`} onContextMenu={data.menu} onClick={data.pick}
-        style={{ transform: `translate(${line.x}px,${line.y - (data.look.kind === 'vs' || data.look.kind === 'solve' ? 20 : 13) * k}px) translate(-50%,-50%) scale(${k})` }}><span className="react-flow__edge-text">{label}</span></div>
+      <div className={`react-flow__edge-textwrapper edgeName ${data.tone}`} onContextMenu={data.menu} onClick={data.pick} data-ux={line.ux} data-uy={line.uy} data-room={line.gap / 2}
+        style={{ transform: `translate(var(--sx,0px),var(--sy,0px)) translate(${line.x}px,${line.y - (data.look.kind === 'vs' || data.look.kind === 'solve' ? 20 : 13) * k}px) translate(-50%,-50%) scale(${k})` }}><span className="react-flow__edge-text">{label}</span></div>
     </EdgeLabelRenderer>}
   </>);
 }
@@ -486,13 +486,22 @@ function Scale({ target, fade, keyFade }) {
 }
 function Covered() {
   const dom = useViewportStore((s) => s.domNode);
-  useViewportStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
   useEffect(() => {
     if (!dom) return undefined;
     let frame;
     const check = () => {
       const titles = [...dom.querySelectorAll('.node .lbl')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((el) => el.getBoundingClientRect());
-      dom.querySelectorAll('.edgeName').forEach((el) => { const a = el.getBoundingClientRect(); el.toggleAttribute('data-covered', titles.some((b) => overlaps(a, b))); });
+      dom.querySelectorAll('.edgeName').forEach((el) => {
+        const r = el.getBoundingClientRect(), ux = +el.dataset.ux, uy = +el.dataset.uy;
+        const left = r.left - (parseFloat(el.style.getPropertyValue('--sx')) || 0) * zoom, top = r.top - (parseFloat(el.style.getPropertyValue('--sy')) || 0) * zoom;
+        const free = (t) => { const a = { left: left + ux * t, top: top + uy * t }; a.right = a.left + r.width; a.bottom = a.top + r.height; return !titles.some((b) => overlaps(a, b)); };
+        let t = null;
+        for (let i = 0; t === null && i * 6 <= el.dataset.room * zoom; i++) t = free(i * 6) ? i * 6 : free(-i * 6) ? -i * 6 : null;
+        el.style.setProperty('--sx', `${(ux * (t ?? 0)) / zoom}px`);
+        el.style.setProperty('--sy', `${(uy * (t ?? 0)) / zoom}px`);
+        el.toggleAttribute('data-covered', t === null);
+      });
     };
     const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(check); };
     soon();

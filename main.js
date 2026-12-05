@@ -298,5 +298,6 @@ app.whenReady().then(() => {
   main = createWindow({ width: 1280, height: 800, title: 'map' });
   main.on('closed', () => app.quit());
   main.loadFile(page);
+  main.webContents.once('did-finish-load', () => recall.warm().catch((e) => console.error('recall', e.message)));
 });
 app.on('window-all-closed', () => app.quit());

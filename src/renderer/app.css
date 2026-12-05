@@ -446,7 +446,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .recRow .name{font-size:14px}
 .recRow .score{color:var(--mute);font-size:12px;text-align:right}
 .recRow .rel{font-size:13px;color:var(--link)}
-.recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0}
+.recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recRow .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
 .recRow .doneMsg{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--ok);font-size:13px}
 .recRow .doneMsg .sep{color:var(--mute);font-style:normal}

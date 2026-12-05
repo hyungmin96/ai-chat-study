@@ -22,7 +22,7 @@ const inline = (f, i) => `${label(f, i)}\n${fs.readFileSync(f.path, 'utf8')}\n[�
 const CLI = {
   // system(답변 지침 등 매번 같은 부분)은 system prompt로 보내 캐시를 다시 쓴다.
   // 첨부가 있으면 파일 도구를 주지 않고 내용 블록으로 stdin에 보낸다
-  claude: (prompt, m, system, files) => {
+  claude: (prompt, m, system, files, dir, effort) => {
     const blocks = files.flatMap((f, i) => (f.kind === 'text' ? [{ type: 'text', text: inline(f, i) }] : [{ type: 'text', text: label(f, i) }, {
       type: f.kind === 'pdf' ? 'document' : 'image',
       source: { type: 'base64', media_type: f.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: fs.readFileSync(f.path, 'base64') },
@@ -30,7 +30,7 @@ const CLI = {
     const input = files.length ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: [...blocks, { type: 'text', text: prompt }] } })}\n` : undefined;
     return [process.env.CLAUDE_BIN || 'claude', ['-p', ...(input ? ['--input-format', 'stream-json'] : [prompt]), '--system-prompt', system, '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', m,
       // 사용자의 CLAUDE.md·hook·plugin이 답에 섞이지 않게 끄고, 도구는 웹 검색만 준다
-      '--safe-mode', '--tools', 'WebSearch', '--allowedTools', 'WebSearch'], (o) => {
+      '--safe-mode', '--tools', 'WebSearch', '--allowedTools', 'WebSearch', ...(effort ? ['--effort', effort] : [])], (o) => {
       if (o.type === 'result') return o.is_error ? { fail: true } : { final: o.result, tokens: sum(o.usage, 'input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens', 'output_tokens') };
       const d = o.type === 'stream_event' && o.event.delta;
       return d && d.type === 'text_delta' ? { delta: d.text } : null;
@@ -62,13 +62,13 @@ const CLI = {
 };
 
 // { final: 답 전체, tokens }를 돌려준다. onText에는 지금까지 온 글 전체를 넘긴다.
-async function run(model, system, prompt, onText, files, signal) {
+async function run(model, system, prompt, onText, files, signal, effort) {
   if (!Object.hasOwn(MODELS, model)) throw new Error(`unknown model: ${model}`);
   const [cli, m] = MODELS[model];
   const dir = cli === 'agy' && files.length ? fs.mkdtempSync(path.join(os.tmpdir(), 'att-')) : undefined;
   try {
     files.forEach((f, i) => dir && fs.copyFileSync(f.path, path.join(dir, `${i + 1}${path.extname(f.path)}`)));
-    return await call(CLI[cli](prompt, m, system, files, dir), onText, signal);
+    return await call(CLI[cli](prompt, m, system, files, dir, effort), onText, signal);
   } finally { if (dir) fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -161,9 +161,9 @@ ${brief(node.body, 800)}
 후보(id<TAB>제목<TAB>내용 앞부분, 비슷한 순):
 ${list}
 
-[출력 형식] JSON 객체 하나만 쓴다: {"picks": [{"id": "후보 id", "kind": "rel|tier|flow|solve|vs", "name": "관계 이름(10자 안팎)", "why": "근거 1~2문장"}]}
+[출력 형식] JSON 객체 하나만 쓴다: {"picks": [{"id": "후보 id", "kind": "rel|tier|flow|solve|vs", "name": "관계 이름(10자 안팎)", "why": "근거 한 문장(40자 안쪽)"}]}
 - 기준 지식과 관련 없는 후보는 뺀다. 관련이 큰 순서로 최대 3개.
-- kind: rel 연관, tier 상하위(기준이 상위), flow 흐름(기준 다음 단계가 후보), solve 해결(기준이 후보의 문제를 해결), vs 대립. 맞는 것이 없으면 rel.`, null, [], signal);
+- kind: rel 연관, tier 상하위(기준이 상위), flow 흐름(기준 다음 단계가 후보), solve 해결(기준이 후보의 문제를 해결), vs 대립. 맞는 것이 없으면 rel.`, null, [], signal, 'low');
   const r = json(final);
   const ids = new Set(cands.map((c) => String(c.id))), seen = new Set();
   return (Array.isArray(r.picks) ? r.picks : [])

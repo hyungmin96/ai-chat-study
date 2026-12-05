@@ -1162,3 +1162,19 @@
 영향 파일·함수: src/renderer/app.jsx RecCard(1422~1475)·Slide chatFs(3118), src/renderer/app.css #recCard·.recHead·.recRow(431~445)·.fsz(119~120), src/recall.js recommend(62), src/ai.js relate(156)
 결정: 44-1 회색은 앱 --hover 값. 44-2 취소 뒤 행은 다시 선택 가능(사용자 선택). 44-5는 측정 후 결정(사용자 선택), 측정은 코드 변경 없이 임시 스크립트·로그로 하고 결과를 docs/loop/에 기록
 구현: 완료
+
+## 개선 회차 45
+출처: 사용자 update
+화면 테스트: 생략
+루프: 회차 45 종료 승인 (2026-12-05)
+| 번호 | 구분 | 기대 동작 | 영향 화면/기능 |
+|---|---|---|---|
+| 45-1 | 개선 | 연관 추천 Haiku 호출(relate)에만 `--effort low`를 붙인다. 채팅 답(ask) 호출은 그대로 | src/ai.js relate·run·CLI.claude |
+| 45-2 | 개선 | 추천 근거(why)를 Haiku가 짧은 한 문장(약 40자 안쪽)으로 제시하도록 프롬프트를 바꾸고, 카드에서도 한 줄로 보이며 넘치면 …로 자른다 | src/ai.js relate 프롬프트, RecCard .why |
+| 45-3 | 개선 | 앱 시작 시 항상 임베딩 모델을 백그라운드로 미리 로딩한다(모델이 없으면 그때 내려받기 시작) | src/recall.js embed, 앱 시작 |
+| 45-4 | 개선 | 구현 뒤 44-5와 같은 방식(사용자 데이터 사본, 실제 claude CLI)으로 재측정해 전후 비교를 docs/loop/45-speed.md에 기록 | 측정 기록 |
+| 45-5 | 개선 | 연관선 이름이 노드 제목과 겹치면 이름이 선을 따라 비켜 나가 둘 다 보이게 한다(노드 위치는 그대로). 비킬 자리가 없을 때만 지금처럼 이름을 숨긴다 | 지도 연관선 이름 .edgeName, app.jsx 495 data-covered |
+목업: docs/pm/mockup-45.html 승인 (2026-12-05). 단 45-2는 목업(why 제거)과 달리 사용자 말로 "1줄로 간략하게 why 제시"로 확정, 45-5는 목업 없이 사용자 말로 확정
+영향 파일·함수: src/ai.js CLI.claude(31)·run(65)·relate(156~172), src/recall.js embed(29~37), src/renderer/app.jsx RecCard(1422~1475, .why 1471)·연관선 라벨(452~455)·가림 검사(488~502), src/renderer/app.css .edgeName[data-covered](266)·#recCard .why
+결정: effort는 low(사용자 선택), why는 짧게 받고 1줄 표시(사용자 선택), 모델 미리 로딩은 항상(사용자 선택), 재측정 함(사용자 선택), 척력은 연관선 이름만 선을 따라 이동(사용자 선택). --bare는 OAuth 미지원(claude --help)이라 제외
+구현: 완료

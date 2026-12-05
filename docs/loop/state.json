@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 51,
+  "iter": 52,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1620,13 +1620,33 @@
     {
       "event": "review-skipped",
       "iter": 51
+    },
+    {
+      "event": "improve",
+      "round": 45,
+      "items": "45-1 relate effort low; 45-2 why 한 줄; 45-3 임베딩 모델 미리 로딩; 45-4 재측정; 45-5 연관선 이름 척력",
+      "after_iter": 51
+    },
+    {
+      "event": "skip",
+      "round": 45,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 52
     }
   ],
-  "updated": 1796454389,
+  "updated": 1796455363,
   "gates": {
     "dev": {
-      "iter": 50,
-      "sid": "fc2f6f97-b0ee-412d-be64-a1f59fe90ea5"
+      "iter": 51,
+      "sid": "a4349a8c-7528-48db-b6d0-58c50a71e892"
     },
     "tester": {
       "iter": 1,
@@ -2025,8 +2045,8 @@
     ],
     "round": 43
   },
-  "round": 44,
-  "round_start": 50,
+  "round": 45,
+  "round_start": 51,
   "skip": [
     "analyst",
     "review",

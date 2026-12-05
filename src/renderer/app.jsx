@@ -2125,9 +2125,8 @@ function App() {
     if (open) { setView(open); return; }
     const turns = await api.readChat(id);
     chatIds.current[id] = id;
-    // 저장 제안이 없는 예전 대화는 새 주제·질문 제목으로 카드를 시작한다
     const items = turns.flatMap((t) => add({ t: 'me', text: t.question, files: t.files }, { t: 'ai', model: t.model, text: t.answer, q: t.question, saved: t.saved, at: t.at, tokens: t.tokens,
-      r: { answer: t.answer, situation: t.situation || '', placement: t.placement || { mode: 'new', title: '' } } }));
+      r: { answer: t.answer, situation: t.situation || '' } }));
     setViews((s) => (s[id] ? s : { ...s, [id]: items }));
     setView(id);
   }

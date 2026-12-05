@@ -1,4 +1,4 @@
-// 개선 회차 13 (T32~T44). 앱은 임시 APP_DB와 임시 --user-data-dir로만 연다(helpers.mjs의 launch는 낡아서 쓰지 않는다).
+// 개선 회차 13 (T32~T41). 앱은 임시 APP_DB와 임시 --user-data-dir로만 연다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -32,12 +32,12 @@ function respond(sb, answer, meta = {}) {
   setResponses(sb, [{ raw: JSON.stringify({ type: 'result', is_error: false, result: `${answer}\n<<<META>>>\n${JSON.stringify(info)}` }) }]);
 }
 
-/** 질문 보내기 → 답과 카드 버튼이 뜨면(자동 저장까지 끝난 뒤다) 그 문답 칸을 돌려준다 */
+/** 질문 보내기 → 답과 삭제 버튼이 뜨면(자동 저장까지 끝난 뒤다) 그 문답 칸을 돌려준다 */
 async function ask(page, question, answer) {
   await page.fill('#q', question);
   await page.click('#send');
   const turn = page.locator('#log .turn', { hasText: answer });
-  await turn.locator('.cardBtn').waitFor({ timeout: 15000 });
+  await turn.locator('.dropBtn').waitFor({ timeout: 15000 });
   return turn;
 }
 
@@ -63,57 +63,40 @@ const prompt = (sb) => calls(sb).at(-1).args[1];
 
 // ---- 항목 1: 점검용 문답 자동 저장 제외
 
-test('T32 knowledge:false면 자동 분류가 켜져 있어도 저장하지 않고 카드 버튼은 활성, 예전에 물은 것은 그대로', O, () => withApp(async ({ sb, page }) => {
+test('T32 knowledge:false·덧붙임 제안이어도 질문마다 새 노드로 저장하고, 예전에 물은 것은 그대로', O, () => withApp(async ({ sb, page }) => {
   const ids = await seed(page, [['몬스테라 물주기', [['몬스테라 물은 얼마나 자주 줘요?', '겉흙이 마르면 주세요.']]]]);
   const id = ids['몬스테라 물주기'];
-  assert.equal(await page.getAttribute('#autoSort', 'aria-checked'), 'true');
+  assert.equal(await page.locator('#autoSort').count(), 0);
   respond(sb, '문제입니다. 물은 언제 줄까요?', { knowledge: false, placement: { mode: 'append', targetId: id, title: '' }, relatedIds: [id] });
-  const first = await ask(page, '몬스테라 퀴즈 하나 내줘', '문제입니다');
+  await ask(page, '몬스테라 퀴즈 하나 내줘', '문제입니다');
   respond(sb, '정답이에요, 잘했어요.', { knowledge: false });
-  const second = await ask(page, '겉흙이 마르면요', '정답이에요');
-  await sleep(500);
-  assert.equal(counts(sb), '1|1');
-  for (const turn of [first, second]) {
-    const btn = turn.locator('.cardBtn');
-    assert.equal(await btn.isEnabled(), true);
-    assert.equal(await btn.getAttribute('aria-label'), '카드로 저장');
-  }
+  await ask(page, '겉흙이 마르면요', '정답이에요');
+  assert.equal(counts(sb), '3|3');
+  assert.equal(sql(sb.db, `select count(*) from current_entries where node_id = '${id}'`).out, '1');
   assert.match(await page.locator('#log .old').first().innerText(), /예전에 물은 것[\s\S]*몬스테라 물주기/);
   assert.equal(await page.locator('#log .err').count(), 0);
 }));
 
-test('T33 knowledge:false 답은 카드로 저장 버튼으로 한 번 저장할 수 있다', O, () => withApp(async ({ sb, page }) => {
+test('T33 답 아래 카드 저장·바꾸기·위치 글이 없고, knowledge:false 답도 질문 앞 10글자 제목으로 저장된다', O, () => withApp(async ({ sb, page }) => {
   respond(sb, '퀴즈 답입니다.', { knowledge: false, placement: { mode: 'new', targetId: null, title: '퀴즈 지식' } });
-  const turn = await ask(page, '퀴즈 하나 내줘', '퀴즈 답입니다');
-  assert.equal(counts(sb), '0|0');
-  await turn.locator('.cardBtn').click();
-  await turn.locator('.card').getByRole('button', { name: '저장', exact: true }).click();
-  await turn.locator('.cardBtn[aria-label="저장됨"]:disabled').waitFor();
+  const turn = await ask(page, '퀴즈 하나 내줘 지금 바로', '퀴즈 답입니다');
+  for (const sel of ['.cardBtn', '.moveBtn', '.savedAt']) assert.equal(await turn.locator(sel).count(), 0, `${sel}가 남아 있다`);
   assert.equal(counts(sb), '1|1');
-  assert.equal(sql(sb.db, 'select title, question from current_nodes n join entries e on e.node_id = n.id').out, '퀴즈 지식|퀴즈 하나 내줘');
+  assert.equal(sql(sb.db, 'select title, question from current_nodes n join entries e on e.node_id = n.id').out, '퀴즈 하나 내줘 지|퀴즈 하나 내줘 지금 바로');
 }));
 
-test('T34 프롬프트에 knowledge 필드와 false 조건 지시가 있다', O, () => withApp(async ({ sb, page }) => {
-  respond(sb, '안녕하세요.');
-  await ask(page, '안녕', '안녕하세요');
-  assert.ok(prompt(sb).includes('"knowledge"'), '출력 JSON 형식에 "knowledge"가 없다');
-  assert.ok(prompt(sb).includes('퀴즈 요청·채점·답 제출·잡담이면 false'), 'false 조건 지시가 없다');
-}));
-
-test('T35 knowledge가 true이거나 없으면 지금처럼 자동 저장한다', O, () => withApp(async ({ sb, page }) => {
+test('T35 knowledge가 true이거나 없어도 저장하고 저장 실패 문구가 없다', O, () => withApp(async ({ sb, page }) => {
   respond(sb, '참 표시 답.', { knowledge: true });
   const first = await ask(page, '첫 질문', '참 표시 답');
   respond(sb, '표시 없는 답.');
   const second = await ask(page, '둘째 질문', '표시 없는 답');
   assert.equal(counts(sb), '2|2');
-  for (const turn of [first, second]) assert.equal(await turn.locator('.cardBtn[aria-label="저장됨"]:disabled').count(), 1);
+  for (const turn of [first, second]) assert.equal(await turn.locator('.err').count(), 0);
 }));
 
 // ---- 항목 2: 하위 개념 branch 분류
 
-const RULE = '기존 지식의 하위 개념이거나 조건·시점이 다른 상황이면 branch(새 제목), 같은 질문의 보충·재질문만 append';
-
-test('T36 프롬프트의 기존 지식에 문답 질문이 들어가고 새 mode 규칙으로 바뀐다', O, () => withApp(async ({ sb, page }) => {
+test('T36 프롬프트의 기존 지식에 지식 줄과 문답 질문이 들어간다', O, () => withApp(async ({ sb, page }) => {
   const ids = await seed(page, [
     ['몬스테라 물주기', [['몬스테라 물은 얼마나 자주 줘요?', '답A'], ['받침에 고인 물은 버려요?', '답B']]],
     ['김치 발효', [['김치는 왜 겨울에 천천히 익어요?', '답C']]],
@@ -123,8 +106,6 @@ test('T36 프롬프트의 기존 지식에 문답 질문이 들어가고 새 mod
   const p = prompt(sb);
   for (const [title, id] of Object.entries(ids)) assert.ok(p.includes(`${id}\t${title}`), `지식 줄 없음: ${title}`);
   for (const q of ['몬스테라 물은 얼마나 자주 줘요?', '받침에 고인 물은 버려요?', '김치는 왜 겨울에 천천히 익어요?']) assert.ok(p.includes(q), `질문 없음: ${q}`);
-  assert.ok(p.includes(RULE), '새 규칙 문장이 없다');
-  assert.ok(!p.includes('같은 주제의 추가 문답이면 append'), '예전 규칙이 남아 있다');
 }));
 
 test('T37 지식마다 최근 문답 질문 5개만 들어간다', O, () => withApp(async ({ sb, page }) => {
@@ -136,11 +117,10 @@ test('T37 지식마다 최근 문답 질문 5개만 들어간다', O, () => with
   assert.deepEqual(got, [...[3, 4, 5, 6, 7].map((i) => `많은 질문 ${i}번`), '먼저 질문 1번', '먼저 질문 2번'].sort());
 }));
 
-test('T38 지식이 없으면 (없음)과 새 규칙으로 묻고 답을 저장한다', O, () => withApp(async ({ sb, page }) => {
+test('T38 지식이 없으면 (없음)으로 묻고 답을 저장한다', O, () => withApp(async ({ sb, page }) => {
   respond(sb, '첫 답.');
   await ask(page, '첫 질문', '첫 답');
   assert.ok(prompt(sb).includes('(없음)'));
-  assert.ok(prompt(sb).includes(RULE), '새 규칙 문장이 없다');
   assert.equal(counts(sb), '1|1');
 }));
 
@@ -182,26 +162,25 @@ async function find(page, word) {
   await page.press('#mapSearch', 'Enter');
 }
 const closed = (page) => page.locator('#searchDlg').waitFor({ state: 'detached' });
-const noMatch = (page) => page.getByText('제목에 맞는 지식이 없어요.').waitFor();
+const noMatch = (page) => page.getByText('맞는 지식이 없어요.', { exact: true }).waitFor();
 const hitTitles = async (page) => (await page.locator('.react-flow__node.hit b').allInnerTexts()).sort();
 
-test('T39 지도 검색: 제목에 든 노드만 강조, 본문의 말은 찾지 않고, 빈 검색은 원래대로', O, () => withApp(async ({ page }) => {
+test('T39 지도 검색 Enter: 제목·질문·답·덧붙인 문답의 말이 든 노드만 강조, 없는 말은 안내와 직전 강조 유지, 빈 검색은 원래대로', O, () => withApp(async ({ page }) => {
   await seed(page, MAP);
   await openMap(page);
   await shows(page, [], 'normal');
-  for (const [word, title] of [['발효', '김치 발효'], ['몬스테라', '몬스테라 물주기'], ['쓴맛', '커피 쓴맛']]) {
+  for (const [word, title] of [['발효', '김치 발효'], ['식으면', '커피 쓴맛'], ['유산균', '김치 발효'], ['받침', '몬스테라 물주기'], ['뿌리 썩음', '몬스테라 물주기'], ['쓴맛', '커피 쓴맛']]) {
     await find(page, word);
     await closed(page);
     await shows(page, [title]);
   }
-  for (const word of ['식으면', '유산균', '받침', '뿌리 썩음']) { // 질문·답·덧붙인 문답에만 있는 말
-    await find(page, word);
-    await noMatch(page);
-    assert.deepEqual(await hitTitles(page), ['커피 쓴맛'], `직전 강조가 바뀌었다: ${word}`);
-  }
+  await find(page, '바나나');
+  await noMatch(page);
+  assert.deepEqual(await hitTitles(page), ['커피 쓴맛'], '직전 강조가 바뀌었다');
   await find(page, '');
   await closed(page);
-  await shows(page, [], 'normal');
+  await until(async () => (await page.locator('.react-flow__node:is(.hit,.miss)').count()) === 0, '', 3000).catch(() => {});
+  assert.equal(await page.locator('.react-flow__node:is(.hit,.miss)').count(), 0, '빈 검색 뒤 검색 강조·흐림이 남았다');
 }));
 
 test('T40 지도 검색에서 Enter: 맞는 노드를 모두 강조하고 첫 결과를 가운데로 옮겨 지식 창을 연다', O, () => withApp(async ({ app, page }) => {
@@ -237,50 +216,4 @@ test('T41 지도 검색 결과 0건: 상자에 안내만 띄우고 흐리게·�
   await page.press('#mapSearch', 'Escape');
   await closed(page);
   await shows(page, [], 'normal');
-}));
-
-test('T42 search(text): 제목이 맞는 지식 id만, 특수문자는 글자 그대로, 본문의 말·빈 값·잘못된 값·지운 지식은 빈 목록', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [...MAP, ['실내 습도 50%', [['습도는 얼마가 좋아요?', '50% 이상이 좋아요.']]]]);
-  const search = (text) => page.evaluate((t) => window.api.search(t), text);
-  assert.deepEqual(await search('몬스테라'), [ids['몬스테라 물주기']]); // 제목·질문 둘 다 맞아도 한 번
-  assert.deepEqual(await search('%'), [ids['실내 습도 50%']]);
-  assert.deepEqual(await search('유산균'), []); // 답에만 있는 말
-  for (const bad of ['_', "' or 1=1 --", '', '   ', undefined, 7, 'x'.repeat(100000)]) assert.deepEqual(await search(bad), [], `입력: ${String(bad).slice(0, 20)}`);
-  assert.deepEqual(await search('커피'), [ids['커피 쓴맛']]);
-  await page.evaluate((nodeId) => window.api.remove({ nodeId, chats: false, spread: false }), ids['커피 쓴맛']);
-  assert.deepEqual(await search('커피'), []);
-}));
-
-// ---- 항목 4: 지식 창 점검 토글
-
-const QUIZ = [['점검할 지식', [['첫째 질문', '첫째 답'], ['둘째 질문', '둘째 답'], ['셋째 질문', '셋째 답']]]];
-
-/** 지도에서 노드를 눌러 지식 창을 연다 */
-async function openKp(app, page, title) {
-  await page.click('#mapToggle');
-  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, title).click()]);
-  kp.setDefaultTimeout(5000);
-  await kp.locator('#kpList > li').first().waitFor();
-  return kp;
-}
-const shown = async (kp, cls) => (await kp.locator(`#kpList .${cls}:visible`).allInnerTexts()).map((t) => t.trim());
-const reveal = (kp) => kp.locator('#kpList').getByRole('button', { name: '답 보기', exact: true });
-
-test('T44 점검 토글: 선으로 비친 문답도 숨기고, 다시 켜면 펼쳤던 답도 다시 숨는다', O, () => withApp(async ({ app, page }) => {
-  const ids = await seed(page, [...QUIZ, ['이어 준 지식', [['비친 질문', '비친 답']]]]);
-  await page.evaluate(([source, target]) => window.api.link({ source, target, sourceHandle: 'r', targetHandle: 'l' }),
-    [ids['이어 준 지식'], ids['점검할 지식']]);
-  await page.reload();
-  await page.locator('#q').waitFor();
-  const kp = await openKp(app, page, '점검할 지식');
-  const toggle = kp.locator('#kpQuiz');
-  await toggle.click();
-  assert.deepEqual(await shown(kp, 'a'), []);
-  assert.equal(await reveal(kp).count(), 4);
-  await reveal(kp).last().click();
-  assert.deepEqual(await shown(kp, 'a'), ['비친 답']);
-  await toggle.click();
-  await toggle.click();
-  assert.deepEqual(await shown(kp, 'a'), []);
-  assert.equal(await reveal(kp).count(), 4);
 }));

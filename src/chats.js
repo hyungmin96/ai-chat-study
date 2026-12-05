@@ -1,4 +1,4 @@
-// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, placement, files?}). 지식 삭제(remove)·채팅 삭제(drop·clear) 말고는 덧붙이기만 한다.
+// 대화 파일: <dir>/<id>.jsonl, 한 줄에 문답 1개({at, model, question, answer, situation, files?}). 지식 삭제(remove)·채팅 삭제(drop·clear) 말고는 덧붙이기만 한다.
 // 첨부 파일은 <dir>/files에 있다(src/files.js).
 const fs = require('node:fs');
 const path = require('node:path');

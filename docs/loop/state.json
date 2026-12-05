@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 48,
+  "iter": 50,
   "approach": 1,
-  "status": "review",
+  "status": "done",
   "history": [
     {
       "iter": 1,
@@ -1540,9 +1540,69 @@
         "T75"
       ],
       "independence": "declared"
+    },
+    {
+      "iter": 49,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 0,
+      "total": 37,
+      "failed": [
+        "T116",
+        "T120",
+        "T123",
+        "T128",
+        "T32",
+        "T33",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40",
+        "T54",
+        "T55",
+        "T58",
+        "T63",
+        "T76",
+        "T86",
+        "T130",
+        "T131",
+        "T132",
+        "T133",
+        "T134",
+        "T135",
+        "T136",
+        "T137",
+        "T138",
+        "T139",
+        "T140",
+        "T141",
+        "T142",
+        "T143",
+        "T144",
+        "T145",
+        "T146",
+        "T147",
+        "T148"
+      ],
+      "independence": "declared"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "update 36·37·42 등 이후 낡은 테스트를 approved.md 최신 회차 기준으로 정리(사용자 결정 2026-12-05)"
+    },
+    {
+      "iter": 50,
+      "approach": 1,
+      "result": "PASS",
+      "passed": 37,
+      "total": 37,
+      "failed": [],
+      "independence": "declared"
     }
   ],
-  "updated": 1796394148,
+  "updated": 1796404130,
   "gates": {
     "dev": {
       "iter": 48,
@@ -1558,7 +1618,7 @@
     }
   },
   "tests_lock": {
-    "hash": "04f24e15f83245a800ef5f6c5353fada3ffc293e1e5c82732b64391ef4d049d3",
+    "hash": "229c4276392a1887a851212a01fdb86ccc55de76992899c394a4b02222235af5",
     "red": {
       "T32": "FAIL",
       "T33": "FAIL",

@@ -9,7 +9,6 @@ import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep, useSonnet 
 
 const O = { timeout: 90000 };
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
-const BLUE = 'rgb(111, 179, 217)';
 
 async function withApp(fn, sb = sandbox()) {
   if (!fs.existsSync(path.join(sb.cli, 'responses.json'))) setResponses(sb, [{ raw: '', exit: 1 }]);
@@ -96,35 +95,13 @@ async function selectAll(page) {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press(`${MOD}+KeyA`);
 }
-const link = (page, ids, pairs) => page.evaluate(async (list) => {
-  for (const [source, target] of list) await window.api.link({ source, target, sourceHandle: 'r', targetHandle: 'l' });
-}, pairs.map(([a, b]) => [ids[a], ids[b]]));
+const link = (page, ids, pairs, kind) => page.evaluate(async ([list, kind]) => {
+  for (const [source, target] of list) await window.api.link({ source, target, sourceHandle: 'r', targetHandle: 'l', kind });
+}, [pairs.map(([a, b]) => [ids[a], ids[b]]), kind]);
 const wins = (app) => app.windows().filter((w) => w.url().includes('node='));
 
 const TWO = [['갑뿌리', null, '갑'], ['갑중간', '갑뿌리'], ['갑끝', '갑중간'], ['을뿌리', null, '을']];
 
-/** 숨기지 않은 지식의 제목과 선의 수 */
-const visible = async (page, want, lines, msg) => {
-  await eq(async () => (await page.locator('.react-flow__node b:visible').allInnerTexts()).sort(), [...want].sort(), `${msg} 보이는 점`);
-  await eq(() => page.locator('.react-flow__edge').evaluateAll((els) => els.filter((el) => getComputedStyle(el).visibility !== 'hidden').length), lines, `${msg} 보이는 선`);
-};
-
-test('T100 28 점 표기: 60% 미만은 2개 이상 이어진 점만 남고, 그 위에서는 제목이 75%→60%에서 흐려진다 (필수)', O, () => withApp(async ({ page }) => {
-  await seed(page, TWO);
-  const all = ['갑뿌리', '갑중간', '갑끝', '을뿌리'];
-  for (const [pct, faded] of [[100, '1'], [75, '1'], [60, '0.5']]) {
-    await zoom(page, pct);
-    await visible(page, all, 2, `${pct}%`);
-    await count(page.locator('.grp'), 2, `${pct}% 그룹 테두리`);
-    await labels(page, { '갑뿌리': '1', '갑중간': faded, '갑끝': faded, '을뿌리': faded }, `${pct}% 제목`);
-  }
-  for (const pct of [45, 30, 20]) {
-    await zoom(page, pct);
-    await visible(page, ['갑중간'], 0, `${pct}%`);
-    await count(page.locator('.grp'), 2, `${pct}% 그룹 테두리`);
-    await labels(page, { '갑중간': '1' }, `${pct}% 제목`);
-  }
-}));
 
 test('T101 28 헷갈림: 어느 배율에서도 그 점에만 표시한다', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, TWO);
@@ -135,22 +112,10 @@ test('T101 28 헷갈림: 어느 배율에서도 그 점에만 표시한다', O, 
     await zoom(page, pct);
     await count(page.locator('.react-flow__node.weak'), 1, `${pct}% 표시한 점`);
     assert.match(await node(page, '갑끝').getAttribute('class'), /\bweak\b/);
-    assert.notEqual(await css(node(page, '갑끝').locator('.node'), 'boxShadow'), 'none');
+    assert.equal(await css(node(page, '갑끝').locator('.node'), 'outlineStyle'), 'dotted');
+    assert.equal(await css(node(page, '갑끝').locator('.node'), 'outlineColor'), 'rgb(255, 107, 107)');
   }
 }));
-
-test('T102 29 낮은 배율: 30%는 2개 이상, 30% 미만은 4개 이상 이어진 주황 점만 제목과 함께 남는다', O, () => withApp(async ({ page }) => {
-  await seed(page, [['큰', null, '갑'], ['가지', '큰'], ['잎1', '큰'], ['잎2', '큰'], ['잎3', '큰'], ['끝', '가지'], ['홀로']]);
-  assert.equal(await css(node(page, '큰').locator('.node'), 'backgroundColor'), 'rgb(217, 119, 87)', '주황');
-  await zoom(page, 30);
-  await visible(page, ['큰', '가지'], 1, '30%');
-  await labels(page, { '큰': '1', '가지': '1' }, '30% 제목');
-  await zoom(page, 20);
-  await visible(page, ['큰'], 0, '20%');
-  await labels(page, { '큰': '1' }, '20% 제목');
-}));
-
-
 
 test('T105 30 대상으로 가도 배율을 바꾸지 않는다 (필수)', O, () => withApp(async ({ app, page }) => {
   await seed(page, TWO);
@@ -162,16 +127,11 @@ test('T105 30 대상으로 가도 배율을 바꾸지 않는다 (필수)', O, ()
   await search(page, '갑끝');
   await zoomIs(page, 30);
   await count(page.locator('.react-flow__node.hit').filter({ hasText: '갑끝' }), 1, '강조');
+  assert.equal(await page.locator('#zPct').innerText(), '30%');
   const kp = wins(app)[0];
   await until(async () => (await kp.locator('#kpTitle').innerText({ timeout: 500 })) === '갑끝', '새 대상의 창', 5000); // 읽는 중에는 Esc를 못 받는다
   await kp.keyboard.press('Escape').catch(() => {}); // 누르는 순간 창이 닫혀 키 떼기는 실패한다
   await eq(async () => wins(app).length, 0, '창 닫힘');
-  await zoomIs(page, 30);
-  await page.click('.react-flow__pane', { position: { x: 5, y: 300 } });
-  await page.click('#reviewStart'); // 점검한 적 없는 지식 4개라 바로 시작
-  await count(page.locator('.react-flow__node.cur'), 1, '복습 대상');
-  await zoomIs(page, 30);
-  await page.locator('#review button', { hasText: '끝내기' }).click();
   await zoomIs(page, 30);
 }));
 
@@ -186,18 +146,10 @@ test('T106 31 검색 대상이 여럿이면 대상 점을 강조하고 나머지
   await labels(page, { '사과 하나': '1', '사과 둘': '1' }, '대상 제목');
 }));
 
-test('T107 31 연결 없음은 40% 아래로 내려가지 않고 강조한다', O, () => withApp(async ({ page }) => {
-  await seed(page, [['짝'], ['짝꿍', '짝'], ...Array.from({ length: 14 }, (_, i) => [`혼자${i + 10}`])]);
-  await page.click('#lonely');
-  await count(page.locator('.react-flow__node.hit'), 14, '강조');
-  await sleep(300);
-  assert.ok(Number((await page.locator('#zPct').innerText()).replace('%', '')) >= 40, '40% 이상');
-  assert.equal(await css(node(page, '짝'), 'opacity'), '0.3');
-}));
-
-
-test('T109 31 ⌘A는 보이는 점만 고른다', O, () => withApp(async ({ page }) => {
-  await seed(page, TWO);
+test('T109 31 ⌘A는 주변만 보기로 숨은 점을 빼고 고른다', O, () => withApp(async ({ page }) => {
+  const ids = await seed(page, TWO);
+  await link(page, ids, [['갑뿌리', '갑중간']]);
+  await reload(page);
   const bar = (want, msg) => eq(() => page.locator('#selBar span').allInnerTexts(), [want], msg);
   await zoom(page, 30);
   await selectAll(page);
@@ -209,40 +161,44 @@ test('T109 31 ⌘A는 보이는 점만 고른다', O, () => withApp(async ({ pag
   await shown(page, ['갑뿌리', '갑중간'], '주변만 보기');
   await selectAll(page);
   await bar('2개 선택', '보이는 것만');
+  assert.deepEqual(await page.locator('#selBar span').allInnerTexts(), ['2개 선택']);
 }));
 
-test('T110 32 연관선은 평소 흐리게, 마우스를 올리거나 창을 연 지식의 선은 진하게', O, () => withApp(async ({ app, page }) => {
+test('T110 32 연관선은 평소 흐리게, 마우스를 올려도 그대로이고 고르거나 패널을 연 지식의 선은 진하게', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [['가'], ['나']]);
-  await link(page, ids, [['가', '나']]);
+  await link(page, ids, [['가', '나']], 'rel');
   await reload(page);
   const line = page.locator('.react-flow__edge.link .react-flow__edge-path');
-  const faint = () => eq(() => css(line, 'opacity'), '0.3', '흐리게');
+  const faint = () => eq(() => css(line, 'opacity'), '0.4', '흐리게');
   const strong = () => eq(() => css(line, 'opacity'), '1', '진하게');
   await faint();
   await node(page, '가').hover();
+  await faint();
+  await node(page, '가').click();
   await strong();
-  await page.mouse.move(5, 400);
+  await page.click('.react-flow__pane', { position: { x: 5, y: 300 } });
   await faint();
   await node(page, '나').dblclick();
-  await until(async () => wins(app).length === 1, '지식 창', 5000);
+  await count(page.locator('.fwin'), 1, '작은 창');
   await page.mouse.move(5, 400);
   await strong();
+  assert.equal(await css(line, 'opacity'), '1');
 }));
 
 
-test('T112 34 연관선·연결점은 파랑 둥근 점선, 그룹 테두리와 점은 같은 그룹 색', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['가', null, '갑'], ['나', '가']]);
-  await link(page, ids, [['가', '나']]);
+test('T112 34 연관선은 회색 둥근 점선, 연결점은 파랑, 같은 그룹의 점은 같은 그룹 색', O, () => withApp(async ({ page }) => {
+  const ids = await seed(page, [['가', null, '갑'], ['나', '가'], ['다']]);
+  await link(page, ids, [['가', '다']], 'rel');
   await reload(page);
   const line = page.locator('.react-flow__edge.link .react-flow__edge-path');
-  assert.equal(await css(line, 'stroke'), BLUE);
+  assert.equal(await css(line, 'stroke'), 'rgb(187, 187, 187)');
   assert.equal(await css(line, 'strokeLinecap'), 'round');
-  assert.equal(await css(node(page, '가').locator('.react-flow__handle[data-handleid="r"]'), 'backgroundColor'), BLUE);
-  const colour = 'rgb(214, 160, 182)';
-  assert.equal(await css(page.locator('.grp'), 'borderTopColor'), colour);
-  assert.equal(await css(node(page, '가').locator('.node'), 'backgroundColor'), colour);
-  assert.equal(await css(page.locator('.grp'), 'borderTopStyle'), 'dashed');
-  assert.notEqual(await css(page.locator('.react-flow__edge:not(.link) .react-flow__edge-path'), 'stroke'), BLUE);
+  assert.notEqual(await css(line, 'strokeDasharray'), 'none');
+  assert.equal(await css(node(page, '가').locator('.react-flow__handle[data-handleid="r"]'), 'backgroundColor'), 'rgb(77, 163, 255)');
+  const colour = await css(node(page, '가').locator('.node'), 'backgroundColor');
+  assert.equal(await css(node(page, '나').locator('.node'), 'backgroundColor'), colour);
+  assert.equal(await css(node(page, '다').locator('.node'), 'backgroundColor'), 'rgb(220, 220, 220)');
+  assert.notEqual(colour, 'rgb(220, 220, 220)');
 }));
 
 // ---- T60~T62 대체: 기대 결과는 같고, 자식 지식이 보이는 70%에서 우클릭한다
@@ -252,12 +208,10 @@ const parents = (page, want) => eq(async () => {
   const { nodes } = await listMap(page);
   return Object.fromEntries(nodes.map((n) => [n.title, nodes.find((p) => p.id === n.parentId)?.title ?? null]));
 }, want, '상위');
-const edges = (page, want) => eq(async () => (await page.locator('.react-flow__edge').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))).sort(), want, '가지 선');
 const texts = (loc, want) => eq(async () => (await loc.allInnerTexts()).map((t) => t.trim()), want, '글');
 const moved = (sb) => sql(sb.db, 'select count(*) from reparents').out;
 async function reparentForm(page, title) {
   await openMap(page);
-  await zoom(page, 70);
   await node(page, title).click({ button: 'right' });
   await page.locator('#nodeMenu #reparent').click();
   const form = page.locator('#reparentForm');
@@ -266,7 +220,7 @@ async function reparentForm(page, title) {
 }
 async function toTop(page, title) {
   const form = await reparentForm(page, title);
-  await form.getByRole('button', { name: '최상위로', exact: true }).click();
+  await form.getByRole('button', { name: '연관 없이 두기', exact: true }).click();
   await form.waitFor({ state: 'detached' });
 }
 async function under(page, title, parent) {
@@ -277,26 +231,23 @@ async function under(page, title, parent) {
   await form.waitFor({ state: 'detached' });
 }
 
-test('T113 상위 바꾸기: 최상위로 보내고 다른 지식 아래로 옮기면 지도 선이 바뀌고 다시 켜도 남는다 (필수)', O, async () => {
+test('T113 연관 바꾸기: 연관 없이 두고 다른 지식의 연관으로 옮기면 상위가 바뀌고 다시 켜도 남는다 (필수)', O, async () => {
   const sb = sandbox();
   let ids;
   const top = { '부모 지식': null, '자식 지식': null, '다른 지식': null };
   const after = { ...top, '자식 지식': '다른 지식' };
   await withApp(async ({ page }) => {
     ids = await seed(page, [['부모 지식'], ['자식 지식', '부모 지식'], ['다른 지식']]);
-    await edges(page, [`${ids['부모 지식']}>${ids['자식 지식']}`]);
     await node(page, '자식 지식').click({ button: 'right' });
-    assert.equal((await page.locator('#nodeMenu #reparent').innerText()).trim(), '상위 바꾸기');
+    assert.equal((await page.locator('#nodeMenu #reparent').innerText()).trim(), '연관 바꾸기');
     await page.keyboard.press('Escape');
 
     await toTop(page, '자식 지식');
     await parents(page, top);
-    await edges(page, []);
     assert.equal(moved(sb), '1');
 
     await under(page, '자식 지식', '다른 지식');
     await parents(page, after);
-    await edges(page, [`${ids['다른 지식']}>${ids['자식 지식']}`]);
     assert.equal(moved(sb), '2');
     assert.equal(sql(sb.db, `select parent_id from nodes where id = '${ids['자식 지식']}'`).out, ids['부모 지식']);
     assert.equal(sql(sb.db, 'select count(*) from entries').out, '3');
@@ -304,7 +255,6 @@ test('T113 상위 바꾸기: 최상위로 보내고 다른 지식 아래로 옮�
   await withApp(async ({ page }) => {
     await openMap(page);
     await parents(page, after);
-    await edges(page, [`${ids['다른 지식']}>${ids['자식 지식']}`]);
   }, sb);
   assert.equal(calls(sb).length, 0);
 });
@@ -325,7 +275,7 @@ test('T114 후보에는 자기와 자손이 없고, 취소하면 그대로이며
   await reload(page);
   const root = await reparentForm(page, '뿌리');
   assert.equal(await root.getByRole('button', { name: '바꾸기', exact: true }).isDisabled(), true);
-  assert.equal(await root.getByRole('button', { name: '최상위로', exact: true }).isVisible(), true);
+  assert.equal(await root.getByRole('button', { name: '연관 없이 두기', exact: true }).isVisible(), true);
   await root.getByRole('button', { name: '취소', exact: true }).click();
   await root.waitFor({ state: 'detached' });
   await parents(page, { '뿌리': null, '가지': '뿌리', '잎': '가지', '형제': '뿌리' });
@@ -333,9 +283,9 @@ test('T114 후보에는 자기와 자손이 없고, 취소하면 그대로이며
   assert.deepEqual(errors, []);
 }));
 
-test('T115 상위를 바꾸면 열린 지식 창의 하위 제목 줄이 바로 갱신된다', O, () => withApp(async ({ app, page }) => {
+test('T115 연관을 바꾸면 검색으로 연 지식 창의 하위 제목 줄이 바로 갱신된다', O, () => withApp(async ({ app, page }) => {
   await seed(page, [['뿌리 지식'], ['자식 지식', '뿌리 지식'], ['손자 지식', '자식 지식'], ['새 상위']]);
-  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), node(page, '뿌리 지식').dblclick()]);
+  const [kp] = await Promise.all([app.waitForEvent('window', { timeout: 5000 }), search(page, '뿌리 지식')]);
   kp.setDefaultTimeout(5000);
   await kp.locator('#kpList li').first().waitFor();
   const subs = kp.locator('#kpList h2.sub span');
@@ -348,4 +298,5 @@ test('T115 상위를 바꾸면 열린 지식 창의 하위 제목 줄이 바로 
 
   await under(page, '자식 지식', '뿌리 지식');
   await texts(subs, both);
+  assert.deepEqual((await subs.allInnerTexts()).map((t) => t.trim()), both);
 }));

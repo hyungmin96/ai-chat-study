@@ -1,0 +1,41 @@
+PASS
+# 리뷰 50
+검증 주체: 스크립트 실행(독립 실행, LLM 없음)
+실행: node --test --test-reporter=tap --test-force-exit tests/e2e/chat.test.mjs tests/e2e/map.test.mjs tests/e2e/cli.test.mjs tests/e2e/store.test.mjs tests/e2e/round13.test.mjs tests/e2e/round14.test.mjs tests/e2e/round15.test.mjs tests/e2e/round18.test.mjs tests/e2e/round18-review.test.mjs tests/e2e/round18-fold.test.mjs tests/e2e/round18-pane.test.mjs tests/e2e/round43.test.mjs
+- T116 PASS: 테스트 통과
+- T120 PASS: 테스트 통과
+- T123 PASS: 테스트 통과
+- T128 PASS: 테스트 통과
+- T32 PASS: 테스트 통과
+- T33 PASS: 테스트 통과
+- T35 PASS: 테스트 통과
+- T36 PASS: 테스트 통과
+- T37 PASS: 테스트 통과
+- T38 PASS: 테스트 통과
+- T39 PASS: 테스트 통과
+- T40 PASS: 테스트 통과
+- T54 PASS: 테스트 통과
+- T55 PASS: 테스트 통과
+- T58 PASS: 테스트 통과
+- T63 PASS: 테스트 통과
+- T76 PASS: 테스트 통과
+- T86 PASS: 테스트 통과
+- T130 PASS: 테스트 통과
+- T131 PASS: 테스트 통과
+- T132 PASS: 테스트 통과
+- T133 PASS: 테스트 통과
+- T134 PASS: 테스트 통과
+- T135 PASS: 테스트 통과
+- T136 PASS: 테스트 통과
+- T137 PASS: 테스트 통과
+- T138 PASS: 테스트 통과
+- T139 PASS: 테스트 통과
+- T140 PASS: 테스트 통과
+- T141 PASS: 테스트 통과
+- T142 PASS: 테스트 통과
+- T143 PASS: 테스트 통과
+- T144 PASS: 테스트 통과
+- T145 PASS: 테스트 통과
+- T146 PASS: 테스트 통과
+- T147 PASS: 테스트 통과
+- T148 PASS: 테스트 통과

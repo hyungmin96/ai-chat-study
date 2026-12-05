@@ -101,7 +101,7 @@ const grown = ({ bounds, area }, n) => {
 const frame = async (app) => { const { bounds: b } = await win(app); return [b.x, b.width, b.height]; };
 
 const STAR = [['중심'], ['하나'], ['둘'], ['셋']];
-const STAR_LINKS = [['중심', '하나', '비교'], ['둘', '중심', '바탕'], ['중심', '셋']];
+const STAR_LINKS = [['중심', '하나', '비교'], ['둘', '중심', '바탕'], ['중심', '셋', '예시']];
 async function star(app, page) {
   const ids = await seed(page, STAR);
   await link(page, ids, STAR_LINKS);
@@ -119,21 +119,20 @@ test('T116 35 선으로 이어 들어온 지식의 문답은 창에 섞이지 �
   assert.equal(sql(sb.db, 'select count(*) from links').out, '1');
 }));
 
-test('T117 36 연관 지식 목록: 직접 이은 선만 만든 순으로, 관계 이름·방향. 없으면 구역이 없다 (필수)', O, () => withApp(async ({ app, page }) => {
+test('T117 36 연관 지식 목록: 직접 이은 이름 있는 선만 만든 순으로, 관계 이름·방향. 없으면 구역이 없다 (필수)', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, [['중심'], ['자식', '중심'], ['하나'], ['둘'], ['셋'], ['남남']]);
-  await link(page, ids, [...STAR_LINKS, ['하나', '남남', '먼 선']]);
+  await link(page, ids, [...STAR_LINKS, ['하나', '남남', '먼 선'], ['중심', '남남']]);
   const kp = await openKp(app, page, ids, '중심');
-  await eq(() => rows(base(kp)), [['하나', '비교 →'], ['둘', '바탕 ←'], ['셋', '→']], '목록');
+  await eq(() => rows(base(kp)), [['하나', '비교 →'], ['둘', '바탕 ←'], ['셋', '예시 →']], '목록');
   await texts(kp.locator('#kp .rel > small'), ['연관 지식 3']);
   assert.equal(await kp.locator('#kpSide').count(), 0);
   await openKp(app, page, ids, '자식');
   await count(kp.locator('.rel'), 0, '상하위만 있으면 목록 없음');
 }));
 
-test('T118 37 연관 지식을 누르면 옆 칸에 그 지식의 문답이 읽기 전용으로 뜨고 점검 중에도 답이 보인다 (필수)', O, () => withApp(async ({ app, page }) => {
+test('T118 37 연관 지식을 누르면 옆 칸에 그 지식의 문답이 읽기 전용으로 뜬다 (필수)', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, STAR);
   await link(page, ids, STAR_LINKS);
-  await page.evaluate((i) => window.api.review({ ids: [i], step: '1/1' }), ids['중심']); // 답을 가린 점검 창으로 연다
   const kp = await openKp(app, page, ids, '중심');
   await add(kp, '하나');
   const one = cell(kp, '하나');
@@ -145,12 +144,11 @@ test('T118 37 연관 지식을 누르면 옆 칸에 그 지식의 문답이 읽�
   assert.equal(await rel(one, '중심').isDisabled(), true);
   await count(one.locator('button'), 2, '✕와 연관 줄뿐(편집·채점 없음)');
   await count(one.getByRole('button', { name: '옆 칸 닫기', exact: true }), 1, '✕');
-  await count(kp.locator('#kp .a:visible'), 0, '기준 지식은 점검 중');
 }));
 
 test('T119 37 개수 제한 없이 더하고, 열린 지식을 다시 누르면 칸은 늘지 않고 강조한다. 칸의 연관 지식도 더한다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, [...STAR, ['먼']]);
-  await link(page, ids, [...STAR_LINKS, ['하나', '먼']]);
+  await link(page, ids, [...STAR_LINKS, ['하나', '먼', '먼 선']]);
   const kp = await openKp(app, page, ids, '중심');
   assert.equal(await rel(base(kp), '하나').getAttribute('aria-pressed'), 'false');
   for (const t of ['하나', '둘', '셋']) await add(kp, t);
@@ -183,6 +181,7 @@ test('T120 37 창은 오른쪽으로 넓어지고 화면 밖이면 왼쪽으로,
     await kp.click('#kpCloseAll');
     await eq(() => frame(app), home, `원래대로 ${JSON.stringify(patch)}`);
     await count(kp.locator('#kpSide'), 0, '오른쪽 영역 없음');
+    assert.deepEqual(await frame(app), home, `닫은 뒤 원래 너비·위치 ${JSON.stringify(patch)}`);
   }
 }));
 
@@ -245,58 +244,53 @@ test('T123 38 Esc는 크게 보기 해제 → 마지막에 연 칸부터 → 창
   await Promise.all([kp.waitForEvent('close', { timeout: 5000 }), kp.keyboard.press('Escape').catch(() => {})]);
 }));
 
-test('T124 38 지도에서 다른 지식을 누르면 옆 칸이 모두 닫히고 원래 너비가 된다', O, () => withApp(async ({ app, page }) => {
+test('T124 38 창 내용이 다른 지식으로 바뀌면 옆 칸이 모두 닫히고 원래 너비가 된다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, [['중심'], ['하나']]);
-  await link(page, ids, [['중심', '하나']]);
-  await openMap(page);
+  await link(page, ids, [['중심', '하나', '짝']]);
   const kp = await openKp(app, page, ids, '중심');
   const home = await frame(app);
   await add(kp, '하나');
-  await node(page, '하나').dblclick();
-  await kp.locator('#kpTitle', { hasText: '하나' }).waitFor();
+  await openKp(app, page, ids, '하나');
   await count(cells(kp), 0, '칸 없음');
   await eq(() => frame(app), home, '원래 너비');
-  await eq(() => rows(base(kp)), [['중심', '←']], '새 지식의 목록');
+  await eq(() => rows(base(kp)), [['중심', '짝 ←']], '새 지식의 목록');
+  assert.equal(await cells(kp).count(), 0);
 }));
 
 test('T125 38 선을 긋고 이름을 바꾸고 끊거나 덧붙여 저장해도 옆 칸은 남고 목록이 바로 바뀐다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, STAR);
   await link(page, ids, STAR_LINKS);
-  await page.evaluate((i) => window.api.review({ ids: [i], step: '1/1' }), ids['중심']); // 답을 가린 점검 창으로 연다
   const kp = await openKp(app, page, ids, '중심');
   await add(kp, '하나');
   const wide = await frame(app);
   await page.evaluate(([a, b]) => window.api.nameLink(a, b, '새 이름'), [ids['중심'], ids['하나']]);
-  await eq(() => rows(base(kp)), [['하나', '새 이름 →'], ['둘', '바탕 ←'], ['셋', '→']], '이름 변경');
+  await eq(() => rows(base(kp)), [['하나', '새 이름 →'], ['둘', '바탕 ←'], ['셋', '예시 →']], '이름 변경');
   await page.evaluate(([a, b]) => window.api.unlink(a, b), [ids['중심'], ids['하나']]);
-  await eq(() => rows(base(kp)), [['둘', '바탕 ←'], ['셋', '→']], '끊기');
+  await eq(() => rows(base(kp)), [['둘', '바탕 ←'], ['셋', '예시 →']], '끊기');
   await link(page, ids, [['하나', '중심', '다시']]);
-  await eq(() => rows(base(kp)), [['둘', '바탕 ←'], ['셋', '→'], ['하나', '다시 ←']], '새 선');
+  await eq(() => rows(base(kp)), [['둘', '바탕 ←'], ['셋', '예시 →'], ['하나', '다시 ←']], '새 선');
   await page.evaluate((id) => window.api.save({ mode: 'append', targetId: id, title: '', question: '덧붙인 질문', answer: '덧붙인 답', situation: '' }), ids['하나']);
   await texts(cell(kp, '하나').locator('.q'), ['하나 질문', '덧붙인 질문']);
   await heads(kp, ['하나']);
   assert.deepEqual(await frame(app), wide);
-  await count(kp.locator('#kpUnsure'), 1, '점검 창 유지');
 }));
 
-test('T126 38 삭제·합치기로 없어진 지식의 칸만 닫힌다', O, () => withApp(async ({ app, page }) => {
+test('T126 38 삭제로 없어진 지식의 칸만 닫힌다', O, () => withApp(async ({ app, page }) => {
   const { ids, kp } = await star(app, page);
   const home = await frame(app);
   for (const t of ['하나', '둘', '셋']) await add(kp, t);
   await page.evaluate((id) => window.api.remove({ nodeId: id, chats: false, spread: false }), ids['둘']);
   await heads(kp, ['하나', '셋'], '삭제');
-  await page.evaluate(([a, b]) => window.api.relocate({ nodeId: a, whole: true, mode: 'append', targetId: b }), [ids['하나'], ids['셋']]);
-  await heads(kp, ['셋'], '합치기');
-  await texts(cell(kp, '셋').locator('.q'), ['셋 질문', '하나 질문']);
-  await page.evaluate((id) => window.api.removeMany([id]), ids['셋']);
+  await page.evaluate((list) => window.api.removeMany(list), [ids['하나'], ids['셋']]);
   await count(cells(kp), 0, '여러 개 삭제');
   await eq(() => frame(app), home, '원래 너비');
   await texts(kp.locator('#kpTitle'), ['중심']);
+  assert.equal(await cells(kp).count(), 0);
 }));
 
 test('T127 36 떠올리는 중에 연 창에는 연관 지식 목록이 없고, 끝내면 나타난다', O, () => withApp(async ({ app, page }) => {
   const ids = await seed(page, [['중심'], ['하나']]);
-  await link(page, ids, [['중심', '하나']]);
+  await link(page, ids, [['중심', '하나', '짝']]);
   await page.evaluate((id) => window.api.openNode(id, true), ids['중심']);
   await until(async () => app.windows().some((w) => w.url().includes('node=')), '지식 창', 5000);
   const kp = app.windows().find((w) => w.url().includes('node='));
@@ -305,7 +299,7 @@ test('T127 36 떠올리는 중에 연 창에는 연관 지식 목록이 없고, 
   await sleep(300);
   assert.equal(await kp.locator('.rel').count(), 0);
   await page.evaluate(() => window.api.practice(false));
-  await eq(() => rows(base(kp)), [['하나', '→']], '끝난 뒤');
+  await eq(() => rows(base(kp)), [['하나', '짝 →']], '끝난 뒤');
 }));
 
 test('T128 39 삭제하면 받는 지식에 복사본이 생기지 않고 선만 지워진다 (필수)', O, () => withApp(async ({ sb, page }) => {

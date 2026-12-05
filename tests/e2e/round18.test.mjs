@@ -26,17 +26,6 @@ async function withApp(fn, sb = sandbox()) {
   }
 }
 
-function respond(sb, answer, meta = {}) {
-  const info = { situation: '실내', placement: { mode: 'new', targetId: null, title: '새 지식' }, relatedIds: [], ...meta };
-  setResponses(sb, [{ raw: JSON.stringify({ type: 'result', is_error: false, result: `${answer}\n<<<META>>>\n${JSON.stringify(info)}` }) }]);
-}
-async function ask(page, question, marker) {
-  await page.fill('#q', question);
-  await page.click('#send');
-  const turn = page.locator('#log .turn', { hasText: marker });
-  await turn.locator('.cardBtn').waitFor({ timeout: 15000 });
-  return turn;
-}
 async function reload(page) {
   await page.reload();
   await page.locator('#q').waitFor();
@@ -95,11 +84,6 @@ async function selectAll(page) {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press(`${MOD}+KeyA`);
 }
-async function groupAs(page, name) {
-  await page.locator('#selBar button', { hasText: '그룹으로 묶기' }).click();
-  await page.fill('#groupBox input[name=text]', name);
-  await page.press('#groupBox input[name=text]', 'Enter');
-}
 async function connect(page, a, b) {
   const from = await mid(node(page, a).locator('.react-flow__handle[data-handleid="r"]'));
   const to = await mid(node(page, b).locator('.node'));
@@ -107,72 +91,6 @@ async function connect(page, a, b) {
 }
 const link = (page, source, target) => page.evaluate(([s, t]) => window.api.link({ source: s, target: t, sourceHandle: 'r', targetHandle: 'l' }), [source, target]);
 const nameLink = (page, source, target, name) => page.evaluate(([s, t, n]) => window.api.nameLink(s, t, n), [source, target, name]);
-
-test('T73 저장 위치 바꾸기: 새 가지를 다른 지식 아래로 옮기면 상위의 그룹에 들어간다 (필수)', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['네트워크', null, '기초'], ['TCP']]);
-  respond(sb, '창 답', { placement: { mode: 'branch', targetId: ids.TCP, title: '창 크기' } });
-  const turn = await ask(page, '창은 뭐야?', '창 답');
-  await turn.locator('.moveBtn').click();
-  await text(page.locator('#pickBar'), /「창 크기」 붙일 지식을 누르세요/, '고르기 줄');
-  await page.locator('#map').waitFor();
-  await sleep(300);
-  assert.match(await node(page, '창 크기').getAttribute('class'), /\bmiss\b/);
-  await node(page, '네트워크').click();
-  await page.locator('#pickMenu button', { hasText: '「네트워크」 아래 새 가지' }).click();
-  await eventually(async () => (await one(page, '창 크기')).parentId === ids['네트워크'], '상위 변경');
-  assert.equal((await one(page, '창 크기')).label, '기초');
-  await text(turn.locator('.savedAt'), /「네트워크」 아래 새 가지/, '저장 위치 글');
-  assert.equal(await page.locator('#pickBar').count(), 0);
-}));
-
-test('T74 저장 위치 바꾸기: 덧붙인 답은 그 문답 하나만 옮기고, 새 가지면 제목을 묻는다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['TCP'], ['UDP']]);
-  respond(sb, '덧붙인 답', { placement: { mode: 'append', targetId: ids.TCP, title: 'TCP' } });
-  const q = '수신 창은 뭐고 혼잡 창과는 어떻게 다른지 아주 자세하게 알려 줄래? 예시도 같이';
-  const turn = await ask(page, q, '덧붙인 답');
-  await turn.locator('.moveBtn').click();
-  await page.locator('#pickBar').waitFor();
-  await sleep(300);
-  assert.match(await node(page, 'TCP').getAttribute('class'), /\bmiss\b/);
-  await node(page, 'UDP').click();
-  await page.locator('#pickMenu button', { hasText: '「UDP」에 덧붙임' }).click();
-  await eventually(async () => (await entries(page, ids.UDP)).length === 2, 'UDP에 덧붙임');
-  assert.deepEqual(await entries(page, ids.TCP), ['TCP 질문']);
-  await text(turn.locator('.savedAt'), /「UDP」에 덧붙임/, '저장 위치 글');
-  await turn.locator('.moveBtn').click();
-  await node(page, 'TCP').click();
-  await page.locator('#pickMenu button', { hasText: '「TCP」 아래 새 가지' }).click();
-  assert.equal(await page.inputValue('#titleForm input[name=title]'), q.slice(0, 40));
-  await page.fill('#titleForm input[name=title]', '수신 창');
-  await page.press('#titleForm input[name=title]', 'Enter');
-  await eventually(async () => (await one(page, '수신 창'))?.parentId === ids.TCP, '새 가지');
-  assert.deepEqual(await entries(page, (await one(page, '수신 창')).id), [q]);
-  assert.deepEqual(await entries(page, ids.UDP), ['UDP 질문']);
-}));
-
-test('T75 저장 위치 바꾸기: Esc 취소, 덧붙임으로 합치면 연결선이 이름과 함께 가고 대상의 선이 남는다', O, () => withApp(async ({ sb, page }) => {
-  await page.evaluate(() => localStorage.setItem('treeMin', 'true')); // 트리를 접어 지도를 넓게
-  const ids = await seed(page, [['씨'], ['디'], ['대상']]);
-  respond(sb, '합칠 답', { placement: { mode: 'new', targetId: null, title: '엑스' } });
-  const turn = await ask(page, '엑스 질문', '합칠 답');
-  const x = (await one(page, '엑스')).id;
-  await link(page, x, ids['씨']); await nameLink(page, x, ids['씨'], '옮길 이름');
-  await link(page, x, ids['디']); await nameLink(page, x, ids['디'], '버릴 이름');
-  await link(page, ids['디'], ids['대상']); await nameLink(page, ids['디'], ids['대상'], '남을 이름');
-  await turn.locator('.moveBtn').click();
-  await page.locator('#pickBar').waitFor();
-  await page.keyboard.press('Escape');
-  await count(page.locator('#pickBar'), 0, 'Esc 취소');
-  assert.equal((await info(page, '엑스')).length, 1);
-  await turn.locator('.moveBtn').click();
-  await sleep(300);
-  await node(page, '대상').click();
-  await page.locator('#pickMenu button', { hasText: '「대상」에 덧붙임' }).click();
-  await eventually(async () => (await info(page, '엑스')).length === 0, '합치기');
-  assert.deepEqual(await entries(page, ids['대상']), ['대상 질문', '엑스 질문']);
-  const links = (await listMap(page)).links.map((l) => `${l.source}>${l.target}:${l.name}`).sort();
-  assert.deepEqual(links, [`${ids['대상']}>${ids['씨']}:옮길 이름`, `${ids['디']}>${ids['대상']}:남을 이름`].sort());
-}));
 
 test('T76 선택 삭제: ⌘A는 입력 중엔 글자 선택, 확인창에 체크박스가 없고 남는 하위는 위로', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [['뿌리'], ['가운데', '뿌리'], ['잎', '가운데']]);
@@ -201,17 +119,13 @@ test('T76 선택 삭제: ⌘A는 입력 중엔 글자 선택, 확인창에 체�
   assert.equal((await one(page, '잎')).parentId, ids['뿌리']);
 }));
 
-test('T77 떠올리는 중에는 선택 줄·복사·연결 없음·바꾸기가 막힌다', O, () => withApp(async ({ sb, page }) => {
+test('T77 떠올리는 중에는 선택 줄과 붙여넣기가 막힌다', O, () => withApp(async ({ page }) => {
   await seed(page, [['뿌리'], ['잎', '뿌리'], ['남남']]);
-  respond(sb, '연습 전 답', { placement: { mode: 'new', targetId: null, title: '새것' } });
-  const turn = await ask(page, '연습 전 질문', '연습 전 답');
   await openMap(page, false);
   await node(page, '남남').click();
   await page.keyboard.press(`${MOD}+KeyC`);
   await node(page, '뿌리').click({ button: 'right' });
   await page.click('#practiceStart');
-  assert.ok(await turn.locator('.moveBtn').isDisabled());
-  assert.ok(await page.locator('#lonely').isDisabled());
   await selectAll(page);
   await sleep(300);
   assert.equal(await page.locator('#selBar').count(), 0);
@@ -220,83 +134,16 @@ test('T77 떠올리는 중에는 선택 줄·복사·연결 없음·바꾸기가
   assert.equal(await page.locator('#selBar').count(), 0);
   await page.keyboard.press(`${MOD}+KeyV`);
   await sleep(500);
-  assert.equal((await listMap(page)).nodes.length, 4, '붙여넣기가 막혀야 한다');
+  assert.equal((await listMap(page)).nodes.length, 3, '붙여넣기가 막혀야 한다');
 }));
 
-test('T78 묶기: 하위가 있으면 자식까지를 묻고, 되돌리면 자리와 소속이 돌아온다 (필수)', O, () => withApp(async ({ page }) => {
-  await seed(page, [['부모'], ['자식', '부모'], ['남남']]);
-  await openMap(page);
-  const before = await centers(page);
-  await boxPick(page, '부모');
-  await groupAs(page, '망');
-  await page.locator('#askDlg').waitFor();
-  assert.match(await page.locator('#askDlg').innerText(), /이 지식만 \(1개\)/);
-  await page.locator('#askDlg button', { hasText: '자식까지 (2개)' }).click();
-  await eventually(async () => (await one(page, '자식')).label === '망', '자식까지');
-  assert.equal((await one(page, '부모')).label, '망');
-  assert.equal((await one(page, '남남')).label, null);
-  await page.locator('.grp[data-group="망"]').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.react-flow__node .cat').count(), 0);
-  await page.click('#groupUndo');
-  await eventually(async () => (await one(page, '부모')).label === null, '되돌리기');
-  assert.equal((await one(page, '자식')).label, null);
-  await sleep(300);
-  const after = await centers(page);
-  for (const id of Object.keys(before)) { near(after[id].x, before[id].x, 'x'); near(after[id].y, before[id].y, 'y'); }
-  assert.equal(await page.locator('#groupUndo').count(), 0);
-}));
-
-test('T79 그룹: 모으기, 테두리 끌기는 구성원만 함께, 새 하위는 같은 그룹, 빈 이름은 빼기', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['하나'], ['둘'], ['셋']]);
-  await openMap(page);
-  await selectAll(page);
-  await groupAs(page, '묶음');
-  await eventually(async () => (await listMap(page)).nodes.every((n) => n.label === '묶음'), '묶기');
-  await sleep(500);
-  const at = await centers(page), all = Object.values(at);
-  all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 104, '겹치지 않음')));
-  const zoom = await page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
-  const edge = await page.locator('.grp[data-group="묶음"] i.b').boundingBox();
-  await drag(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }, 60, 40);
-  const moved = await centers(page);
-  for (const id of Object.values(ids)) { near(moved[id].x - at[id].x, 60 / zoom, 'dx'); near(moved[id].y - at[id].y, 40 / zoom, 'dy'); }
-  assert.ok((await listMap(page)).nodes.every((n) => n.x != null && n.y != null));
-  const child = await page.evaluate((id) => window.api.save({ mode: 'branch', targetId: id, title: '넷', question: '넷?', answer: '넷.', situation: '실내' }), ids['하나']);
-  assert.equal((await listMap(page)).nodes.find((n) => n.id === child).label, '묶음');
-  await reload(page);
-  await openMap(page);
-  await boxPick(page, '둘');
-  const kept = (await centers(page))[ids['둘']];
-  await groupAs(page, '');
-  await eventually(async () => (await one(page, '둘')).label === null, '빼기');
-  await sleep(300);
-  near((await centers(page))[ids['둘']].x, kept.x, '자리 유지');
-}));
-
-test('T80 그룹: 다른 그룹의 하위는 넣지도 움직이지도 않고, 상위를 끌어도 남는다', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['상위'], ['하위', '상위', '둘째']]);
-  await openMap(page);
-  const at = await centers(page);
-  await boxPick(page, '상위');
-  await groupAs(page, '첫째');
-  await eventually(async () => (await one(page, '상위')).label === '첫째', '묶기');
-  assert.equal(await page.locator('#askDlg').count(), 0);
-  assert.equal((await one(page, '하위')).label, '둘째');
-  await page.keyboard.press('Escape');
-  await sleep(500);
-  await drag(page, await mid(node(page, '상위')), -90, -60);
-  const after = await centers(page);
-  assert.ok(after[ids['상위']].x < at[ids['상위']].x - 30, '상위는 이동');
-  near(after[ids['하위']].x, at[ids['하위']].x, '하위 x');
-  near(after[ids['하위']].y, at[ids['하위']].y, '하위 y');
-}));
-
-test('T81 관계 이름: 선을 긋자마자 입력, 선 위에 보이고 우클릭으로 바꾸며 다시 켜도 남는다 (필수)', O, async () => {
+test('T81 관계 이름: 선을 긋고 종류를 고르면 바로 입력, 선 위에 보이고 우클릭으로 바꾸며 다시 켜도 남는다 (필수)', O, async () => {
   const sb = sandbox();
   await withApp(async ({ page }) => {
     await seed(page, [['왼쪽'], ['오른쪽']]);
     await openMap(page);
     await connect(page, '왼쪽', '오른쪽');
+    await page.click('#linkType [data-kind="rel"]');
     await page.fill('#linkName input', '같은 원리');
     await page.press('#linkName input', 'Enter');
     await page.locator('.react-flow__edge-text', { hasText: '같은 원리' }).waitFor();
@@ -314,73 +161,17 @@ test('T81 관계 이름: 선을 긋자마자 입력, 선 위에 보이고 우클
   }, sb);
 });
 
-test('T82 관계 이름: Esc면 이름 없이 선 유지, 이미 이어진 둘은 새 선·입력창 없음, 30자 제한', O, () => withApp(async ({ page }) => {
+test('T82 관계 이름: Esc면 이름 없이 선 유지, 30자 제한', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [['왼쪽'], ['오른쪽']]);
   await openMap(page);
   await connect(page, '왼쪽', '오른쪽');
+  await page.click('#linkType [data-kind="rel"]');
   await page.locator('#linkName').waitFor();
   await page.keyboard.press('Escape');
   await count(page.locator('#linkName'), 0, '닫힘');
   assert.deepEqual((await listMap(page)).links.map((l) => l.name || ''), ['']);
-  await connect(page, '오른쪽', '왼쪽');
-  await text(page.locator('#toast'), /이미 이어진 지식이에요/, '거절 이유');
-  assert.equal(await page.locator('#linkName').count(), 0);
-  assert.equal((await listMap(page)).links.length, 1);
   await nameLink(page, ids['왼쪽'], ids['오른쪽'], '가'.repeat(40));
   assert.equal((await listMap(page)).links[0].name, '가'.repeat(30));
-}));
-
-test('T83 연결 없음: 상위·하위·연결선이 없는 지식만 강조하고 Esc로 푼다', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['상위'], ['하위', '상위'], ['이은'], ['혼자'], ['묶인 혼자', null, '그룹']]);
-  await link(page, ids['이은'], ids['상위']);
-  await reload(page);
-  await openMap(page);
-  await eventually(async () => (await page.getAttribute('#lonely', 'aria-label')) === '연결 없음 2', '개수');
-  await page.click('#lonely');
-  assert.equal(await page.getAttribute('#lonely', 'aria-pressed'), 'true');
-  await sleep(300);
-  assert.equal(await page.locator('.react-flow__node.hit').count(), 2);
-  assert.equal(await page.locator('.react-flow__node.miss').count(), 3);
-  assert.match(await node(page, '혼자').getAttribute('class'), /\bhit\b/);
-  await page.keyboard.press('Escape');
-  await count(page.locator('.react-flow__node.miss'), 0, '해제');
-  assert.equal(await page.getAttribute('#lonely', 'aria-pressed'), 'false');
-}));
-
-test('T84 연결 없음 0개면 버튼 비활성', O, () => withApp(async ({ page }) => {
-  await seed(page, [['상위'], ['하위', '상위']]);
-  await openMap(page);
-  await eventually(async () => (await page.getAttribute('#lonely', 'aria-label')) === '연결 없음 0', '개수');
-  assert.ok(await page.locator('#lonely').isDisabled());
-}));
-
-async function openCopy(page, title, group) {
-  await node(page, title).click({ button: 'right' });
-  await page.click('#copyTo');
-  await page.locator('#copyForm [aria-label="대상 그룹"]').click();
-  await page.locator('#copyForm [role=option]', { hasText: group }).click();
-}
-
-test('T85 다른 그룹에 복사: 제목·문답·모양만 따로 된 사본 (필수)', O, () => withApp(async ({ page }) => {
-  const ids = await seed(page, [['원본', null, '갑'], ['딸림', '원본', '갑'], ['저쪽', null, '을']]);
-  await page.evaluate(async (id) => { await window.api.gradeNode(id, 'unsure'); }, ids['원본']);
-  await link(page, ids['원본'], ids['저쪽']);
-  await reload(page);
-  await openMap(page);
-  await openCopy(page, '원본', '을');
-  await page.locator('#copyForm button', { hasText: '복사' }).click();
-  await page.locator('#askDlg button', { hasText: '자식까지 (2개)' }).click();
-  await eventually(async () => (await listMap(page)).nodes.length === 5, '복사');
-  const map = await listMap(page);
-  const copy = map.nodes.find((n) => n.title === '원본' && n.id !== ids['원본']);
-  const kid = map.nodes.find((n) => n.title === '딸림' && n.id !== ids['딸림']);
-  assert.deepEqual([copy.parentId, copy.label, copy.weak], [null, '을', false]);
-  assert.deepEqual([kid.parentId, kid.label], [copy.id, '을']);
-  assert.deepEqual(await entries(page, copy.id), ['원본 질문']);
-  assert.equal(map.links.length, 1);
-  await sleep(500);
-  const at = await centers(page);
-  assert.ok(at[copy.id].x > at[ids['저쪽']].x + 104 && at[kid.id].x > at[ids['저쪽']].x, '대상 그룹 오른쪽');
 }));
 
 test('T86 복사·붙여넣기: 고른 지식만 제목·문답의 사본(상위·그룹 없음), 이후는 따로', O, () => withApp(async ({ page }) => {
@@ -398,14 +189,15 @@ test('T86 복사·붙여넣기: 고른 지식만 제목·문답의 사본(상위
   assert.deepEqual(await entries(page, copy.id), ['원본 질문']);
 }));
 
-test('T87 점 지식: 지름은 연결 수에 비례, 제목 2줄, 간격, 채점 버튼은 점 아래', O, () => withApp(async ({ page }) => {
+test('T87 점 지식: 보이는 선이 없으면 모두 같은 크기의 원, 제목 2줄, 간격, 채점 버튼은 점 아래', O, () => withApp(async ({ page }) => {
   const long = '왜 느린 시작은 혼잡 창을 지수적으로 늘리는지에 대한 아주 긴 지식 제목 하나';
   await page.evaluate(() => localStorage.setItem('treeMin', 'true')); // 트리를 접어 지도를 넓게
   const ids = await seed(page, [['첫째'], [long, '첫째'], ['둘째']]);
   await openMap(page);
   const shape = (title) => node(page, title).locator('.node').evaluate((el) => [el.offsetWidth, el.offsetHeight, getComputedStyle(el).borderRadius]);
-  assert.deepEqual(await shape('첫째'), [21, 21, '50%']); // 연결 1
-  assert.deepEqual(await shape('둘째'), [12, 12, '50%']); // 연결 0
+  const first = await shape('첫째');
+  assert.equal(first[2], '50%');
+  assert.deepEqual(await shape('둘째'), first);
   const lines = await node(page, long).locator('b').evaluate((el) => [el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight), el.scrollHeight > el.clientHeight]);
   assert.ok(lines[0] <= 2.1 && lines[1], `2줄 뒤 생략: ${lines}`);
   const at = await centers(page), a = at[ids['첫째']], c = at[ids[long]], b = at[ids['둘째']];

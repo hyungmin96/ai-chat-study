@@ -135,7 +135,7 @@ async function ask(question, nodes, history, model, onText, template, files = []
 ${g ? `\n[답변 지침]\n${g}\n` : ''}`;
   const { final: out, tokens } = await run(model, system, `[출력 형식]
 먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.
-JSON 형식: {"situation": "답이 전제한 상황(예: 봄, 실내)", "relatedIds": ["질문과 비슷한 기존 지식 id"]}
+JSON 형식: {"title": "질문과 답의 핵심 키워드·문맥으로 지은 지식 제목(20자 이하)", "situation": "답이 전제한 상황(예: 봄, 실내)", "relatedIds": ["질문과 비슷한 기존 지식 id"]}
 기존 지식(id<TAB>제목, 아래 '- ' 줄은 그 지식의 최근 질문):
 ${list}
 ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
@@ -147,7 +147,7 @@ ${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` 
   const ids = new Set(nodes.map((n) => String(n.id)));
   if (!str(answer) || !str(r.situation)) throw new Error('bad shape');
   const known = (v) => (Array.isArray(v) ? v : []).map(String).filter((id) => ids.has(id));
-  return { answer, tokens, situation: r.situation, relatedIds: known(r.relatedIds) };
+  return { answer, tokens, title: str(r.title) ? r.title.replace(/\s+/g, ' ').trim().slice(0, 20) : '', situation: r.situation, relatedIds: known(r.relatedIds) };
 }
 
 const KINDS = ['rel', 'tier', 'flow', 'solve', 'vs'];

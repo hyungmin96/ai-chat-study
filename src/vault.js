@@ -384,8 +384,17 @@ function open(root, db) {
 
   const watch = (changed) => {
     let timer;
-    return fs.watch(root, { recursive: true }, () => { clearTimeout(timer); timer = setTimeout(changed, 400); })
-      .on('error', (e) => console.error('vault', e.message));
+    const start = () => fs.watch(root, { recursive: true }, () => { clearTimeout(timer); timer = setTimeout(changed, 400); })
+      .on('error', function (e) {
+        console.error('vault', e.message);
+        this.close();
+        retry();
+      });
+    const retry = () => setTimeout(() => {
+      try { start(); } catch (e) { console.error('vault', e.message); return retry(); }
+      changed();
+    }, 5000).unref();
+    return start();
   };
 
   const addImage = (from) => {

@@ -4,7 +4,7 @@
   "pm_rounds": 3,
   "iter": 52,
   "approach": 1,
-  "status": "done",
+  "status": "review",
   "history": [
     {
       "iter": 1,
@@ -1640,13 +1640,32 @@
     {
       "event": "review-skipped",
       "iter": 52
+    },
+    {
+      "event": "improve",
+      "round": 46,
+      "items": "1 색인 감시 재연결 / 2 관계이름 20% 흐리게 / 3 hover 요약 좌상단 preview 5줄 / 4 연관추천 아이콘 버튼 / 5 추천근거 줄바꿈 / 6 점수 0.9 미만 추천 안 함 / 7 채팅 답 글자 애니메이션 / 8 노드 제목 핵심 키워드 20자",
+      "after_iter": 52
+    },
+    {
+      "event": "skip",
+      "round": 46,
+      "stages": [
+        "analyst",
+        "tdd"
+      ],
+      "reason": "간단한 수정"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체 케이스 T33 T133"
     }
   ],
-  "updated": 1796455363,
+  "updated": 1796457691,
   "gates": {
     "dev": {
-      "iter": 51,
-      "sid": "a4349a8c-7528-48db-b6d0-58c50a71e892"
+      "iter": 52,
+      "sid": "a0c9ff01-56e0-4caa-91fb-8fc7d5cfb108"
     },
     "tester": {
       "iter": 1,
@@ -1658,7 +1677,7 @@
     }
   },
   "tests_lock": {
-    "hash": "229c4276392a1887a851212a01fdb86ccc55de76992899c394a4b02222235af5",
+    "hash": "5b761f84490a2a44bfbff2255efcec164f0478fb712266ee7fb4d1a1b2a40d3b",
     "red": {
       "T32": "FAIL",
       "T33": "FAIL",
@@ -2045,11 +2064,10 @@
     ],
     "round": 43
   },
-  "round": 45,
-  "round_start": 51,
+  "round": 46,
+  "round_start": 52,
   "skip": [
     "analyst",
-    "review",
     "tdd"
   ]
 }

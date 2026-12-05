@@ -1178,3 +1178,28 @@
 영향 파일·함수: src/ai.js CLI.claude(31)·run(65)·relate(156~172), src/recall.js embed(29~37), src/renderer/app.jsx RecCard(1422~1475, .why 1471)·연관선 라벨(452~455)·가림 검사(488~502), src/renderer/app.css .edgeName[data-covered](266)·#recCard .why
 결정: effort는 low(사용자 선택), why는 짧게 받고 1줄 표시(사용자 선택), 모델 미리 로딩은 항상(사용자 선택), 재측정 함(사용자 선택), 척력은 연관선 이름만 선을 따라 이동(사용자 선택). --bare는 OAuth 미지원(claude --help)이라 제외
 구현: 완료
+
+## 개선 회차 46
+출처: 사용자 update
+루프: 회차 46 종료 승인 (2026-12-05)
+| 번호 | 구분 | 기대 동작 | 영향 화면/기능 |
+| 1 | 버그 | knowledge 폴더 감시(fs.watch)가 오류로 끊기면 다시 걸고 전체 sync를 한 번 돌려 *.md 색인이 계속된다 | src/vault.js watch(385-389), main.js:296 |
+| 2 | 수정 | 노드 선택 시 선 위 관계 이름(.edgeName.strong)이 지금보다 20% 덜 보인다(불투명 1→0.8) | app.css:263 |
+| 3 | 수정 | 노드 hover 요약을 노드 위 풍선 대신 지도 좌측 상단 preview(최대 5줄)로 보여 준다 | app.jsx KNode NodeToolbar(568-569) |
+| 4 | 수정 | 우측 상단 "연관추천" 텍스트 버튼을 테두리·배경 없는 아이콘 버튼(기존 .ib와 같은 모양, 툴팁 "연관추천")으로 바꾼다 | app.jsx:3030 |
+| 5 | 수정 | 추천 근거(.why)가 한 줄 말줄임 대신 단어 단위로 자연스럽게 줄바꿈된다 | app.css:449 |
+| 6 | 수정 | 연관 추천 점수(score=0.8×cos+0.2×jac)가 0.9 미만인 후보는 추천하지 않는다(저장된 추천에도 적용) | src/recall.js:71-82 |
+| 7 | 개선 | 채팅 답이 스트리밍될 때 글자가 부드럽게 생기는 애니메이션으로 보인다(prefers-reduced-motion이면 없음) | app.jsx onAskText(2118) 답 표시 |
+| 8 | 수정 | 질문 후 자동 저장되는 노드 제목을 질문 앞 10자 대신 질문·답의 핵심 키워드·문맥에서 뽑은 20자 이하 제목으로 한다 | app.jsx:2124, src/ai.js ask |
+확정 조건:
+- 간단한 수정(tdd·analyst 생략, review만). 목업 없음.
+- 1: watch의 error 시 기존 감시를 닫고 다시 건 뒤 changed()를 한 번 부른다(무한 재시도로 CPU를 쓰지 않게 간격을 둔다). 다른 색인 경로(앱 시작 sync, recall.refresh 지연 갱신)는 그대로.
+- 2: `.edgeName:is(.strong,:hover)` 불투명도 1 → 0.8.
+- 3: 노드 위 NodeToolbar 풍선을 없애고, 지도(.react-flow) 좌측 상단 고정 위치의 preview에 요약을 최대 5줄(line-clamp)로 보인다. 다른 노드를 가리지 않게 pointer-events 없음. live 중·요약 없음이면 안 보임은 그대로.
+- 4: `#mapbar`의 연관추천 버튼을 `.ib` 아이콘 버튼으로(aria-label·data-tip `연관추천`). 접근 이름은 그대로 `연관추천`(T138 등 테스트 선택자 유지).
+- 5: `.recRow .why`의 nowrap·말줄임을 없애고 word-break:keep-all로 단어 단위 줄바꿈.
+- 6: recall.recommend에서 score < 0.9 후보는 Haiku(relate)에 넘기기 전에 뺀다. 이미 저장된 recs도 표시 때 0.9 미만은 뺀다. 남는 후보가 없으면 기존 `후보 0건` 흐름.
+- 7: 스트리밍 중 받은 글을 한꺼번에 붙이지 않고 표시 글자 수를 프레임마다 늘려 부드럽게 따라가게 한다(받은 글보다 앞서지 않음, 답 확정 시 전체 표시). prefers-reduced-motion이면 바로 표시.
+- 8: 질문 직후 자동 저장(app.jsx:2124)의 제목을 ask 응답과 함께 받은 핵심 키워드·문맥 제목(20자 이하)으로 한다. 모델이 제목을 못 주면 기존처럼 질문 앞부분(20자 이하)으로 대체.
+- 기존 케이스 T33·T133은 제외(대체 케이스 없음). 항목 6으로 다른 round43 추천 케이스(T130~T148)가 0.9 미만 후보 때문에 기대가 바뀌는지는 확인 안 함 → 구현 서브에이전트가 확인해 보고.
+구현: 완료

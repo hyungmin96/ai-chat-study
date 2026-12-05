@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const ai = require('./ai');
 
 const MODEL = 'Xenova/multilingual-e5-small';
-const PICK = 5, FOUND = 20, SNIP = 30;
+const PICK = 5, FOUND = 20, SNIP = 30, MIN_SCORE = 0.9;
 const MODES = ['title', 'body', 'both', 'vec'];
 
 const hash = (s) => createHash('sha1').update(s).digest('hex');
@@ -73,13 +73,13 @@ function open(dir, db) {
       const cands = all.filter((n) => open(n.id) && vecs[n.id]).map((n) => {
         const cos = cosine(vecs[id].v, vecs[n.id].v), jac = jaccard(mine, words(`${n.title}\n${n.body}`));
         return { ...n, cos, jac, score: 0.8 * cos + 0.2 * jac };
-      }).sort((a, b) => b.score - a.score).slice(0, PICK);
+      }).filter((c) => c.score >= MIN_SCORE).sort((a, b) => b.score - a.score).slice(0, PICK);
       signal?.throwIfAborted();
       const picks = cands.length ? await ai.relate(me, cands, signal) : [];
       recs[id] = picks.map((p) => { const { score, cos, jac } = cands.find((c) => c.id === p.id); return { ...p, score, cos, jac }; });
       keep();
     }
-    return recs[id].filter((r) => open(r.id)).map((r) => ({ ...r, title: byId.get(r.id).title }));
+    return recs[id].filter((r) => open(r.id) && r.score >= MIN_SCORE).map((r) => ({ ...r, title: byId.get(r.id).title }));
   };
 
   const ignore = (a, b) => { ignored.add(pairOf(a, b)); keep(); };

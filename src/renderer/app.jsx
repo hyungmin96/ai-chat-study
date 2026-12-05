@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { edgeSpot, joinAsk, splitAsk } from './mdshared.js';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Fragment, useId } from 'react';
-import { BaseEdge, EdgeLabelRenderer, ReactFlow, ReactFlowProvider, NodeToolbar, Panel, Handle, Position, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore, useConnectionStore, useInternalNode, useOptionsStore } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, ReactFlow, ReactFlowProvider, Panel, Handle, Position, ConnectionMode, useNodesState, useReactFlow, ViewportPortal, useViewport, useViewportStore, useConnectionStore, useInternalNode, useOptionsStore } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './app.css';
 import MODELS from '../models';
@@ -44,6 +44,7 @@ const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="
 const IMPORT = icon(<path d="M12 15V4M7 9l5-5 5 5M4 17v3h16v-3" />);
 const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 const LEGEND = icon(<path d="M3 6h5M3 12h5M3 18h5M12 6h9M12 12h9M12 18h9" />);
+const RELATE = icon(<><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" /></>);
 const BOOK = 'M0-5C-2-7-5-7-7-6V5C-5 4-2 4 0 6C2 4 5 4 7 5V-6C5-7 2-7 0-5ZM0-5V6';
 const bookIcon = (name) => <svg viewBox="-9 -9 18 18" role={name && 'img'} aria-label={name} aria-hidden={!name}><path d={BOOK} /></svg>;
 const LINE_KINDS = [['tier', '상하위'], ['flow', '흐름'], ['rel', '연관'], ['vs', '대립'], ['solve', '해결']];
@@ -545,17 +546,10 @@ const GRADES = [['know', '알았어'], ['unsure', '헷갈려']];
 // data.live: 떠올리기 중, data.hid: 가린 지식, data.open: 제목을 펼쳐 채점할 수 있는 지식,
 // data.r·color: 점의 반지름·색
 function KNode({ id, data }) {
-  const [tip, setTip] = useState(null); // 요약 풍선을 띄운 지식(DOM 요소)
-  const [below, setBelow] = useState(0); // 0 = 점 위, 아니면 제목 아래까지의 거리
-  useEffect(() => setTip(null), [data.live, data.hid]); // 모양이 바뀌면 남은 풍선을 지운다
+  const [tip, setTip] = useState(null);
+  useEffect(() => setTip(null), [data.live, data.hid]);
   const show = (e) => setTip(e.currentTarget);
   const hover = { onMouseEnter: show, onMouseLeave: () => setTip(null), onFocus: show, onBlur: () => setTip(null) };
-  // 풍선이 그려지면 높이를 재서, 지도 위쪽에 안 들어가면 제목 아래로 내린다
-  const fit = (p) => {
-    if (!p || !tip) return;
-    const dot = tip.getBoundingClientRect(), room = dot.top - tip.closest('.react-flow').getBoundingClientRect().top;
-    setBelow(room < p.parentElement.offsetHeight + 10 ? tip.querySelector('.lbl').getBoundingClientRect().bottom - dot.bottom + 6 : 0);
-  };
   const label = <span className="lbl">{data.hid ? <b>?</b> : <><b>{data.title}</b>{data.weak && <small className="mark">헷갈림</small>}</>}</span>;
   const cls = ['node', data.color === NO_GROUP && 'plain', data.hid && 'hid', data.open && 'open'].filter(Boolean).join(' ');
   const style = { '--d': `${data.r * 2}px`, '--c': data.color, '--room': data.room };
@@ -566,14 +560,24 @@ function KNode({ id, data }) {
         <div className="g">{GRADES.map(([result, text]) => <button key={result} className={'nodrag ' + result} aria-pressed={data.grade === result} onMouseDownCapture={noFocus}
           onClick={(e) => { e.stopPropagation(); data.onGrade(id, result); }}>{text}</button>)}</div></div>
       : <button className={cls} style={style} aria-label={data.hid ? '가린 지식' : undefined} {...hover} onMouseDownCapture={noFocus}>{label}{book}</button>}
-    {/* NodeToolbar는 지도 배율과 상관없이 같은 크기로 보인다 */}
-    <NodeToolbar isVisible={!!tip && !data.live && !!data.summary} position={below ? Position.Bottom : Position.Top} offset={below || 10} className="tip"><p ref={fit}>{data.summary.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))}</p></NodeToolbar>
+    {tip && !data.live && data.summary && createPortal(<div className="tip"><p>{data.summary.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))}</p></div>, tip.closest('.react-flow'))}
     {/* c: 선이 닿는 중심, r: 끌어서 선을 긋는 점 */}
     <Handle id="c" type="source" position={Position.Top} />
     <div onClickCapture={(e) => { if (e.altKey) e.stopPropagation(); }} onClick={(e) => e.stopPropagation()}><Handle id="r" type="source" position={Position.Right} /></div>
   </>);
 }
 const nodeTypes = { k: KNode };
+
+function Typing({ text }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (n >= text.length) return;
+    if (reducedMotion()) { setN(text.length); return; }
+    const id = requestAnimationFrame(() => setN((m) => Math.min(text.length, m + Math.ceil((text.length - m) / 8))));
+    return () => cancelAnimationFrame(id);
+  }, [text, n]);
+  return <Md className="ai" text={text.slice(0, n)} asks />;
+}
 
 // 지식 창 맨 아래: 이 지식에 덧붙인 지식(이름 없는 연결선의 출발)의 버튼. 누르면 버튼 위에 그 문답을 펼친다(읽기만).
 // 여러 개를 함께 펼치며 펼침은 저장하지 않는다
@@ -2121,7 +2125,7 @@ function App() {
       chatIds.current[v] = r.chatId;
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const to = { mode: 'new', title: text.replace(/\s+/g, ' ').trim().slice(0, 10), children: [] };
+      const to = { mode: 'new', title: r.title || text.replace(/\s+/g, ' ').trim().slice(0, 20), children: [] };
       const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
       const kept = !!place;
       if (kept) { spark(place); await load(); if (autoRec && mapOpen && place.mode !== 'append') startRec(place.id); }
@@ -2910,7 +2914,7 @@ function App() {
     switch (x.t) {
       case 'me': return <div className="me"><Atts items={x.files} />{x.text}</div>;
       case 'wait': if (!x.text) return <div className="wait">답을 기다리는 중…</div>; // 글이 오기 시작하면 답으로 그린다
-      case 'ai': return <div><div className="who">{x.model}</div><Md className="ai" text={x.text} asks />
+      case 'ai': return <div><div className="who">{x.model}</div>{x.t === 'wait' ? <Typing text={x.text} /> : <Md className="ai" text={x.text} asks />}
         {x.t === 'ai' && (<>
           <div className="cardrow">
             {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
@@ -3027,7 +3031,7 @@ function App() {
             )}
             <div className="bar" id="mapbar">
               {narrow && searchBtn}
-              {recFor && <button className="btn" onClick={() => startRec(recFor)}>연관추천</button>}
+              {recFor && <button className="ib" aria-label="연관추천" data-tip="연관추천" onClick={() => startRec(recFor)}>{RELATE}</button>}
               {map && <button className="ib" id="layoutBtn" aria-label="간격·글자 설정" data-tip="간격·글자 설정" aria-expanded={tuning} disabled={live}
                 onClick={() => { setSheet(null); setTuning(!tuning); }}>{GEAR}</button>}
               {map && [['filter', '필터', FILTER], ['legend', '범례', LEGEND]].map(([key, text, ic]) => <button key={key} className={key === 'filter' && filtered ? 'ib narrowed' : 'ib'} id={`${key}Btn`} aria-label={text} data-tip={text}

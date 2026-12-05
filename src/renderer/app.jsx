@@ -1443,6 +1443,13 @@ function RecCard({ id, onHint, onChanged, onClose }) {
       await onChanged();
     } catch (e) { setState({ text: e.message.includes('순환') ? LOOP_ERR : '잇지 못했어요. 지도를 확인해 주세요.', err: true }); }
   };
+  const undo = async (r) => {
+    try {
+      await api.batch([['unlink', id, r.id]], '추천 잇기 취소');
+      setList((now) => now.map((x) => (x.id === r.id ? { ...x, done: false } : x)));
+      await onChanged();
+    } catch { setState({ text: '취소하지 못했어요. 지도를 확인해 주세요.', err: true }); }
+  };
   const drop = (r) => { api.ignoreRec(id, r.id); setList((now) => now.filter((x) => x.id !== r.id)); };
   const [over, setOver] = useState(null);
   const lead = list?.find((r) => r.id === over && !r.done) || list?.find((r) => !r.done);
@@ -1452,7 +1459,7 @@ function RecCard({ id, onHint, onChanged, onClose }) {
   return (
     <section id="recCard" aria-label="연관 추천">
       <div className="recHead"><strong>연관 추천</strong>
-        {busy ? <button className="btn" onClick={onClose}>취소</button> : <button className="btn" onClick={onClose}>닫기</button>}</div>
+        {busy ? <button className="btn" onClick={onClose}>취소</button> : <button className="x" aria-label="닫기" title="닫기" onClick={onClose}>{XI}</button>}</div>
       {busy && <><div className="recBar" role="progressbar" aria-label="연관관계 추천 검색중" /><p className="recStatus">연관관계 추천 검색중..</p></>}
       {state.text && <p className={state.err ? 'recStatus err' : 'recStatus'} aria-live="polite">{state.text}</p>}
       {list?.map((r) => (
@@ -1462,7 +1469,7 @@ function RecCard({ id, onHint, onChanged, onClose }) {
           <span className="name">{r.title}</span><span className="score">{r.score.toFixed(2)}{r.cos != null && ` (뜻 ${r.cos.toFixed(2)} · 단어 ${r.jac.toFixed(2)})`}</span>
           <span className="rel">관계: {[r.name, REC_KINDS[r.kind]].filter(Boolean).join(' · ')}</span>
           <p className="why">{r.why}</p>
-          {r.done ? <span className="doneMsg">연결됨</span>
+          {r.done ? <span className="doneMsg">연결됨<i className="sep">|</i><button className="undo" onClick={(e) => { e.stopPropagation(); undo(r); }}>취소</button></span>
             : <div className="acts"><button className="btn" onClick={(e) => { e.stopPropagation(); drop(r); }}>무시</button></div>}
         </div>
       ))}

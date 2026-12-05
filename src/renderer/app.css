@@ -118,6 +118,9 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .log :is(.me,.ai){font-size:var(--chat-fs,var(--fs))}
 .fsz label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:var(--fs-keep)}
 .fsz input{width:80px;accent-color:var(--accent)}
+.sets.open .fsz label{display:grid;grid-template-columns:72px 44px 1fr;gap:8px;align-items:center;padding:0 10px;min-height:36px}
+.sets.open .fsz b{text-align:right}
+.sets.open .fsz input{width:100%}
 /* 마크다운 답 */
 .md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
 .md p{margin:8px 0;white-space:pre-wrap}
@@ -433,16 +436,22 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 @keyframes recSlide{from{background-position:-50% 0}to{background-position:150% 0}}
 .recHead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .recHead .btn,.recRow .btn{min-height:28px;padding:0 10px;font-size:13px}
+.recHead:has(.x){margin-top:-6px}
+.recHead .x{width:28px;height:28px}
 .recStatus{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0}
 .recStatus.err{color:var(--weak)}
-.recRow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid var(--divider);padding:10px 0;cursor:pointer}
+.recRow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid var(--divider);padding:10px 8px;margin:0 -8px;border-radius:var(--ctl);cursor:pointer}
+.recRow:hover{background:var(--hover)}
 .recRow.done{cursor:default}
 .recRow .name{font-size:14px}
 .recRow .score{color:var(--mute);font-size:12px;text-align:right}
 .recRow .rel{font-size:13px;color:var(--link)}
 .recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0}
 .recRow .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
-.recRow .doneMsg{grid-column:1/-1;color:var(--ok);font-size:13px}
+.recRow .doneMsg{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--ok);font-size:13px}
+.recRow .doneMsg .sep{color:var(--mute);font-style:normal}
+.recRow .undo{border:0;background:none;padding:0 2px;color:var(--link);font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline}
+.recRow .undo:hover{color:var(--ink)}
 .react-flow__edge.rec :is(.react-flow__edge-path,.head){animation:recBlink 1.2s ease-in-out infinite}
 @keyframes recBlink{0%,100%{opacity:.12}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.react-flow__edge.rec :is(.react-flow__edge-path,.head){animation:none;opacity:1}}

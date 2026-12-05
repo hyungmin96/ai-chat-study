@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개선 44 목업</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#e8cd5a;--solve:#5fbf6a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--input-r:8px;--ctl:6px;--node:10px;--sel:#686868;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--chat-w:380px;--bubble:#0f0f0f;--bubble-line:#555;--bubble-hover:#333;--bubble-ink:#eee;--accent-ink:#1b0f09;--accent-hover:#e58a6b;--edge:#3a3a3a;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--fs);line-height:1.5}
+body{padding:24px 28px 56px;max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:12px 0 8px}
+h2{font-size:17px;margin:40px 0 6px;padding-top:16px;border-top:1px solid var(--divider)}
+p{margin:6px 0}
+.banner{margin:0;padding:10px 14px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);color:var(--ink);font-weight:600}
+.toc{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.toc a{display:inline-block;padding:6px 10px;border:1px solid var(--line);border-radius:var(--ctl);color:var(--link);text-decoration:none;font-size:13px}
+.note{color:var(--mute);font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;margin-top:12px}
+.cap{font-size:13px;color:var(--mute);margin:0 0 6px}
+.cap b{color:var(--ink);font-weight:600}
+.screen{position:relative;height:480px;background:var(--bg);border:1px solid var(--edge);border-radius:var(--r);overflow:hidden}
+.canvas{position:absolute;left:14px;top:14px;color:var(--mute);font-size:12px}
+.canvas::before{content:"";display:block;width:260px;height:150px;border:1px dashed var(--line);border-radius:var(--r);margin-bottom:6px}
+.btn{min-height:38px;padding:0 16px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:var(--ctl);font-size:var(--fs);font-family:inherit}
+.x{width:36px;height:36px;flex:none;border:0;background:none;border-radius:var(--ctl);color:var(--mute);display:grid;place-items:center;padding:0;cursor:pointer}
+.x:hover{background:var(--hover)}
+.x svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.recCard{position:absolute;right:14px;top:48px;z-index:19;width:280px;max-width:calc(100% - 28px);padding:10px 12px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008}
+.recCard.static{position:relative;right:auto;top:auto;margin:14px}
+.recHead{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.recHead .btn,.recRow .btn{min-height:28px;padding:0 10px;font-size:13px}
+.recHead .x{width:28px;height:28px}
+.recStatus{color:var(--mute);font-size:13px;min-height:20px;margin:8px 0}
+.recBar{height:3px;margin-top:10px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent) 0 0/50% 100% no-repeat var(--divider)}
+.recRow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid var(--divider);padding:10px 8px;margin:0 -8px;border-radius:var(--ctl);cursor:pointer}
+.recRow:hover,.recRow.hov{background:var(--hover)}
+.recRow.done{cursor:default}
+.recRow .name{font-size:14px}
+.recRow .score{color:var(--mute);font-size:12px;text-align:right}
+.recRow .rel{font-size:13px;color:var(--link)}
+.recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0}
+.recRow .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.recRow .doneMsg{grid-column:1/-1;display:none;align-items:center;gap:8px;color:var(--ok);font-size:13px}
+.recRow.done .doneMsg{display:flex}
+.recRow.done .acts{display:none}
+.recRow .doneMsg .sep{color:var(--mute);font-style:normal}
+.recRow .undo{border:0;background:none;padding:0 2px;color:var(--link);font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline}
+.recRow .undo:hover{color:var(--ink)}
+.nope{color:var(--mute);font-size:13px;margin:0}
+.chatNarrow{width:300px;background:var(--bg);border:1px solid var(--edge);border-radius:var(--r);padding:12px;position:relative;min-height:330px}
+.log{padding:0 0 8px}
+.me{align-self:flex-end;max-width:85%;margin-left:auto;background:var(--box);border-radius:var(--r);padding:8px 12px;font-size:var(--chat-fs,14px);width:fit-content}
+.ai{line-height:1.7;font-size:13px;margin:8px 0 0}
+.outside{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 0 4px;margin-top:6px}
+.now{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute);font-size:11px;flex:1}
+.gear{width:36px;height:36px;flex:none;border:0;background:none;border-radius:var(--ctl);color:var(--mute);display:grid;place-items:center;padding:0}
+.gear svg,.tplBtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sets{display:flex;flex-direction:column;gap:2px;width:230px;padding:6px;background:var(--box);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0008;position:relative;margin-left:auto}
+.sets>*{flex:none;white-space:nowrap;justify-content:space-between}
+.tplBtn{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);color:var(--ink);font-size:var(--fs);font-family:inherit;width:100%}
+.cb{position:relative;color:var(--ink);width:100%}
+.cb>button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;width:100%;padding:0 10px;border:0;background:none;border-radius:var(--ctl);font-size:var(--fs);color:var(--ink);font-family:inherit}
+.cb>button span{color:var(--mute)}
+.fsz label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:var(--fs-keep);margin:0;padding:0 10px;min-height:36px}
+.fsz b{font-weight:600;color:var(--ink)}
+.fsz input{width:80px;accent-color:var(--accent)}
+.after .fsz label{width:100%;display:grid;grid-template-columns:72px 44px 1fr;gap:8px;align-items:center}
+.after .fsz b{text-align:right}
+.after .fsz input{width:100%}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--divider);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.tag{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:4px;color:var(--mute);font-size:11px;margin-left:4px}
+.mono{font-family:var(--mono);font-size:12px}
+@media (max-width:900px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<p class="banner">목업: 여기서는 AI 호출·저장이 일어나지 않는다</p>
+<ul class="toc" data-cid-skip>
+<li><a href="#r1">1. 연관 추천 행 hover</a></li>
+<li><a href="#r2">2. 이은 행 연결됨 | 취소</a></li>
+<li><a href="#r3">3. 채팅 글자 크기 정렬 (좁은 폭)</a></li>
+<li><a href="#r4">4. 추천 카드 닫기 x 버튼</a></li>
+<li><a href="#r5">5. 연관 추천 속도 측정 보고</a></li>
+</ul>
+
+<h2 id="r1" data-cid-skip>1. 연관 추천 행 hover</h2>
+<p class="note" data-cid-skip>예시 화면. 추천 행에 마우스를 올리면 행 배경이 옅은 회색(앱 토큰 <span class="mono">--hover</span> #3b3b3b)이 되고, 빼면 원래 색(<span class="mono">--box</span>)으로 돌아간다. 데이터는 예시.</p>
+<div class="pair">
+<div>
+<p class="cap" data-cid-skip><b>전</b> · 마우스 없음</p>
+<div class="screen" data-cid="map.canvas"><div class="canvas" data-cid-skip>지도 영역(예시)</div>
+<section class="recCard" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 투 포인터</span><span class="score">0.82 (뜻 0.85 · 단어 0.70)</span>
+<span class="rel">관계: 예시 · 연관</span>
+<p class="why">예시: 정렬된 배열의 양 끝에서 좁혀 가는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 슬라이딩 윈도우</span><span class="score">0.74 (뜻 0.78 · 단어 0.66)</span>
+<span class="rel">관계: 예시 · 흐름</span>
+<p class="why">예시: 연속 구간을 한 번만 훑는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+</section></div></div>
+<div>
+<p class="cap" data-cid-skip><b>후</b> · 첫 행에 마우스를 올린 상태(예시 고정)</p>
+<div class="screen" data-cid="map.canvas"><div class="canvas" data-cid-skip>지도 영역(예시)</div>
+<section class="recCard" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recRow hov" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 투 포인터</span><span class="score">0.82 (뜻 0.85 · 단어 0.70)</span>
+<span class="rel">관계: 예시 · 연관</span>
+<p class="why">예시: 정렬된 배열의 양 끝에서 좁혀 가는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 슬라이딩 윈도우</span><span class="score">0.74 (뜻 0.78 · 단어 0.66)</span>
+<span class="rel">관계: 예시 · 흐름</span>
+<p class="why">예시: 연속 구간을 한 번만 훑는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+</section></div></div>
+</div>
+
+<h2 id="r2" data-cid-skip>2. 이은 행: 연결됨 | 취소</h2>
+<p class="note" data-cid-skip>행을 누르면 <span class="mono">연결됨 | 취소</span>가 되고, <b>취소</b>를 누르면 연결이 지워져 행이 원래 상태(무시 버튼)로 돌아간다. 아래 동작 확인 카드는 실제로 눌러 볼 수 있다(JS는 이 두 동작만).</p>
+<div class="pair">
+<div>
+<p class="cap" data-cid-skip><b>전</b> · 연결 전(행 원래 상태)</p>
+<div class="screen" data-cid="map.canvas"><div class="canvas" data-cid-skip>지도 영역(예시)</div>
+<section class="recCard" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 투 포인터</span><span class="score">0.82 (뜻 0.85 · 단어 0.70)</span>
+<span class="rel">관계: 예시 · 연관</span>
+<p class="why">예시: 정렬된 배열의 양 끝에서 좁혀 가는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+</section></div></div>
+<div>
+<p class="cap" data-cid-skip><b>후</b> · 행을 누른 뒤(연결됨 | 취소)</p>
+<div class="screen" data-cid="map.canvas"><div class="canvas" data-cid-skip>지도 영역(예시)</div>
+<section class="recCard" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recRow done" data-cid="rec.row" role="button" tabindex="-1" aria-disabled="true">
+<span class="name">예시: 투 포인터</span><span class="score">0.82 (뜻 0.85 · 단어 0.70)</span>
+<span class="rel">관계: 예시 · 연관</span>
+<p class="why">예시: 정렬된 배열의 양 끝에서 좁혀 가는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg" data-cid="rec.link-state">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+</section></div></div>
+</div>
+
+<p class="cap" data-cid-skip style="margin-top:20px"><b>동작 확인 카드</b> · 행 클릭 → 연결됨 | 취소, 취소 → 원래 상태. 무시 버튼은 이번 목업에서 동작하지 않는다(예시).</p>
+<div class="screen" data-cid="map.canvas" data-live style="height:440px"><div class="canvas" data-cid-skip>지도 영역(예시)</div>
+<section class="recCard" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 투 포인터</span><span class="score">0.82 (뜻 0.85 · 단어 0.70)</span>
+<span class="rel">관계: 예시 · 연관</span>
+<p class="why">예시: 정렬된 배열의 양 끝에서 좁혀 가는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+<div class="recRow" data-cid="rec.row" role="button" tabindex="0">
+<span class="name">예시: 슬라이딩 윈도우</span><span class="score">0.74 (뜻 0.78 · 단어 0.66)</span>
+<span class="rel">관계: 예시 · 흐름</span>
+<p class="why">예시: 연속 구간을 한 번만 훑는 방법이다.</p>
+<div class="acts"><button class="btn" type="button" data-cid="rec.ignore">무시</button></div>
+<span class="doneMsg">연결됨<i class="sep">|</i><button class="undo" type="button" data-cid="rec.undo">취소</button></span>
+</div>
+</section></div>
+
+<h2 id="r3" data-cid-skip>3. 채팅 글자 크기 정렬 (좁은 폭)</h2>
+<p class="note" data-cid-skip>채팅창이 좁으면 <span class="mono">템플릿·모델</span>이 한 줄에 안 들어가 톱니 창 안으로 들어간다(예시 폭 300px). 전: 글자 크기 행의 슬라이더가 라벨 바로 뒤에 붙어 위 두 행과 오른쪽 끝이 맞지 않는다. 후: 라벨·값·슬라이더를 열로 나눠 슬라이더 오른쪽 끝을 위 행과 맞춘다.</p>
+<div class="pair">
+<div>
+<p class="cap" data-cid-skip><b>전</b> · 어긋남</p>
+<div class="chatNarrow" data-cid="chat.area">
+<div class="log"><p class="me" data-cid="chat.question">예시 질문입니다.</p><p class="ai" data-cid="chat.answer">예시 답입니다.</p></div>
+<div class="outside"><small class="now" data-cid="chat.settings-now">예시 모델</small><button class="gear" type="button" data-cid="chat.settings" aria-label="채팅 설정" title="채팅 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4.4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" /></svg></button></div>
+<div class="sets" data-cid="chat.settings-popover">
+<button class="tplBtn" type="button" data-cid="chat.template">템플릿: 기본<span class="mono" style="color:var(--mute)">▾</span></button>
+<div class="cb" data-cid="chat.model"><button type="button">모델<span>예시 모델</span></button></div>
+<span class="fsz" data-cid="chat.font-size"><label>글자 크기<b>14px</b><input type="range" min="12" max="22" value="14" aria-label="글자 크기"></label></span>
+</div>
+</div>
+</div>
+<div>
+<p class="cap" data-cid-skip><b>후</b> · 정렬됨</p>
+<div class="chatNarrow after" data-cid="chat.area">
+<div class="log"><p class="me" data-cid="chat.question">예시 질문입니다.</p><p class="ai" data-cid="chat.answer">예시 답입니다.</p></div>
+<div class="outside"><small class="now" data-cid="chat.settings-now">예시 모델</small><button class="gear" type="button" data-cid="chat.settings" aria-label="채팅 설정" title="채팅 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4.4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" /></svg></button></div>
+<div class="sets" data-cid="chat.settings-popover">
+<button class="tplBtn" type="button" data-cid="chat.template">템플릿: 기본<span class="mono" style="color:var(--mute)">▾</span></button>
+<div class="cb" data-cid="chat.model"><button type="button">모델<span>예시 모델</span></button></div>
+<span class="fsz" data-cid="chat.font-size"><label>글자 크기<b>14px</b><input type="range" min="12" max="22" value="14" aria-label="글자 크기"></label></span>
+</div>
+</div>
+</div>
+</div>
+<p class="hint" data-cid-skip>예시 폭 300px 기준. 팝오버 실제 위치는 앱에서 톱니 위로 JS가 계산하므로 여기서는 흐름 안에 펼쳐 그렸다.</p>
+
+<h2 id="r4" data-cid-skip>4. 추천 카드 닫기 x 버튼</h2>
+<p class="note" data-cid-skip>오른쪽 위 텍스트 버튼(<span class="mono">취소</span>·<span class="mono">닫기</span>)을 배경·테두리 없는 x 아이콘으로 바꾼다. 같은 자리, 같은 역할(검색 중이면 취소, 끝나면 닫기). 접근성 이름은 상태에 따라 유지.</p>
+<div class="pair">
+<div>
+<p class="cap" data-cid-skip><b>전</b> · 검색 중 / 끝남</p>
+<section class="recCard static" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="btn" type="button" data-cid="rec.close">취소</button></div>
+<div class="recBar" role="progressbar" aria-label="연관관계 추천 검색중"></div>
+<p class="recStatus">연관관계 추천 검색중..</p>
+</section>
+<section class="recCard static" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="btn" type="button" data-cid="rec.close">닫기</button></div>
+</section>
+</div>
+<div>
+<p class="cap" data-cid-skip><b>후</b> · 검색 중 / 끝남 (x 아이콘)</p>
+<section class="recCard static" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="취소" title="취소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+<div class="recBar" role="progressbar" aria-label="연관관계 추천 검색중"></div>
+<p class="recStatus">연관관계 추천 검색중..</p>
+</section>
+<section class="recCard static" data-cid="rec.card" aria-label="연관 추천">
+<div class="recHead"><strong>연관 추천</strong><button class="x" type="button" data-cid="rec.close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+</section>
+</div>
+</div>
+
+<h2 id="r5" data-cid-skip>5. 연관 추천 속도: 측정 보고 (UI 변경 없음)</h2>
+<p class="note" data-cid-skip>이번 회차는 단계별 소요 시간만 잰다. 개선안은 측정값을 본 뒤 다음에 정한다. 아래 값은 <b>예시</b>이며 실제 측정값이 아니다.</p>
+<table data-cid-skip>
+<thead><tr><th>단계</th><th>예시 중앙값</th><th>예시 최댓값</th><th>표본 수</th><th>측정 위치(예정)</th></tr></thead>
+<tbody>
+<tr><td>임베딩 갱신 (새 지식 벡터 계산)<span class="tag">예시</span></td><td>예시 120 ms</td><td>예시 340 ms</td><td>예시 10회</td><td class="mono">recall.recommend 안, 시작·끝 시각 차이</td></tr>
+<tr><td>임베딩 모델 로딩<span class="tag">예시</span></td><td>예시 850 ms</td><td>예시 1.9 s</td><td>예시 10회</td><td class="mono">모델 로드 함수 앞뒤</td></tr>
+<tr><td>claude CLI Haiku 관계 판단<span class="tag">예시</span></td><td>예시 2.4 s</td><td>예시 4.1 s</td><td>예시 10회</td><td class="mono">ai.relate, 프로세스 시작~종료</td></tr>
+<tr><td><b>합계</b><span class="tag">예시</span></td><td>예시 3.4 s</td><td>예시 6.3 s</td><td>예시 10회</td><td class="mono">단계 합</td></tr>
+</tbody>
+</table>
+<p class="hint" data-cid-skip>측정은 이 회차에서 로그로만 남기고 앱 화면은 바꾸지 않는다. 개선안은 측정 뒤 사용자와 정한다.</p>
+
+<script>
+document.querySelectorAll('[data-live] .recRow').forEach((row) => {
+  const undo = row.querySelector('.undo');
+  row.addEventListener('click', (e) => {
+    if (e.target.closest('.acts')) return;
+    row.classList.add('done');
+    row.setAttribute('aria-disabled', 'true');
+  });
+  row.addEventListener('keydown', (e) => {
+    if (e.target === row && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      row.classList.add('done');
+    }
+  });
+  undo.addEventListener('click', (e) => {
+    e.stopPropagation();
+    row.classList.remove('done');
+    row.removeAttribute('aria-disabled');
+  });
+});
+</script>
+<script data-cid-inspect>
+(() => {
+  const host = document.createElement('div');
+  host.setAttribute('data-inspect', '');
+  host.style.cssText = 'all:initial;pointer-events:auto';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>
+*{box-sizing:border-box;font:12px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;color:#eee}
+.bar{position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;gap:6px}
+button{background:#222;border:1px solid #888;border-radius:6px;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true]{background:#0b57d0;border-color:#0b57d0}
+.tip,.panel{position:fixed;z-index:2147483647;background:#111;border:1px solid #888;border-radius:8px;padding:8px 10px}
+.tip{display:none;pointer-events:none;max-width:420px}
+.panel{display:none;right:12px;bottom:56px;width:340px;max-height:70vh;overflow:auto}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #888;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.color{border-top:1px solid #444;padding:6px 0}
+.chip{padding:1px 6px;margin:2px 4px 0 0}
+.box{position:fixed;z-index:2147483646;border:2px solid #ff2d95;pointer-events:none}
+.id{font-weight:700}
+</style><div class="panel"></div><div class="tip"></div><div class="marks"></div><div class="bar"><button data-a="inspect" aria-pressed="false">검사 모드</button><button data-a="colors" aria-pressed="false">색 목록</button></div>`;
+  const [tip, panel, marks] = ['.tip', '.panel', '.marks'].map((s) => root.querySelector(s));
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  root.append(probe);
+  const block = document.createElement('style');
+  block.textContent = 'body *:not([data-inspect]){pointer-events:none!important}';
+
+  let on = false;
+  let open = false;
+  let copied = '';
+  let timer = 0;
+  let unmark = 0;
+
+  const h = (tag, cls, ...kids) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    e.append(...kids);
+    return e;
+  };
+  const swatch = (color) => {
+    const s = h('span', 'sw');
+    s.style.background = color.split(' (')[0];
+    return s;
+  };
+  const hex = (css) => {
+    const m = css.match(/^rgba?\(([^)]+)\)/);
+    if (!m) return css;
+    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (a === 0) return null;
+    const code = `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    return a < 1 ? `${code} (불투명도 ${Math.round(a * 100)}%)` : code;
+  };
+  const varNames = () => {
+    const names = new Set([...document.documentElement.style].filter((p) => p.startsWith('--')));
+    const walk = (rules) => {
+      for (const r of rules) {
+        for (const p of r.style || []) if (p.startsWith('--')) names.add(p);
+        if (r.cssRules) walk(r.cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      let rules = [];
+      try { rules = sheet.cssRules; } catch { rules = []; }
+      walk(rules);
+    }
+    return [...names];
+  };
+  const varsFor = (el, color, names) => {
+    const style = getComputedStyle(el);
+    return names.filter((n) => {
+      const v = style.getPropertyValue(n).trim();
+      if (!v || !CSS.supports('color', v)) return false;
+      probe.style.color = v;
+      return hex(getComputedStyle(probe).color) === color;
+    });
+  };
+  const colorsOf = (el) => {
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+    const s = getComputedStyle(el);
+    const out = [];
+    const add = (role, css) => {
+      const color = css !== 'none' && hex(css);
+      if (color) out.push({ role, color, el });
+    };
+    if (el instanceof SVGElement) {
+      if (el instanceof SVGTextContentElement) add('글자', s.fill);
+      else if (el instanceof SVGGeometryElement) {
+        if (el.tagName !== 'line') add('배경', s.fill);
+        if (parseFloat(s.strokeWidth)) add('테두리', s.stroke);
+      }
+      return out;
+    }
+    add('배경', s.backgroundColor);
+    if (s.backgroundImage !== 'none') out.push({ role: '배경', color: '그라데이션·이미지', el });
+    if (el.matches('input,textarea,select') || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) add('글자', s.color);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(s[`border${side}Width`]) && s[`border${side}Style`] !== 'none') add('테두리', s[`border${side}Color`]);
+    }
+    return out;
+  };
+  const backgroundOf = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      const color = s.backgroundImage !== 'none' ? '그라데이션·이미지' : hex(s.backgroundColor);
+      if (color) return { role: '배경', color, el: e, note: e === el ? '' : ' · 상위에서 비침' };
+    }
+    return null;
+  };
+  const named = (name) => [...document.querySelectorAll(`[data-cid="${CSS.escape(name)}"]`)];
+
+  const show = (el, event) => {
+    const cid = el.closest('[data-cid]');
+    const target = cid || el;
+    const own = cid ? [cid, ...cid.querySelectorAll('*')].filter((e) => e.closest('[data-cid]') === cid) : [el];
+    const colors = own.flatMap(colorsOf);
+    const svg = target instanceof SVGElement;
+    const rows = [
+      ...(svg ? colors.filter((c) => c.role === '배경') : [backgroundOf(target)].filter(Boolean)),
+      ...colors.filter((c) => c.role === '글자'),
+      ...(svg ? colors : colorsOf(target)).filter((c) => c.role === '테두리'),
+    ].filter((c, i, list) => list.findIndex((d) => d.role === c.role && d.color === c.color) === i);
+    const path = [];
+    for (let e = cid; e; e = e.parentElement?.closest('[data-cid]')) path.unshift(e.dataset.cid);
+    const same = cid ? named(cid.dataset.cid) : [];
+    const title = (path.join(' > ') || 'ID 없음') + (same.length > 1 ? ` (${same.indexOf(cid) + 1}/${same.length}번째)` : '');
+    const names = varNames();
+    const lines = rows.map((c) => {
+      const vars = varsFor(c.el, c.color, names);
+      return { color: c.color, text: `${c.role} ${c.color}${vars.length ? ` (${vars.join(', ')})` : ''}${c.note || ''}` };
+    });
+    copied = [cid ? cid.dataset.cid : 'ID 없음', ...lines.map((l) => l.text)].join(' | ');
+    tip.replaceChildren(h('div', 'id', title), ...lines.map((l) => h('div', '', swatch(l.color), l.text)));
+    if (event.altKey) tip.append(h('div', '', '마우스를 올린 상태의 색'));
+    tip.style.display = 'block';
+    const x = event.clientX + 14;
+    const y = event.clientY + 14;
+    tip.style.left = `${Math.max(4, x + tip.offsetWidth > innerWidth ? event.clientX - tip.offsetWidth - 14 : x)}px`;
+    tip.style.top = `${Math.max(4, y + tip.offsetHeight > innerHeight ? event.clientY - tip.offsetHeight - 14 : y)}px`;
+  };
+
+  const mount = () => {
+    const parent = document.querySelector('dialog:modal') || document.body;
+    if (host.parentNode !== parent) parent.append(host);
+  };
+  const draw = () => {
+    mount();
+    if (!open) return;
+    const names = varNames();
+    const found = new Map();
+    const elements = [document.documentElement, document.body, ...document.body.querySelectorAll('*')]
+      .filter((e) => e !== host && !e.closest('[data-cid-skip]'));
+    for (const el of elements) {
+      for (const { role, color } of colorsOf(el)) {
+        if (!found.has(color)) found.set(color, { vars: varsFor(el, color, names), roles: new Map() });
+        const { roles } = found.get(color);
+        if (!roles.has(role)) roles.set(role, new Set());
+        roles.get(role).add(el.closest('[data-cid]')?.dataset.cid || '');
+      }
+    }
+    const top = panel.scrollTop;
+    panel.replaceChildren(h('div', 'id', '색 목록 (지금 보이는 화면)'));
+    for (const [color, { vars, roles }] of [...found].sort((a, b) => a[0].localeCompare(b[0]))) {
+      const item = h('div', 'color', h('div', 'id', swatch(color), `${color}${vars.length ? ` (${vars.join(', ')})` : ''}`));
+      for (const [role, ids] of roles) {
+        item.append(h('div', '', `${role}: `, ...[...ids].map((id) => {
+          if (!id) return h('span', 'chip', 'ID 없음');
+          const b = h('button', 'chip', id);
+          b.dataset.mark = id;
+          return b;
+        })));
+      }
+      panel.append(item);
+    }
+    panel.scrollTop = top;
+  };
+  const schedule = () => {
+    if (!timer) timer = setTimeout(() => { timer = 0; draw(); }, 300);
+  };
+  const mark = (name) => {
+    clearTimeout(unmark);
+    const list = named(name).filter((e) => e.checkVisibility());
+    list[0]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    marks.replaceChildren(...list.map((el) => {
+      const r = el.getBoundingClientRect();
+      const box = h('div', 'box');
+      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      return box;
+    }));
+    unmark = setTimeout(() => marks.replaceChildren(), 2000);
+  };
+
+  const sync = (alt) => { block.disabled = !on || alt; };
+  const inside = (e) => e.composedPath().includes(host);
+  const hit = (e) => {
+    if (e.altKey) return e.target;
+    block.disabled = true;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    block.disabled = false;
+    return el;
+  };
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.mark) mark(b.dataset.mark);
+    if (b.dataset.a === 'inspect') {
+      on = !on;
+      b.setAttribute('aria-pressed', on);
+      tip.style.display = 'none';
+      sync(false);
+    }
+    if (b.dataset.a === 'colors') {
+      open = !open;
+      b.setAttribute('aria-pressed', open);
+      panel.style.display = open ? 'block' : 'none';
+      draw();
+    }
+  });
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  addEventListener('mousemove', (e) => {
+    if (!on) return;
+    sync(e.altKey);
+    const el = !inside(e) && hit(e);
+    if (el) show(el, e);
+    else tip.style.display = 'none';
+  }, true);
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+    addEventListener(type, (e) => {
+      if (!on || !e.isTrusted || e.altKey || inside(e) || (type === 'click' && !e.detail)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const el = type === 'click' && hit(e);
+      if (!el) return;
+      show(el, e);
+      const note = (text) => tip.prepend(h('div', '', text));
+      navigator.clipboard.writeText(copied).then(() => note('복사함'), () => note('복사 실패'));
+    }, true);
+  }
+  addEventListener('wheel', (e) => {
+    if (!on || e.altKey || inside(e)) return;
+    for (let el = hit(e); el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      const y = el.scrollHeight > el.clientHeight && /auto|scroll/.test(s.overflowY);
+      const x = el.scrollWidth > el.clientWidth && /auto|scroll/.test(s.overflowX);
+      if (x || y) {
+        e.preventDefault();
+        el.scrollBy(e.deltaX, e.deltaY);
+        return;
+      }
+    }
+  }, { capture: true, passive: false });
+  addEventListener('keydown', (e) => { if (e.key === 'Alt') sync(true); }, true);
+  addEventListener('keyup', (e) => { if (e.key === 'Alt') sync(false); }, true);
+  addEventListener('blur', () => sync(false));
+  addEventListener('transitionend', schedule, true);
+
+  document.head.append(block);
+  sync(false);
+  mount();
+  new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+})();
+</script>
+</body>
+</html>

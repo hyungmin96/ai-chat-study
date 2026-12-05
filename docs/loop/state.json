@@ -2,7 +2,7 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 50,
+  "iter": 51,
   "approach": 1,
   "status": "done",
   "history": [
@@ -1600,13 +1600,33 @@
       "total": 37,
       "failed": [],
       "independence": "declared"
+    },
+    {
+      "event": "improve",
+      "round": 44,
+      "items": "44-1 추천 행 hover 회색; 44-2 연결됨|취소; 44-3 글자 크기 슬라이더 정렬; 44-4 x 닫기 버튼·헤더 위로; 44-5 추천 속도 측정",
+      "after_iter": 50
+    },
+    {
+      "event": "skip",
+      "round": 44,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 51
     }
   ],
-  "updated": 1796404130,
+  "updated": 1796454389,
   "gates": {
     "dev": {
-      "iter": 48,
-      "sid": "256936e8-cb8e-402f-a492-9c36a56bbfaa"
+      "iter": 50,
+      "sid": "fc2f6f97-b0ee-412d-be64-a1f59fe90ea5"
     },
     "tester": {
       "iter": 1,
@@ -2005,9 +2025,11 @@
     ],
     "round": 43
   },
-  "round": 43,
-  "round_start": 47,
+  "round": 44,
+  "round_start": 50,
   "skip": [
-    "analyst"
+    "analyst",
+    "review",
+    "tdd"
   ]
 }

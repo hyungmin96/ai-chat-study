@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 const ai = require('./ai');
 
 const MODEL = 'Xenova/multilingual-e5-small';
-const PICK = 5, FOUND = 20, SNIP = 30, MIN_SCORE = 0.9;
+const PICK = 5, FOUND = 20, SNIP = 30, MIN_SCORE = 0.7;
 const MODES = ['title', 'body', 'both', 'vec'];
 
 const hash = (s) => createHash('sha1').update(s).digest('hex');

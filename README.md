@@ -125,7 +125,7 @@ src/
   files.js           첨부 파일 저장(chats/pending → chats/files), HEIC 변환(sips)
   phone.js           휴대폰 업로드 서버(화면은 phone.html)
   speech.js          whisper-cli 받아쓰기(녹음은 컴퓨터 밖으로 보내지 않고 임시 파일은 지움)
-  renderer/          index.html, app.jsx(React 19 + @xyflow/react), md.jsx, mic.jsx, attach.jsx, app.css
+  renderer/          index.html, app.jsx(App 본체·진입점, React 19 + @xyflow/react), shared.jsx(상수·아이콘·useStored), graph.js(배치·그래프 계산), canvas.jsx(그래프 화면 부품), widgets.jsx, entries.jsx, fields.jsx(노드 문서 편집), dialogs.jsx(대화상자·팝업), panel.jsx(NodePage·NodePanel), tree.jsx(트리·채팅 설정), md.jsx, mic.jsx, attach.jsx, app.css
 tests/
   e2e/               Playwright `_electron` + node:test
   fixtures/          fake-claude.mjs, fake-claude-slow.mjs

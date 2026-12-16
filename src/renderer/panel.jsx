@@ -178,7 +178,7 @@ export function RecCard({ id, onHint, onChanged, onClose }) {
     </section>
   );
 }
-export function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow, onBorn }) {
+export function NodePanel({ id, map, leave, float, tabs, onPick, onCloseTab, onCloseAll, onDock, folded, onFold, onWiki, onWindow, onClose, onChanged, onSaved, onCreate, onCreateNow, onBorn }) {
   const draft = isDraft(id);
   const typed = useRef({ title: '', answer: '' }), made = useRef(null), making = useRef(null), gone = useRef(false);
   const filled = () => !!(typed.current.title.trim() || typed.current.answer.trim());
@@ -273,12 +273,13 @@ export function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWik
   const toggle = folded ? '패널 펴기' : '패널 접기';
   return (
     <aside className={`panel${float ? ' float' : ''}${folded ? ' fold' : ''}${draft ? ' draft' : ''}`} aria-label="지식 패널" {...wikiProps(onWiki)}>
+      {!float && !folded && tabs?.length > 0 && <Tabs tabs={tabs} cur={id} map={map} onPick={onPick} onCloseTab={onCloseTab} onCloseAll={onCloseAll} />}
       <div className="ptools">
         {float
           ? <button className="x pbtn" aria-label="패널로 접기" title="패널로 접기" onClick={onDock}>{CHAT_PANEL}</button>
           : <button className="x pbtn" id="pbtn" aria-label={toggle} title={toggle} aria-expanded={!folded} onClick={onFold}>{CHAT_PANEL}</button>}
         {!folded && !draft && !float && <button className="x pbtn" id="pwindow" aria-label="작은 창으로 열기" title="작은 창으로 열기" onClick={onWindow}>{WINDOW}</button>}
-        {!folded && <button className="x pbtn" id={float ? undefined : 'pclose'} aria-label={float ? '창 닫기' : '패널 닫기'} title={float ? '창 닫기' : '패널 닫기'} onClick={onClose}>{XI}</button>}
+        {!folded && !float && <button className="x pbtn" id="pclose" aria-label="패널 닫기" title="패널 닫기" onClick={onClose}>{XI}</button>}
       </div>
       <div className="pscroll" ref={scroll} tabIndex={-1} onScroll={watch}>
         {data?.entries[0] && metaLine(data.entries[0])}
@@ -300,17 +301,65 @@ export function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWik
   );
 }
 const FILE = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>;
-export function FloatWin({ at, z, onFront, tabs, onPick, onCloseTab, ...panel }) {
+const DRAG = 'application/x-tab';
+const ARR = (d) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+function Tabs({ tabs, cur, map, onPick, onCloseTab, onCloseAll, pane, onDropTab }) {
+  const box = useRef(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const check = () => { const el = box.current; if (el) setEdge({ l: el.scrollLeft > 1, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 }); };
+  useEffect(() => {
+    const el = box.current; if (!el) return undefined;
+    const ro = new ResizeObserver(check); ro.observe(el);
+    const wheel = (e) => { if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollLeft += e.deltaY; } };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => { ro.disconnect(); el.removeEventListener('wheel', wheel); };
+  }, []);
+  useEffect(() => { box.current?.querySelector('.ftab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); check(); }, [cur, tabs.length]);
+  const slide = (d) => box.current?.scrollBy({ left: d * box.current.clientWidth * 0.7, behavior: 'smooth' });
+  return (
+    <div className="ftabs" role="tablist" onDragOver={onDropTab && ((e) => { if (e.dataTransfer.types.includes(DRAG)) e.preventDefault(); })}
+      onDrop={onDropTab && ((e) => { const id = e.dataTransfer.getData(DRAG); if (id) { e.preventDefault(); onDropTab(id); } })}>
+      {edge.l && <button type="button" className="tarr" aria-label="왼쪽 탭 보기" title="왼쪽 탭 보기" onClick={() => slide(-1)}>{ARR('M15 6l-6 6 6 6')}</button>}
+      <div className="tscroll" ref={box} onScroll={check}>
+        {tabs.map((t) => (
+          <div key={t} role="tab" aria-selected={t === cur} className={'ftab' + (t === cur ? ' on' : '')} draggable={pane !== undefined}
+            onDragStart={(e) => { if (e.target.closest('.tx')) { e.preventDefault(); return; } e.dataTransfer.setData(DRAG, t); e.dataTransfer.effectAllowed = 'move'; }}
+            onClick={() => t !== cur && onPick(t)}>
+            {FILE}<span className="tt">{map.nodes.find((n) => n.id === t)?.title}</span>
+            <button type="button" className="tx" draggable={false} aria-label="탭 닫기" title="탭 닫기" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onCloseTab(t); }}>{XI}</button>
+          </div>
+        ))}
+      </div>
+      {edge.r && <button type="button" className="tarr" aria-label="오른쪽 탭 보기" title="오른쪽 탭 보기" onClick={() => slide(1)}>{ARR('M9 6l6 6-6 6')}</button>}
+      {onCloseAll && <button type="button" className="tx fall" aria-label="모두 닫기" title="모두 닫기" onClick={onCloseAll}>{XI}</button>}
+    </div>
+  );
+}
+function Pane({ i, pane, last, map, onAct, onPick, onCloseTab, onCloseAll, onMove, onDock, ...rest }) {
   const leave = useRef(null);
   const steady = async (go) => { if (!leave.current || await leave.current()) go(); };
+  return (
+    <div className="fcol" onPointerDownCapture={() => onAct(i)}>
+      <Tabs tabs={pane.tabs} cur={pane.cur} map={map} pane={i} onPick={(t) => steady(() => onPick(i, t))}
+        onCloseTab={(t) => (t === pane.cur ? steady(() => onCloseTab(t)) : onCloseTab(t))}
+        onCloseAll={last ? () => steady(onCloseAll) : undefined} onDropTab={(t) => !pane.tabs.includes(t) && steady(() => onMove(t, i))} />
+      <NodePanel key={pane.cur} id={pane.cur} map={map} leave={leave} float onDock={() => steady(() => onDock(pane.cur))} {...rest} />
+    </div>
+  );
+}
+export function FloatWin({ at, z, onFront, panes, onAct, onPick, onCloseTab, onCloseAll, onMove, onDock, ...panel }) {
   const [size, setSize] = useState(() => ({ w: Math.min(960, innerWidth - 16), h: Math.min(600, innerHeight - 16) }));
   const [pos, setPos] = useState(() => ({ x: clamp(at.x, 8, innerWidth - 8 - size.w), y: clamp(at.y, 8, innerHeight - 8 - size.h) }));
+  const [dragging, setDragging] = useState(false);
+  const n = panes.length, canSplit = n < 4 && (n > 1 || panes[0].tabs.length > 1);
   const grab = (e) => {
     onFront();
-    if (e.button !== 0 || !e.target.closest('.ptools, .ftabs') || e.target.closest('button')) return;
-    const el = e.currentTarget, from = { x: e.clientX - pos.x, y: e.clientY - pos.y };
-    el.setPointerCapture(e.pointerId);
-    const move = (m) => setPos({ x: clamp(m.clientX - from.x, 0, innerWidth - 80), y: clamp(m.clientY - from.y, 0, innerHeight - 40) });
+    if (e.button !== 0 || !e.target.closest('.ptools, .ftabs') || e.target.closest('button, .ftab')) return;
+    const el = e.currentTarget, from = { x: e.clientX - pos.x, y: e.clientY - pos.y }, x0 = e.clientX, y0 = e.clientY;
+    const move = (m) => {
+      if (!el.hasPointerCapture(e.pointerId)) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 4) return; el.setPointerCapture(e.pointerId); }
+      setPos({ x: clamp(m.clientX - from.x, 0, innerWidth - 80), y: clamp(m.clientY - from.y, 0, innerHeight - 40) });
+    };
     const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   };
@@ -330,18 +379,14 @@ export function FloatWin({ at, z, onFront, tabs, onPick, onCloseTab, ...panel })
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   };
   return (
-    <div className="fwin" style={{ left: pos.x, top: pos.y, width: size.w, height: size.h, zIndex: z }} onPointerDown={grab}>
-      <div className="fcol">
-        <div className="ftabs" role="tablist">
-          {tabs.map((t) => (
-            <div key={t.id} role="tab" aria-selected={t.id === panel.id} className={'ftab' + (t.id === panel.id ? ' on' : '')} onClick={() => t.id !== panel.id && steady(() => onPick(t.id))}>
-              {FILE}<span className="tt">{panel.map.nodes.find((n) => n.id === t.id)?.title}</span>
-              <button type="button" className="tx" aria-label="탭 닫기" onClick={(e) => { e.stopPropagation(); steady(() => onCloseTab(t.id)); }}>{XI}</button>
-            </div>
-          ))}
-        </div>
-        <NodePanel key={panel.id} leave={leave} float {...panel} />
+    <div className="fwin" style={{ left: pos.x, top: pos.y, width: size.w, height: size.h, zIndex: z }} onPointerDown={grab}
+      onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}>
+      <div className={'fgrid' + (n === 4 ? ' quad' : '')} style={n === 4 ? undefined : { gridTemplateColumns: `repeat(${n},minmax(0,1fr))` }}>
+        {panes.map((p, i) => <Pane key={i} i={i} pane={p} last={i === (n === 4 ? 1 : n - 1)} onAct={onAct} onPick={onPick} onCloseTab={onCloseTab}
+          onCloseAll={onCloseAll} onMove={onMove} onDock={onDock} {...panel} />)}
       </div>
+      {dragging && canSplit && <div className="fsplit" onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) e.preventDefault(); }}
+        onDrop={(e) => { const t = e.dataTransfer.getData(DRAG); setDragging(false); if (t) { e.preventDefault(); onMove(t, n); } }}>오른쪽에 나눠 보기</div>}
       {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((side) => <div key={side} className={`rz ${side}`} onPointerDown={pull(side)} />)}
     </div>
   );

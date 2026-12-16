@@ -38,7 +38,7 @@ function App() {
   const hidden = (id) => live && run.ids.includes(id) && !run.shown.includes(id);
   useEffect(() => { api.practice(live); }, [live]);
   const [panelFolded, setPanelFolded] = useState(false);
-  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setWins([]); setReady(false); setAim(null); setRec(null); setRecFor(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
+  useEffect(() => { if (!mapOpen) { finishSim(); stopGlide(); setTuning(false); setChatMin(false); setRun(null); setPicked([]); setLocal(null); setEdgeSel(null); setTreeSel([]); setSheet(null); setTyping(null); setFocused(null); setPanelFolded(false); setPanes([]); setReady(false); setAim(null); setRec(null); setRecFor(null); placed.current = false; piled.current = {}; } }, [mapOpen]);
   const showChat = () => flushSync(() => setChatMin(false)); // 숨은 입력란에는 초점이 가지 않아 먼저 펴 그린다
   const [recent, setRecent] = useState([]);
   const [views, setViews] = useState({}); // view → 문답 목록(저장 카드 상태를 지키려고 모두 그려 두고 숨긴다)
@@ -122,26 +122,65 @@ function App() {
   const dropAt = useRef({ x: 0, y: 0 }); // 선을 놓은 곳
   const [panel, setPanel] = useState(null);
   const leave = useRef(null);
-  const [wins, setWins] = useState([]);
+  const [panes, setPanes] = useState([]);
+  const [act, setAct] = useState(0);
+  const [ptabs, setPtabs] = useState([]);
+  const addTab = useRef(false), prevPanel = useRef(null);
   const zTop = useRef(6);
   const [winZ, setWinZ] = useState(6);
-  const [cur, setCur] = useState(null);
   const winAt = useRef(null);
-  const curId = wins.some((x) => x.id === cur) ? cur : wins.at(-1)?.id;
+  const wins = panes.flatMap((p) => p.tabs.map((id) => ({ id })));
+  const actIdx = Math.min(act, panes.length - 1);
+  const curId = panes[actIdx]?.cur;
   const raise = () => { if (winZ !== zTop.current) setWinZ(++zTop.current); };
   const floatNode = (id) => {
-    if (!wins.length) { const r = mapRef.current.getBoundingClientRect(); winAt.current = { x: r.left + 40, y: r.top + 50 }; setWinZ(++zTop.current); }
-    else raise();
-    if (!wins.some((x) => x.id === id)) setWins([...wins, { id }]);
-    setCur(id);
+    if (!panes.length) { const r = mapRef.current.getBoundingClientRect(); winAt.current = { x: r.left + 40, y: r.top + 50 }; setWinZ(++zTop.current); setAct(0); setPanes([{ tabs: [id], cur: id }]); return; }
+    raise();
+    const at = panes.findIndex((p) => p.tabs.includes(id));
+    const i = at < 0 ? actIdx : at;
+    setAct(i);
+    setPanes(panes.map((p, k) => (k === i ? { tabs: p.tabs.includes(id) ? p.tabs : [...p.tabs, id], cur: id } : p)));
   };
-  const closeWin = (id) => setWins((w) => w.filter((x) => x.id !== id));
-  useEffect(() => { api.tabsOpen(wins.length > 0); }, [wins.length]);
+  const pickTab = (i, id) => { setAct(i); setPanes((ps) => ps.map((p, k) => (k === i ? { ...p, cur: id } : p))); };
+  const untab = (ps, id) => ps.map((p) => {
+    const at = p.tabs.indexOf(id);
+    if (at < 0) return p;
+    const tabs = p.tabs.filter((x) => x !== id);
+    return { tabs, cur: p.cur === id ? tabs[Math.min(at, tabs.length - 1)] : p.cur };
+  });
+  const closeWin = (id) => setPanes((ps) => untab(ps, id).filter((p) => p.tabs.length));
+  const moveTab = (id, to) => setPanes((ps) => {
+    if (to >= ps.length && ps.length >= 4) return ps;
+    const out = untab(ps, id);
+    if (to >= ps.length) out.push({ tabs: [id], cur: id });
+    else out[to] = { tabs: [...out[to].tabs, id], cur: id };
+    const kept = out.filter((p) => p.tabs.length);
+    setAct(kept.findIndex((p) => p.cur === id));
+    return kept;
+  });
+  useEffect(() => { api.tabsOpen(panes.length > 0); }, [panes.length]);
+  useEffect(() => {
+    const prev = prevPanel.current, add = addTab.current;
+    prevPanel.current = panel; addTab.current = false;
+    if (!panel || isDraft(panel)) { setPtabs([]); return; }
+    setPtabs((t) => {
+      if (t.includes(panel)) return t;
+      if (add) return [...t, panel];
+      const at = t.indexOf(prev);
+      return at < 0 ? [panel] : t.map((x, k) => (k === at ? panel : x));
+    });
+  }, [panel]);
+  const closePanelTab = async (id) => {
+    const at = ptabs.indexOf(id), rest = ptabs.filter((x) => x !== id);
+    if (id !== panel) { setPtabs(rest); return; }
+    const next = rest[Math.min(at, rest.length - 1)];
+    if (await showPanel(next ?? null)) setPtabs(rest);
+  };
   useEffect(() => api.onCloseTab(() => { if (curId) closeWin(curId); }), [curId]);
   const showPanel = async (id) => { if (leave.current && !(await leave.current(true))) return false; setPanel(id); setPanelFolded(false); return true; };
   const foldPanel = async () => { if (!panelFolded && leave.current && !(await leave.current())) return; setPanelFolded(!panelFolded); };
   const closeMap = async () => { if (!leave.current || await leave.current()) setMapOpen(false); };
-  useEffect(() => { if (live) { showPanel(null); setWins([]); } }, [live]);
+  useEffect(() => { if (live) { showPanel(null); setPanes([]); } }, [live]);
   useEffect(() => api.onShowPanel((id) => { setPicked([]); select(id); showPanel(id); }), []);
   const [ready, setReady] = useState(false);
   const [aim, setAim] = useState(null);
@@ -455,7 +494,9 @@ function App() {
   function openPanel(id) {
     if (live) return openNode(id);
     if (panel === id) return;
-    setPicked([]); select(id); floatNode(id);
+    setPicked([]); select(id);
+    if (panel && !isDraft(panel) && !panelFolded) { addTab.current = true; showPanel(id).then((ok) => { if (!ok) addTab.current = false; }); return; }
+    floatNode(id);
   }
   const goWikiFloat = (title) => {
     const to = titled(map.nodes, title);
@@ -1195,7 +1236,10 @@ function App() {
   const boxed = !!edgeSel?.boxed && cutting.length > 0;
   const one = !edgeSel?.boxed && cutting[0];
   useEffect(() => { if (panel && map && !isDraft(panel) && !byId.has(panel)) setPanel(null); }, [map]);
-  useEffect(() => { if (map) setWins((w) => (w.every((x) => byId.has(x.id)) ? w : w.filter((x) => byId.has(x.id)))); }, [map]);
+  useEffect(() => { if (map) setPanes((ps) => (ps.every((p) => p.tabs.every((id) => byId.has(id))) ? ps : ps.map((p) => {
+    const tabs = p.tabs.filter((id) => byId.has(id));
+    return { tabs, cur: tabs.includes(p.cur) ? p.cur : tabs.at(-1) };
+  }).filter((p) => p.tabs.length))); }, [map]);
   const peeking = !!panel && (isDraft(panel) || byId.has(panel));
 
   function item(v, x) {
@@ -1393,11 +1437,11 @@ function App() {
           </section>
         </>)}
         {paired && <Divider id="d4" label="지도와 지식 패널 폭 조절" dir={-1} width={() => cols.panel} onWidth={widenPanel} />}
-        {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
-          onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
+        {peeking && <NodePanel key={panel} id={panel} map={map} tabs={ptabs} onPick={(id) => id !== panel && showPanel(id)} onCloseTab={closePanelTab} onCloseAll={() => showPanel(null)} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
+          onWindow={async () => { const id = panel; if (await showPanel(null)) { if (mapOpen) floatNode(id); else api.openNode(id, false); } }} onClose={() => showPanel(null)} onChanged={load}
           onSaved={() => say('저장했어요')} onBorn={(id) => { if (autoRec) startRec(id); }} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
-        {mapOpen && curId && <FloatWin key="tabs" id={curId} at={winAt.current} z={winZ} map={map} tabs={wins} onPick={setCur} onFront={raise} onCloseTab={closeWin}
-          onDock={() => dock(curId)} onWiki={goWikiFloat} onClose={() => closeWin(curId)} onChanged={load} onSaved={() => say('저장했어요')} />}
+        {mapOpen && curId && <FloatWin key="tabs" panes={panes} at={winAt.current} z={winZ} map={map} onAct={setAct} onPick={pickTab} onFront={raise} onCloseTab={closeWin}
+          onCloseAll={() => setPanes([])} onMove={moveTab} onDock={dock} onWiki={goWikiFloat} onChanged={load} onSaved={() => say('저장했어요')} />}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
           onWidth={(w) => (trading ? trade(w) : setChatW(clamp(w, CHAT_MIN - freed, chatMax - freed)))} />}
         <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">

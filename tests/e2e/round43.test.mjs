@@ -80,7 +80,7 @@ const fixed = (page) => page.locator('aside.panel:not(.float)');
 async function closeWins(page) {
   for (let i = 0; i < 10 && (await fwin(page).count()); i++) {
     const n = await fwin(page).count();
-    await fwin(page).first().getByRole('button', { name: '창 닫기', exact: true }).click();
+    await fwin(page).first().getByRole('button', { name: '모두 닫기', exact: true }).click();
     await until(async () => (await fwin(page).count()) < n, '작은 창 닫힘', 3000);
   }
 }

@@ -481,17 +481,28 @@ function App() {
     setMaking(null);
     if (!name) return;
     if (up.has(name)) return say('같은 이름의 그룹이 있어요', true);
+    if (depthOf(parent) + 1 > MAX_DEPTH) return say(`그룹은 ${MAX_DEPTH}단계까지 만들 수 있어요`, true);
     try { await api.batch([['addGroup', name, parent]], `「${name}」 그룹 만들기`); }
     catch { return say('그룹을 만들지 못했어요. 지도를 확인해 주세요.', true); }
     await load();
     say(`「${name}」 그룹을 만들었어요. 노드를 끌어다 놓아요`);
   }
+  const depthOf = (g) => (g ? chain(up, g).length : 0);
+  const heightOf = (g) => Math.max(...groupsUnder(up, g).map(depthOf)) - depthOf(g) + 1;
   const sameGroup = (ids) => { const label = byId.get(ids[0])?.label; return label && ids.every((id) => byId.get(id)?.label === label) ? label : ''; };
   async function assignGroup(ids, name) {
     setMaking(null);
     if (!name) return;
+    const labels = [...new Set(ids.map((id) => byId.get(id)?.label || '').filter(Boolean))];
+    const tops = labels.filter((g) => !labels.some((o) => o !== g && chain(up, g).includes(o)));
+    const loose = ids.filter((id) => !byId.get(id)?.label);
+    const nests = !sameGroup(ids) && tops.length > 0 && tops.length + (loose.length ? 1 : 0) > 1;
+    const parents = [...new Set(tops.map((g) => up.get(g) || ''))];
+    const parent = nests ? (parents.length === 1 ? parents[0] : '') : sameGroup(ids);
+    if (depthOf(parent) + 1 + (nests ? Math.max(...tops.map(heightOf)) : 0) > MAX_DEPTH) return say(`그룹은 ${MAX_DEPTH}단계까지 만들 수 있어요`, true);
     choose([]);
-    try { await api.batch([['addGroup', name, sameGroup(ids)], ['label', ids, name]], `「${name}」 그룹 지정`); }
+    const calls = nests ? [['addGroup', name, parent], ['nest', tops, name], ...(loose.length ? [['label', loose, name]] : [])] : [['addGroup', name, parent], ['label', ids, name]];
+    try { await api.batch(calls, `「${name}」 그룹 지정`); }
     catch { return say('그룹으로 지정하지 못했어요. 지도를 확인해 주세요.', true); }
     await load();
     say(`${ids.length}개를 「${name}」 그룹으로 지정했어요`);
@@ -913,6 +924,7 @@ function App() {
     const inside = new Set(groups.flatMap((g) => membersOf(map.nodes, up, g)));
     const moving = carried.filter((k) => k[0] === 'n').map((k) => byId.get(k.slice(2))).filter((n) => n && (n.label || '') !== to && !inside.has(n.id));
     const movedGroups = groups.filter((g) => up.get(g) !== to);
+    if (movedGroups.some((g) => depthOf(to) + heightOf(g) > MAX_DEPTH)) return say(`그룹은 ${MAX_DEPTH}단계까지 만들 수 있어요`, true);
     if (!moving.length && !movedGroups.length) return undefined;
     const together = new Set([...moving.map((n) => n.id), ...movedGroups.flatMap((g) => membersOf(map.nodes, up, g))]);
     const crosses = (list) => ({ source, target }) => list.some((n) => {
@@ -1433,7 +1445,7 @@ function App() {
             </>)
             : menu.group
             ? (<>
-              <button role="menuitem" id="newSubgroup" onClick={() => { setMaking({ parent: menu.group }); setMenu(null); }}>새 하위 그룹</button>
+              {depthOf(menu.group) < MAX_DEPTH && <button role="menuitem" id="newSubgroup" onClick={() => { setMaking({ parent: menu.group }); setMenu(null); }}>새 하위 그룹</button>}
               <button role="menuitem" id="renameGroup" onClick={() => { setRenaming(menu.group); setMenu(null); }}>그룹 이름 수정</button>
               <button role="menuitem" id="dropGroup" className="danger" onClick={async () => { const name = menu.group; setMenu(null); await dropGroup(name); }}>그룹 삭제</button>
             </>)
@@ -1522,6 +1534,7 @@ function App() {
     </div>
   );
 }
+const MAX_DEPTH = 3;
 const params = new URLSearchParams(location.search);
 const nodeId = params.get('node');
 createRoot(document.getElementById('root')).render(nodeId ? <NodePage id={nodeId} practicing={params.has('practice')} /> : <ReactFlowProvider><App /></ReactFlowProvider>);

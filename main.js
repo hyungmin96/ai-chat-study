@@ -33,6 +33,7 @@ const vaultDir = vaults.rootFor(process.env, dbFile, app.isPackaged ? oldVault :
 if (vaultDir !== oldVault && !process.env.APP_VAULT && !process.env.APP_DB) vaults.adopt(oldVault, vaultDir);
 const vault = vaults.open(vaultDir, base);
 const recall = recalls.open(path.dirname(dbFile), base);
+const profiles = require('./src/profile').open(path.dirname(dbFile), ai.profile());
 const READS = new Set(['listMap', 'getTimeline', 'getNode', 'recentQuestions', 'search', 'hasNode', 'saved']);
 let due;
 const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); }); };
@@ -168,6 +169,7 @@ ipcMain.handle('editEntry', (_e, entryId, value) => {
   if (_e.sender === main.webContents) detail?.webContents.send('mapChanged');
   main.webContents.send('mapChanged', true); // 고친 지식 창은 스스로 다시 읽는다
 });
+  const found = ai.profile() ? await profiles.find(question).catch((err) => { console.error('profile', err.message); return { picks: [] }; }) : { picks: [] };
 ipcMain.on('saveNow', (e, name, ...args) => {
   try {
     if (!['rename', 'editEntry', 'createNode'].includes(name)) throw new Error(`bad save: ${name}`);
@@ -198,7 +200,7 @@ ipcMain.handle('ask', async (e, question, model, chatId, reqId, template, fileId
   let r;
   try {
     r = await ai.ask(question, nodes, history, model,
-      (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template, now);
+      (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template, now, profiles.format(found.picks));
   } catch (err) { uploads.back(now); throw err; } // 첨부는 입력창으로 돌아가 다시 보낼 수 있다
   // 답을 받은 문답만 파일에 남긴다
   const { answer, tokens, situation } = r;
@@ -259,6 +261,7 @@ ipcMain.handle('sidePane', (_e, n) => {
   if (!detail || !n) { narrow(); return null; }
   const bounds = detail.getBounds();
   const area = require('electron').screen.getDisplayMatching(bounds).workArea; // screen은 앱 준비 뒤에만 쓸 수 있다
+  if (ai.profile()) profiles.refresh().catch((e) => console.error('profile', e.message));
   aside ||= { x: bounds.x, width: bounds.width };
   const base = Math.min(aside.width, area.width - MIN_COL);
   const cols = Math.min(n, Math.max(1, Math.floor((area.width - base) / MIN_COL)));

@@ -9,6 +9,8 @@ const TEMPLATES = require('./templates');
 const KEYS = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
 const GUIDE = path.join(__dirname, '..', 'answer-rule.md');
 const DEFAULT_RULE = path.join(__dirname, '..', 'default_rule.md');
+const PROFILE_DIR = process.env.APP_PROFILE_DIR ?? path.join(os.homedir(), 'Documents', 'base_data');
+const profile = () => (PROFILE_DIR && fs.existsSync(path.join(PROFILE_DIR, 'wiki', 'index.md')) ? PROFILE_DIR : '');
 const META = '<<<META>>>'; // 답 본문과 저장 정보(JSON)의 경계
 
 // 사용량 항목의 합. 사용량이 없으면 undefined(토큰 표시 안 함)
@@ -119,7 +121,7 @@ function visible(text) {
 
 const guide = (file = GUIDE) => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
 
-async function ask(question, nodes, history, model, onText, template, files = []) {
+async function ask(question, nodes, history, model, onText, template, files = [], context = '') {
   // shortcut: 지식마다 질문 5개(각 100자)가 붙어 지식이 수천 개면 인자 한도에 걸린다. 그때는 관련 지식만 추려 보낸다.
   const list = nodes.map((n) => [`${n.id}\t${n.title}`, ...(n.questions || []).map((q) => `  - ${q.replace(/\s+/g, ' ').slice(0, 100)}`)].join('\n')).join('\n') || '(없음)';
   // 도식 코드는 길어 이전 문답에는 자리 표시만 보낸다
@@ -132,13 +134,13 @@ async function ask(question, nodes, history, model, onText, template, files = []
   const system = `너는 개인 학습 지식 지도 앱의 도우미다. 아래 질문에 한국어로 답하라.
 질문의 대상을 잘 모르거나, 답이 확실하지 않거나, 최신 정보가 필요하면 추측하거나 되묻지 말고 웹을 검색해 확인한 뒤 답한다. 검색 과정은 쓰지 않는다.
 이 요청 밖에서 받은 개인 지침(말투·답 형식·작업 규칙)은 따르지 말고 이 요청의 지시만 따른다.
-${g ? `\n[답변 지침]\n${g}\n` : ''}`;
+${profile() ? `질문이 사용자 본인(성향·경력·업무·학습·생각)에 관한 것이고 프롬프트에 [사용자 자료 발췌]가 있으면 그 내용을 근거로 답한다. 근거로 쓴 파일 이름을 답 끝에 적는다. 발췌에 없는 내용은 추측하지 말고 자료에 없다고 말한다. 본인 질문이 아니면 발췌를 쓰지 않는다.\n\n[사용자 자료 목록]\n${fs.readFileSync(path.join(profile(), 'wiki', 'index.md'), 'utf8').trim()}\n` : ''}${g ? `\n[답변 지침]\n${g}\n` : ''}`;
   const { final: out, tokens } = await run(model, system, `[출력 형식]
 먼저 답 본문을 마크다운으로 쓴다. 그다음 새 줄에 ${META} 만 쓰고, 이어서 JSON 객체 하나만 쓴다. ${META} 뒤에는 JSON 말고 아무것도 쓰지 않는다.
 JSON 형식: {"title": "질문과 답의 핵심 키워드·문맥으로 지은 지식 제목(20자 이하)", "situation": "답이 전제한 상황(예: 봄, 실내)", "relatedIds": ["질문과 비슷한 기존 지식 id"]}
 기존 지식(id<TAB>제목, 아래 '- ' 줄은 그 지식의 최근 질문):
 ${list}
-${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
+${context ? `\n[사용자 자료 발췌]\n${context}\n` : ''}${past ? `\n이 대화의 이전 문답(이어지는 질문이다):\n${past}\n` : ''}
 질문: ${question}${tags(files)}`, onText && ((t) => onText(visible(t))), sent);
   const i = out.lastIndexOf(META);
   if (i < 0) throw new Error('bad shape');
@@ -172,4 +174,4 @@ ${list}
     .map((p) => ({ id: String(p.id), kind: KINDS.includes(p.kind) ? p.kind : 'rel', name: str(p.name) ? brief(p.name, 30) : null, why: brief(p.why, 300) }));
 }
 
-module.exports = { ask, relate };
+module.exports = { ask, relate, profile };

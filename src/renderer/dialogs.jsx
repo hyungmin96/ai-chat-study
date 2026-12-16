@@ -4,7 +4,6 @@ import EXAMPLE_ANSWERS from '../template-examples.json';
 import Md from './md';
 import { Combo } from './widgets';
 import { ERR_DEL, useStored, api, FIND } from './shared';
-import { chain } from './graph';
 
 // 붙일 지식을 고르는 폼(상위 바꾸기). top이 있으면 지식을 고르지 않는 버튼(run(null))을 더한다
 export function PickNode({ others, note, ok, fail, top, run, onClose, ...rest }) {
@@ -164,44 +163,6 @@ export function GroupDialog({ parent, count, rename, taken, onMake, onClose }) {
         <input type="text" name="group" maxLength={30} required pattern=".*\S.*" placeholder="그룹 이름" aria-label="그룹 이름" autoComplete="off" defaultValue={rename} onChange={() => setBad(false)} />
         {bad && <p className="hint" role="alert">같은 이름의 그룹이 있어요. 다른 이름을 넣어 주세요.</p>}
         <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn accent">{rename ? '바꾸기' : count ? '지정' : '만들기'}</button></div>
-      </form>
-    </dialog>
-  );
-}
-export function ImportDialog({ files, skipped, up, onImport, onClose }) {
-  const groups = [...up.keys()];
-  const [on, setOn] = useState(() => files.map(() => true));
-  const [mode, setMode] = useState(groups.length ? 'old' : 'new');
-  const [old, setOld] = useState(groups[0] || '');
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    const chosen = on.flatMap((yes, i) => (yes ? [i] : [])), group = (mode === 'old' ? old : name).trim();
-    if (!chosen.length) return setError('파일을 하나 이상 골라 주세요');
-    if (!group) return setError('그룹 이름을 적어 주세요');
-    setBusy(true);
-    try { await onImport(chosen, group); } catch { setBusy(false); setError('가져오지 못했어요. 파일을 확인해 주세요.'); }
-  };
-  return (
-    <dialog className="dlg formDlg" id="importDlg" aria-labelledby="importTitle" ref={(el) => { if (el && !el.open) { el.showModal(); el.querySelector('input').focus(); } }} onClose={onClose}>
-      <form onSubmit={submit}>
-        <h2 id="importTitle">md 가져오기</h2>
-        <fieldset><legend>고른 파일 — 파일 1개 = 노드 1개</legend>
-          {files.map((file, i) => <label key={i}><input type="checkbox" checked={on[i]} onChange={() => { setOn(on.map((x, j) => (j === i ? !x : x))); setError(''); }} />{file}</label>)}
-        </fieldset>
-        {skipped.length > 0 && <p className="note" role="status">읽을 수 없어 건너뛴 파일: {skipped.join(', ')}</p>}
-        <fieldset><legend>어느 그룹에 넣을까요?</legend>
-          <label><input type="radio" name="to" checked={mode === 'old'} disabled={!groups.length} onChange={() => setMode('old')} />있는 그룹</label>
-          <select size={5} aria-label="있는 그룹" value={old} disabled={!groups.length} onChange={(e) => { setOld(e.target.value); setMode('old'); setError(''); }}>
-            {groups.map((g) => <option key={g} value={g}>{chain(up, g).join(' / ')}</option>)}
-          </select>
-          <label><input type="radio" name="to" checked={mode === 'new'} onChange={() => setMode('new')} />새 그룹</label>
-          <input type="text" maxLength={30} placeholder="새 그룹 이름" aria-label="새 그룹 이름" autoComplete="off" value={name} onFocus={() => setMode('new')} onChange={(e) => { setName(e.target.value); setError(''); }} />
-        </fieldset>
-        {error && <p className="note" role="alert">{error}</p>}
-        <div className="row"><button type="button" className="btn" onClick={onClose}>취소</button><button className="btn accent" disabled={busy}>가져오기</button></div>
       </form>
     </dialog>
   );

@@ -9,13 +9,13 @@ import TEMPLATES from '../templates';
 import Md from './md';
 import Mic from './mic';
 import { useAttachments, blockReason, Atts, AttachButtons } from './attach';
-import { api, useStored, MODEL_NAMES, UNFILTERED, NO_WIKI, LOOP_ERR, reducedMotion, LINE_KINDS, ERR_SAVE, TRASH, ERR_ASK, FIND, clamp, PANEL, PLUS, noFocus, NODES, IMPORT, MORE, XI, EXAMPLES, RELATE, GEAR, FILTER, LEGEND, bookIcon, ERR_GRADE, icon, DOWN, CHAT_PANEL, ERR_MOVE } from './shared';
+import { api, useStored, MODEL_NAMES, UNFILTERED, NO_WIKI, LOOP_ERR, reducedMotion, LINE_KINDS, ERR_SAVE, TRASH, ERR_ASK, FIND, clamp, PANEL, PLUS, noFocus, NODES, MORE, XI, EXAMPLES, RELATE, GEAR, FILTER, LEGEND, bookIcon, ERR_GRADE, icon, DOWN, CHAT_PANEL, ERR_MOVE } from './shared';
 import { NARROW, RAIL, columns, MAP_MIN, PANEL_MIN, CHAT_MIN, PEEK_MIN, Tree, ChatSets } from './tree';
 import { neighbours, algoPairs, lineKinds, within, membersOf, paint, GROUP_COLORS, NO_GROUP, pale, layout, dotRadius, frame, subsOf, chain, roomsOf, scatterSpots, bounds, FRAME, MIN_ZOOM, groupsUnder, D, overlap, PUSH_GAP, apart, settle, PUSH_REACH, dotScale, respread, clusterSpots, pullSpots, spots, crosses, meanSpot, unpile, merge, lookOf } from './graph';
 import { stacked, RELAID, Divider, nodeTypes, edgeTypes, PullLine, Scale, Covered, Folded, Mini, Arrows, Sample, Slide, Zoom, SelBar } from './canvas';
 import { saveAt, titled, byTurn, Typing, Combo } from './widgets';
 import { isDraft, RecCard, NodePanel, FloatWin, NodePage } from './panel';
-import { TemplateBox, Pop, ChoiceDialog, DropDialog, PickNode, SearchBox, GroupDialog, ImportDialog, DeleteDialog } from './dialogs';
+import { TemplateBox, Pop, ChoiceDialog, DropDialog, PickNode, SearchBox, GroupDialog, DeleteDialog } from './dialogs';
 
 function App() {
   const rf = useReactFlow();
@@ -64,7 +64,6 @@ function App() {
   const [group, setGroup] = useState(null); // 끌어서 고른 노드의 카테고리 입력: {x, y, ids, text}
   const [del, setDel] = useState(null); // 지우려는 지식
   const [making, setMaking] = useState(null);
-  const [importing, setImporting] = useState(null);
   const fitGroup = useRef(null);
   const recenter = useRef(false);
   const placed = useRef(false);
@@ -1081,29 +1080,6 @@ function App() {
     const lines = [...mapRef.current.querySelectorAll('.react-flow__edge:not(.balled)')].filter((el) => crosses(el.querySelector('.react-flow__edge-path'), r)).map((el) => el.dataset.id);
     if (lines.length) setEdgeSel({ ids: lines, boxed: true });
   };
-  const pickMd = async () => {
-    try {
-      const r = await api.pickMd();
-      if (!r) return;
-      if (r.files.length) setImporting(r);
-      else if (r.skipped.length) say(`읽을 수 없어 건너뛴 파일: ${r.skipped.join(', ')}`, true);
-    } catch { say('가져오지 못했어요. 파일을 확인해 주세요.', true); }
-  };
-  const importMd = async (chosen, group) => {
-    const members = up.has(group) ? membersOf(map.nodes, up, group) : [];
-    const all = Object.keys(pos);
-    const start = members.length ? { x: bounds(members, pos).r + D + 40, y: bounds(members, pos).t }
-      : all.length ? { x: bounds(all, pos).l, y: bounds(all, pos).b + D * 2 } : { x: 0, y: 0 };
-    const free = spots(Object.values(pos), chosen.length, start.x, start.y);
-    stay.current = true;
-    try { await api.importMd(chosen.map((index, i) => ({ index, ...free[i] })), group); }
-    catch (e) { stay.current = false; throw e; }
-    setImporting(null); setLocal(null); setFind(''); setTreeSel([]); setPicked([]);
-    fitGroup.current = group;
-    await load();
-    setMapOpen(true);
-    say(`「${group}」 그룹에 ${chosen.length}개를 가져왔어요`);
-  };
 
   const has = map && map.nodes.length > 0;
   const chosen = new Set(nodes.filter((n) => n.selected).map((n) => n.id)); // 연관선을 진하게 할 지식
@@ -1233,7 +1209,6 @@ function App() {
         <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{PLUS}<span>새 채팅</span></button>
         <button className="item" id="mapToggle" aria-label="map" title={min ? 'map' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => (mapOpen ? closeMap() : setMapOpen(true))}>
           {NODES}<span>map</span></button>
-        <button className="item" id="mdImport" aria-label="md 가져오기" title={min ? 'md 가져오기' : undefined} disabled={live} onClick={pickMd}>{IMPORT}<span>md 가져오기</span></button>
         <div className="cap">최근 대화</div>
         <div id="recent">{recent.map((c) => (
           <div className="rec" key={c.id}>
@@ -1507,7 +1482,6 @@ function App() {
       {renaming && <GroupDialog rename={renaming} taken={(name) => name !== renaming && up.has(name)} onMake={(name) => renameGroup(renaming, name)} onClose={() => setRenaming(null)} />}
       {making && <GroupDialog parent={making.ids ? sameGroup(making.ids) : making.parent} count={making.ids?.length} taken={(name) => up.has(name)}
         onMake={(name) => (making.ids ? assignGroup(making.ids, name) : makeGroup(making.parent, name))} onClose={() => setMaking(null)} />}
-      {importing && <ImportDialog files={importing.files} skipped={importing.skipped} up={up} onImport={importMd} onClose={() => setImporting(null)} />}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
       {drop && (drop.chat
         ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}

@@ -33,7 +33,7 @@ button:disabled{cursor:not-allowed}
 .shead{display:flex;justify-content:flex-end;flex:none}
 .app.min{grid-template-columns:var(--rail-w) 0 minmax(0,1fr)}
 .app.min .side{padding-inline:6px}
-.app.min .side>:not(.shead,#newChat,#mapToggle,#mdImport){display:none}
+.app.min .side>:not(.shead,#newChat,#mapToggle){display:none}
 .app.min .item{justify-content:center;padding:0;color:var(--mute)}
 .app.min .item span{display:none}
 .app.min #d1{visibility:hidden}
@@ -187,7 +187,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tree{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin-top:calc(-1 * var(--title));padding:4px 0 8px;background:#202020}
 .thead{position:relative;z-index:10;display:flex;flex:none;justify-content:flex-end;align-items:center;gap:4px;padding:0 8px}
 .thead>*{-webkit-app-region:no-drag}
-.tree.min .thead{padding-inline:0}
+.tree.min .thead{flex-direction:column;justify-content:flex-start;padding-inline:0}
 .tbody{flex:1;min-height:0;overflow:auto;padding:4px 10px 40px}
 .tbody ul{list-style:none;margin:0;padding:0}
 .tbody ul ul ul{margin-left:16px}

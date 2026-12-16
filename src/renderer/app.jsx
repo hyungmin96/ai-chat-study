@@ -124,13 +124,20 @@ function App() {
   const leave = useRef(null);
   const [wins, setWins] = useState([]);
   const zTop = useRef(6);
-  const raise = (id) => { const z = ++zTop.current; setWins((w) => w.map((x) => (x.id === id ? { ...x, z } : x))); };
+  const [winZ, setWinZ] = useState(6);
+  const [cur, setCur] = useState(null);
+  const winAt = useRef(null);
+  const curId = wins.some((x) => x.id === cur) ? cur : wins.at(-1)?.id;
+  const raise = () => { if (winZ !== zTop.current) setWinZ(++zTop.current); };
   const floatNode = (id) => {
-    if (wins.some((x) => x.id === id)) return raise(id);
-    const r = mapRef.current.getBoundingClientRect(), n = wins.length % 6, z = ++zTop.current;
-    setWins([...wins, { id, z, at: { x: r.left + 40 + n * 28, y: r.top + 50 + n * 28 } }]);
+    if (!wins.length) { const r = mapRef.current.getBoundingClientRect(); winAt.current = { x: r.left + 40, y: r.top + 50 }; setWinZ(++zTop.current); }
+    else raise();
+    if (!wins.some((x) => x.id === id)) setWins([...wins, { id }]);
+    setCur(id);
   };
   const closeWin = (id) => setWins((w) => w.filter((x) => x.id !== id));
+  useEffect(() => { api.tabsOpen(wins.length > 0); }, [wins.length]);
+  useEffect(() => api.onCloseTab(() => { if (curId) closeWin(curId); }), [curId]);
   const showPanel = async (id) => { if (leave.current && !(await leave.current(true))) return false; setPanel(id); setPanelFolded(false); return true; };
   const foldPanel = async () => { if (!panelFolded && leave.current && !(await leave.current())) return; setPanelFolded(!panelFolded); };
   const closeMap = async () => { if (!leave.current || await leave.current()) setMapOpen(false); };
@@ -235,7 +242,17 @@ function App() {
   const colors = paint(painted, [...up.keys()]);
   useEffect(() => { if (colors !== painted) setPainted(colors); }, [colors]);
   const colorOf = (name) => GROUP_COLORS[colors[`g:${name}`]] || NO_GROUP;
-  const fillOf = (id) => { const label = byId.get(id)?.label; return label ? pale(colorOf(label)) : NO_GROUP; };
+  const tint = useMemo(() => {
+    const root = new Map();
+    const find = (id) => { while (root.has(id) && root.get(id) !== id) id = root.get(id); return id; };
+    (map?.links || []).forEach((l) => { root.set(find(l.source), find(l.target)); if (!root.has(l.target)) root.set(l.target, l.target); });
+    const sets = new Map();
+    root.forEach((_, id) => { const r = find(id); sets.set(r, [...(sets.get(r) || []), id]); });
+    const out = new Map();
+    [...sets.values()].sort((a, b) => b.length - a.length).forEach((ids, i) => ids.forEach((id) => out.set(id, GROUP_COLORS[i % GROUP_COLORS.length])));
+    return out;
+  }, [map]);
+  const fillOf = (id) => { const label = byId.get(id)?.label; return label ? pale(colorOf(label)) : tint.has(id) ? pale(tint.get(id)) : NO_GROUP; };
   const pos = useMemo(() => (map ? layout(map.nodes) : {}), [map]);
   const spot = new Map(nodes.map((n) => [n.id, n.position])); // 끄는 동안에도 선의 변이 따라 바뀌게 화면 위치를 본다
   const at = (id) => spot.get(id) || pos[id];
@@ -401,7 +418,7 @@ function App() {
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
       // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
       const to = { mode: 'new', title: r.title || text.replace(/\s+/g, ' ').trim().slice(0, 20), children: [] };
-      const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation }).catch(() => false);
+      const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation, folder: r.folder }).catch(() => false);
       const kept = !!place;
       if (kept) { spark(place); await load(); if (autoRec && mapOpen && place.mode !== 'append') startRec(place.id); }
       swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: !kept }));
@@ -590,7 +607,7 @@ function App() {
         return;
       }
       if (document.querySelector('dialog[open], .pop, .attPop, .sets.open') || e.target.closest?.('[contenteditable], .bubble')) return;
-      if (e.key === 'Escape' && wins.length && !pending && !sheet) { e.preventDefault(); e.stopPropagation(); closeWin(wins.reduce((top, w) => (w.z > top.z ? w : top)).id); return; }
+      if (e.key === 'Escape' && wins.length && !pending && !sheet) { e.preventDefault(); e.stopPropagation(); closeWin(curId); return; }
       if (e.key === 'Escape' && pending) { e.preventDefault(); e.stopPropagation(); endClick(null); return; }
       if (e.key === 'Escape' && sheet) { e.preventDefault(); e.stopPropagation(); setSheet(null); return; }
       if (e.key === 'Escape') { setTuning(false); setLocal(null); setEdgeSel(null); setTreeSel([]); setPicked([]); select(); if (local) place(true); return; }
@@ -1362,8 +1379,8 @@ function App() {
         {peeking && <NodePanel key={panel} id={panel} map={map} leave={leave} folded={panelFolded} onFold={foldPanel} onWiki={goWiki}
           onWindow={async () => { if (await showPanel(null)) api.openNode(panel, false); }} onClose={() => showPanel(null)} onChanged={load}
           onSaved={() => say('저장했어요')} onBorn={(id) => { if (autoRec) startRec(id); }} onCreate={addNote} onCreateNow={(value) => api.saveNow('createNode', { ...value, ...draftAt.current, memo: true })} />}
-        {mapOpen && wins.map((w) => <FloatWin key={w.id} id={w.id} at={w.at} z={w.z} map={map} onFront={() => { if (w.z !== zTop.current) raise(w.id); }}
-          onDock={() => dock(w.id)} onWiki={goWikiFloat} onClose={() => closeWin(w.id)} onChanged={load} onSaved={() => say('저장했어요')} />)}
+        {mapOpen && curId && <FloatWin key="tabs" id={curId} at={winAt.current} z={winZ} map={map} tabs={wins} onPick={setCur} onFront={raise} onCloseTab={closeWin}
+          onDock={() => dock(curId)} onWiki={goWikiFloat} onClose={() => closeWin(curId)} onChanged={load} onSaved={() => say('저장했어요')} />}
         {(mapOpen ? !folded : peeking && !panelFolded) && <Divider id="d2" label={trading ? '지식 패널과 채팅 폭 조절' : '지도와 채팅 폭 조절'} dir={-1} width={() => width(chatRef) - (trading ? 0 : freed)}
           onWidth={(w) => (trading ? trade(w) : setChatW(clamp(w, CHAT_MIN - freed, chatMax - freed)))} />}
         <section className={'chat' + (view === null ? ' blank' : '')} id="chat" ref={chatRef} aria-label="채팅">

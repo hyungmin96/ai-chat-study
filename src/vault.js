@@ -1,10 +1,13 @@
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
 const NONE = '그룹 없음';
 const IMAGES = '_images';
+const FOLDERS = ['업무', '기술', '자료', '성향'];
+const INSIDE = new RegExp(`^(${FOLDERS.join('|')})/[^/]+\\.md$`, 'i');
 const MAX = 2 * 1024 * 1024;
 const MAX_IMAGE = 20 * 1024 * 1024;
 const IMAGE_EXT = /^(png|jpe?g|gif|webp|svg|heic|heif)$/;
@@ -14,6 +17,9 @@ const LINK = /^\s*-\s+"?(?:(.*?)\s+)?\[\[(.+)\]\]"?\s*$/;
 const BAD_MARKS = '문답 구분 표시가 맞지 않아';
 const NO_TARGET = '상위·연관에 적은 지식을 찾을 수 없어';
 
+const wikiDir = () => path.join(os.homedir(), 'Documents', 'base_data', 'wiki');
+const originDir = () => path.join(os.homedir(), 'Documents', 'base_data', 'origin');
+const sysDir = () => path.join(os.homedir(), 'Documents', 'base_data_sys', 'ai-chat-study');
 const rootFor = (env, dbFile, home) => env.APP_VAULT || (env.APP_DB ? path.join(path.dirname(dbFile), 'vault') : home);
 const fold = (p) => p.normalize('NFC').toLowerCase();
 const clean = (s) => String(s ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
@@ -84,6 +90,9 @@ const noteOf = (file, text) => {
 };
 
 function open(root, db) {
+  const topic = root === wikiDir();
+  const none = topic ? '자료' : root === originDir() ? '' : NONE;
+  const sys = topic ? sysDir() : root;
   const told = new Set();
   let groupDirs = new Set();
   let emptied = new Set();
@@ -107,7 +116,22 @@ function open(root, db) {
     } finally { fs.rmSync(tmp, { force: true }); }
   };
   const move = (from, to) => { ensureDir(dirOf(to)); fs.renameSync(full(from), full(to)); };
-  const trash = (rel) => move(rel, `.trash/${Date.now()}-${randomUUID().slice(0, 8)}-${nameOf(rel)}`);
+  const trash = (rel) => {
+    const to = path.join(sys, '.trash', `${Date.now()}-${randomUUID().slice(0, 8)}-${nameOf(rel)}`);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.renameSync(full(rel), to);
+  };
+  const absorb = (name) => {
+    const from = full(name);
+    if (!fs.lstatSync(from, { throwIfNoEntry: false })?.isDirectory()) return;
+    const to = path.join(sys, name);
+    fs.mkdirSync(to, { recursive: true });
+    for (const f of fs.readdirSync(from)) {
+      const dest = path.join(to, f);
+      fs.renameSync(path.join(from, f), fs.existsSync(dest) ? `${dest}.${randomUUID().slice(0, 8)}` : dest);
+    }
+    fs.rmdirSync(from);
+  };
 
   const read = (rel) => {
     let fd;
@@ -119,12 +143,38 @@ function open(root, db) {
   };
   const scan = (rel = '', out = []) => {
     for (const d of fs.readdirSync(full(rel), { withFileTypes: true })) {
-      if (d.name.startsWith('.') || (!rel && (d.name === IMAGES || d.name === 'index.md'))) continue;
+      if (d.name.startsWith('.') || (!rel && (d.name === IMAGES || d.name === 'index.md' || (topic && d.name === 'daily')))) continue;
       const p = rel ? `${rel}/${d.name}` : d.name;
       if (d.isDirectory()) scan(p, out);
-      else if (d.isFile() && /\.md$/i.test(d.name)) out.push(read(p));
+      else if (d.isFile() && /\.md$/i.test(d.name) && (!topic || INSIDE.test(p))) out.push(read(p));
     }
     return out;
+  };
+  const outside = () => {
+    if (!topic || !fs.existsSync(root)) return [];
+    const out = [];
+    const walkDir = (rel) => {
+      for (const d of fs.readdirSync(full(rel), { withFileTypes: true })) {
+        if (d.name.startsWith('.') || (!rel && (d.name === IMAGES || d.name === 'index.md' || d.name === 'daily'))) continue;
+        const p = rel ? `${rel}/${d.name}` : d.name;
+        if (d.isDirectory()) walkDir(p);
+        else if (d.isFile() && /\.md$/i.test(d.name) && !INSIDE.test(p)) out.push(p);
+      }
+    };
+    walkDir('');
+    return out;
+  };
+  const place = (items) => {
+    const known = new Set(outside());
+    for (const { path: from, folder } of items) {
+      if (!known.has(from)) continue;
+      const dir = FOLDERS.includes(folder) ? folder : '자료';
+      const base = nameOf(from).replace(/\.md$/i, '');
+      let to = `${dir}/${base}.md`;
+      for (let i = 2; stat(to); i++) to = `${dir}/${base} (${i}).md`;
+      move(from, to);
+      for (let d = dirOf(from); d; d = dirOf(d)) { try { fs.rmdirSync(full(d)); } catch { break; } }
+    }
   };
 
   const snapshot = () => {
@@ -217,7 +267,7 @@ function open(root, db) {
         if ((old?.name || null) !== name) ops.nameLink(node.id, to, name || '');
       });
     }
-    const from = was ? dirOf(was.path) : now.folder(node.label) || NONE;
+    const from = was ? dirOf(was.path) : now.folder(node.label) || none;
     if (fold(dirOf(file.path)) !== fold(from)) {
       const group = groupAt(dirOf(file.path));
       if (group !== (node.label || '')) {
@@ -250,6 +300,13 @@ function open(root, db) {
     const state = new Map(db.vault.rows().map((r) => [r.id, r]));
     const files = scan();
     const stored = new Map([...state.values()].map((r) => [fold(r.path), r.id]));
+    if (topic) {
+      if (startup) { absorb('.trash'); absorb(IMAGES); }
+      const s = snapshot();
+      const odd = s.map.nodes.filter((n) => !FOLDERS.includes(n.label));
+      if (odd.length) db.vault.apply(() => db.vault.ops.arrange(odd.map((n) => ({ id: n.id, x: n.x, y: n.y, label: '자료' }))));
+      [...s.up.keys()].filter((g) => !FOLDERS.includes(g)).forEach((g) => db.vault.ops.ungroup(g));
+    }
     const started = snapshot();
     const reject = (file, why) => {
       file.bad = true;
@@ -286,7 +343,7 @@ function open(root, db) {
       if (file.why) { reject(file, file.why); return false; }
       if (was) return file.text !== was.body || fold(file.path) !== fold(was.path);
       const now = snapshot();
-      return file.text !== render(now.doc(now.byId.get(file.id))) || fold(dirOf(file.path)) !== fold(now.folder(now.byId.get(file.id).label) || NONE);
+      return file.text !== render(now.doc(now.byId.get(file.id))) || fold(dirOf(file.path)) !== fold(now.folder(now.byId.get(file.id).label) || none);
     });
     const dirty = fresh.length + pending.length;
     for (let moved = true; moved && pending.length;) {
@@ -320,7 +377,7 @@ function open(root, db) {
       try {
         const was = state.get(node.id);
         const file = owner.get(node.id);
-        const dir = now.folder(node.label) || NONE;
+        const dir = now.folder(node.label) || none;
         const base = safe(node.title);
         const free = (p) => !taken.has(fold(p)) && (at.has(fold(p)) ? at.get(fold(p)) === file : !stat(p));
         const fits = (p) => {
@@ -329,7 +386,7 @@ function open(root, db) {
         };
         let target = [was?.path, file?.path].find((p) => p && fits(p) && free(p));
         for (let i = 1; !target; i++) {
-          const p = `${dir}/${base}${i > 1 ? ` (${i})` : ''}.md`;
+          const p = `${dir ? `${dir}/` : ''}${base}${i > 1 ? ` (${i})` : ''}.md`;
           if (free(p)) target = p;
         }
         const text = render(now.doc(node));
@@ -369,7 +426,7 @@ function open(root, db) {
       return rows.length ? `## ${g || NONE}\n${rows.join('\n')}\n` : '';
     }).filter(Boolean).join('\n');
     const old = stat('index.md')?.isFile() ? read('index.md').text : undefined;
-    if (old !== index) write('index.md', index);
+    if (!topic && old !== index) write('index.md', index);
   }
 
   const sync = (startup = false) => {
@@ -404,17 +461,15 @@ function open(root, db) {
     const data = fs.readFileSync(from);
     const heic = ext.startsWith('hei');
     const rel = `${IMAGES}/${createHash('sha1').update(data).digest('hex').slice(0, 16)}.${heic ? 'png' : ext}`;
-    fs.mkdirSync(root, { recursive: true });
-    ensureDir(IMAGES);
-    if (!stat(rel)) {
-      if (!heic) write(rel, data);
-      else {
-        const tmp = full(`${IMAGES}/.tmp-${randomUUID()}.png`);
-        try {
-          execFileSync('/usr/bin/sips', ['-s', 'format', 'png', from, '--out', tmp], { timeout: 60000, stdio: 'ignore' });
-          fs.renameSync(tmp, full(rel));
-        } catch { return null; } finally { fs.rmSync(tmp, { force: true }); }
-      }
+    const dir = path.join(sys, IMAGES), abs = path.join(sys, rel);
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(abs)) {
+      const tmp = path.join(dir, `.tmp-${randomUUID()}.${heic ? 'png' : ext}`);
+      try {
+        if (heic) execFileSync('/usr/bin/sips', ['-s', 'format', 'png', from, '--out', tmp], { timeout: 60000, stdio: 'ignore' });
+        else fs.writeFileSync(tmp, data, { flag: 'wx' });
+        fs.renameSync(tmp, abs);
+      } catch { return null; } finally { fs.rmSync(tmp, { force: true }); }
     }
     return rel;
   };
@@ -432,31 +487,12 @@ function open(root, db) {
     });
 
   const readImage = (name) => {
-    if (!/^[\w-]+\.(png|jpe?g|gif|webp|svg)$/.test(name) || !stat(IMAGES)?.isDirectory() || !stat(`${IMAGES}/${name}`)?.isFile()) return null;
-    return fs.readFileSync(full(`${IMAGES}/${name}`));
+    const file = path.join(sys, IMAGES, name);
+    if (!/^[\w-]+\.(png|jpe?g|gif|webp|svg)$/.test(name) || !fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return null;
+    return fs.readFileSync(file);
   };
 
-  return { root, sync, watch, addImage, localize, readImage };
-}
-
-function adopt(from, to) {
-  if (!fs.statSync(from, { throwIfNoEntry: false })?.isDirectory()) return false;
-  fs.mkdirSync(to, { recursive: true });
-  if (fs.readdirSync(to).length) return false;
-  const files = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile())
-    .map((d) => path.relative(dir, path.join(d.parentPath, d.name))).sort();
-  const sum = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  try {
-    for (const name of fs.readdirSync(from)) fs.cpSync(path.join(from, name), path.join(to, name), { recursive: true, force: false, errorOnExist: true, preserveTimestamps: true });
-    const a = files(from), b = files(to);
-    if (a.join('\n') !== b.join('\n') || a.some((f) => sum(path.join(from, f)) !== sum(path.join(to, f)))) throw new Error('copy mismatch');
-  } catch (e) {
-    console.error('vault move', e.message);
-    for (const name of fs.readdirSync(to)) fs.rmSync(path.join(to, name), { recursive: true, force: true });
-    return false;
-  }
-  fs.rmSync(from, { recursive: true, force: true });
-  return true;
+  return { root, sync, watch, addImage, localize, readImage, outside, place };
 }
 
 const readNote = (file) => {
@@ -465,4 +501,4 @@ const readNote = (file) => {
   return noteOf(file, new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file)));
 };
 
-module.exports = { open, rootFor, adopt, parse, render, safe, readNote };
+module.exports = { open, rootFor, wikiDir, originDir, sysDir, FOLDERS, parse, render, safe, readNote };

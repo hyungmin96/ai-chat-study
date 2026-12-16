@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 53,
+  "iter": 54,
   "approach": 1,
-  "status": "done",
+  "status": "dev",
   "history": [
     {
       "iter": 1,
@@ -1735,13 +1735,47 @@
     {
       "event": "analyst-rounds",
       "rounds": 30
+    },
+    {
+      "event": "improve",
+      "round": 47,
+      "items": "1 트리 접힘 아이콘 수직 배열; 2 md 가져오기 삭제",
+      "after_iter": 53
+    },
+    {
+      "event": "skip",
+      "round": 47,
+      "stages": [
+        "analyst",
+        "review",
+        "tdd"
+      ],
+      "reason": "사용자 선택: 전체 생략"
+    },
+    {
+      "event": "review-skipped",
+      "iter": 54
+    },
+    {
+      "event": "apply",
+      "round": 48,
+      "items": "1 저장 위치 base_data/wiki; 2 index.md 미작성; 3 옛 경로·adopt 삭제; 4 옛 폴더 삭제",
+      "after_iter": 54
+    },
+    {
+      "event": "skip",
+      "round": 48,
+      "stages": [
+        "improve"
+      ],
+      "reason": "분석 생략"
     }
   ],
-  "updated": 1796470651,
+  "updated": 1797403581,
   "gates": {
     "dev": {
-      "iter": 52,
-      "sid": "a0c9ff01-56e0-4caa-91fb-8fc7d5cfb108"
+      "iter": 54,
+      "sid": "ecd22973-8273-45cf-941a-d436d7ae50f0"
     },
     "tester": {
       "iter": 1,
@@ -2140,11 +2174,10 @@
     ],
     "round": 43
   },
-  "round": 46,
-  "round_start": 52,
+  "round": 48,
+  "round_start": 54,
   "skip": [
-    "analyst",
-    "tdd"
+    "improve"
   ],
   "analyst_rounds": 30
 }

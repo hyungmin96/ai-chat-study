@@ -189,7 +189,7 @@ export function spots(taken, n, x0, y0) {
   return out;
 }
 export const MIN_ZOOM = 0.05;
-export const dotRadius = (links) => 7.8 * (1 + Math.min(0.5, 0.05 * links));
+export const dotRadius = (links) => 7.8 * (1 + Math.min(2, 0.25 * links));
 export const GROUP_COLORS = ['#a3d4b4', '#aac4ee', '#d3b8ee', '#ecd69c', '#9ddede', '#eeb3ca', '#f0bfa0', '#c6de9c', '#bcbcf2', '#e8a9a9'];
 export const NO_GROUP = '#dcdcdc';
 export function paint(saved, names) {

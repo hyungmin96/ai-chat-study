@@ -1,0 +1,14 @@
+{
+  "app": "ai-chat-study",
+  "domain": "study",
+  "kind": "chat",
+  "format": "json-list",
+  "path": "/Users/byeonhyeongmin/Documents/base_data_sys/ai-chat-study/records.json",
+  "id": "id",
+  "date": "date",
+  "title": "title",
+  "parts": [
+    { "field": "question", "role": "question", "by": "me" },
+    { "field": "answer", "role": "answer", "by": "ai" }
+  ]
+}

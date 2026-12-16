@@ -641,7 +641,10 @@ function open(file) {
     ops: { rename, editEntry, setParent, link, unlink, nameLink, arrange, addGroup, nest, ungroup, importNotes },
   };
 
-  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, scatter, batch, undo, vault };
+  const exportRows = () => db.prepare(`select e.id, e.question, e.answer, e.created_at, n.title
+    from current_entries e join current_nodes n on n.id = e.node_id order by e.id`).all();
+
+  return { listMap, getTimeline, getNode, recentQuestions, search, grade, gradeNode, save, hasNode, removeTurn, saved, editEntry, ...ops, scatter, batch, undo, vault, exportRows };
 }
 
 module.exports = { open };

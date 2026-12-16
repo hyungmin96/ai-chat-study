@@ -299,13 +299,15 @@ export function NodePanel({ id, map, leave, float, onDock, folded, onFold, onWik
     </aside>
   );
 }
-export function FloatWin({ at, z, onFront, ...panel }) {
+const FILE = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>;
+export function FloatWin({ at, z, onFront, tabs, onPick, onCloseTab, ...panel }) {
   const leave = useRef(null);
+  const steady = async (go) => { if (!leave.current || await leave.current()) go(); };
   const [size, setSize] = useState(() => ({ w: Math.min(960, innerWidth - 16), h: Math.min(600, innerHeight - 16) }));
   const [pos, setPos] = useState(() => ({ x: clamp(at.x, 8, innerWidth - 8 - size.w), y: clamp(at.y, 8, innerHeight - 8 - size.h) }));
   const grab = (e) => {
     onFront();
-    if (e.button !== 0 || !e.target.closest('.ptools') || e.target.closest('button')) return;
+    if (e.button !== 0 || !e.target.closest('.ptools, .ftabs') || e.target.closest('button')) return;
     const el = e.currentTarget, from = { x: e.clientX - pos.x, y: e.clientY - pos.y };
     el.setPointerCapture(e.pointerId);
     const move = (m) => setPos({ x: clamp(m.clientX - from.x, 0, innerWidth - 80), y: clamp(m.clientY - from.y, 0, innerHeight - 40) });
@@ -329,7 +331,17 @@ export function FloatWin({ at, z, onFront, ...panel }) {
   };
   return (
     <div className="fwin" style={{ left: pos.x, top: pos.y, width: size.w, height: size.h, zIndex: z }} onPointerDown={grab}>
-      <NodePanel leave={leave} float {...panel} />
+      <div className="fcol">
+        <div className="ftabs" role="tablist">
+          {tabs.map((t) => (
+            <div key={t.id} role="tab" aria-selected={t.id === panel.id} className={'ftab' + (t.id === panel.id ? ' on' : '')} onClick={() => t.id !== panel.id && steady(() => onPick(t.id))}>
+              {FILE}<span className="tt">{panel.map.nodes.find((n) => n.id === t.id)?.title}</span>
+              <button type="button" className="tx" aria-label="탭 닫기" onClick={(e) => { e.stopPropagation(); steady(() => onCloseTab(t.id)); }}>{XI}</button>
+            </div>
+          ))}
+        </div>
+        <NodePanel key={panel.id} leave={leave} float {...panel} />
+      </div>
       {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((side) => <div key={side} className={`rz ${side}`} onPointerDown={pull(side)} />)}
     </div>
   );

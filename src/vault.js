@@ -91,7 +91,8 @@ const noteOf = (file, text) => {
 
 function open(root, db) {
   const topic = root === wikiDir();
-  const none = topic ? '자료' : root === originDir() ? '' : NONE;
+  const flat = root === originDir();
+  const none = topic ? '자료' : flat ? '' : NONE;
   const sys = topic ? sysDir() : root;
   const told = new Set();
   let groupDirs = new Set();
@@ -189,7 +190,7 @@ function open(root, db) {
       used.add(fold(s));
       return [g, s];
     }));
-    const folder = (g) => { const out = []; for (let p = g; up.has(p); p = up.get(p)) out.unshift(seg.get(p)); return out.join('/'); };
+    const folder = (g) => { if (flat) return ''; const out = []; for (let p = g; up.has(p); p = up.get(p)) out.unshift(seg.get(p)); return out.join('/'); };
     const doc = (n) => ({
       id: n.id,
       title: oneLine(n.title),
@@ -268,7 +269,7 @@ function open(root, db) {
       });
     }
     const from = was ? dirOf(was.path) : now.folder(node.label) || none;
-    if (fold(dirOf(file.path)) !== fold(from)) {
+    if (!flat && fold(dirOf(file.path)) !== fold(from)) {
       const group = groupAt(dirOf(file.path));
       if (group !== (node.label || '')) {
         ops.arrange([{ id: node.id, x: null, y: null, label: group }]);

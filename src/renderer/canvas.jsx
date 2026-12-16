@@ -1,7 +1,7 @@
 import { edgeSpot } from './mdshared.js';
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { BaseEdge, EdgeLabelRenderer, Panel, Handle, Position, useReactFlow, useViewport, useViewportStore, useInternalNode } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer, Panel, Handle, Position, useReactFlow, useViewport, useViewportStore, useNodesStore, useInternalNode } from '@xyflow/react';
 import { fitScale, headScale, dotScale, wantScale, smallScale, floorScale, hubWidth, ramp, NO_GROUP, MIN_ZOOM, D } from './graph';
 import { noFocus, BOOK, useStored, clamp } from './shared';
 
@@ -90,8 +90,9 @@ export function Scale({ target, fade, keyFade }) {
   return null;
 }
 export function Covered() {
-  const dom = useViewportStore((s) => s.domNode);
+  const dom = document.getElementById('map');
   const zoom = useViewportStore((s) => s.transform[2]);
+  useNodesStore((s) => s.nodes);
   useEffect(() => {
     if (!dom) return undefined;
     let frame;
@@ -118,15 +119,21 @@ export function Covered() {
 }
 function apartTitles(dom, zoom) {
   const els = [...dom.querySelectorAll('.node .lbl')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const was = els.map((el) => [el.style.getPropertyValue('--lx'), el.style.getPropertyValue('--ly')]);
+  els.forEach((el) => { el.style.transition = 'none'; el.style.setProperty('--lx', '0px'); el.style.setProperty('--ly', '0px'); });
   const boxes = els.map((el) => {
-    const r = el.getBoundingClientRect(), lx = (parseFloat(el.style.getPropertyValue('--lx')) || 0) * zoom, ly = (parseFloat(el.style.getPropertyValue('--ly')) || 0) * zoom;
-    return { el, own: el.closest('.react-flow__node'), left: r.left - lx, top: r.top - ly, w: r.width, h: r.height, dx: 0, dy: 0 };
+    const r = el.getBoundingClientRect();
+    return { el, own: el.closest('.react-flow__node'), left: r.left, top: r.top, w: r.width, h: r.height, dx: 0, dy: 0 };
   });
-  const dots = [...dom.querySelectorAll('.react-flow__node')].map((n) => ({ n, r: n.getBoundingClientRect() }));
+  els.forEach((el, i) => { el.style.setProperty('--lx', was[i][0] || '0px'); el.style.setProperty('--ly', was[i][1] || '0px'); });
+  dom.getBoundingClientRect();
+  els.forEach((el) => { el.style.transition = ''; });
+  const dots = [...dom.querySelectorAll('.react-flow__node, .gname')].map((n) => ({ n, r: n.getBoundingClientRect() }));
   const at = (b) => ({ left: b.left + b.dx, top: b.top + b.dy, right: b.left + b.dx + b.w, bottom: b.top + b.dy + b.h });
   const gap = (a, b) => ({ x: Math.min(a.right, b.right) - Math.max(a.left, b.left), y: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) });
-  for (let n = 0, hit = true; hit && n < 40; n++) {
+  for (let n = 0, hit = true; hit && n < 240; n++) {
     hit = false;
+    const solid = n < 200 ? dots : [];
     for (let i = 0; i < boxes.length; i++) {
       const a = boxes[i];
       for (let j = i + 1; j < boxes.length; j++) {
@@ -136,7 +143,7 @@ function apartTitles(dom, zoom) {
         if (g.x < g.y) { const s = (A.left + A.right < B.left + B.right ? -1 : 1) * (g.x + 2) / 2; a.dx += s; b.dx -= s; }
         else { const s = (A.top + A.bottom < B.top + B.bottom ? -1 : 1) * (g.y + 2) / 2; a.dy += s; b.dy -= s; }
       }
-      for (const { n: node, r } of dots) {
+      for (const { n: node, r } of solid) {
         if (node === a.own) continue;
         const A = at(a), g = gap(A, r);
         if (g.x <= 0.5 || g.y <= 0.5) continue;

@@ -9,6 +9,7 @@ const phone = require('./src/phone');
 const qrcode = require('qrcode-generator');
 const speech = require('./src/speech');
 const vaults = require('./src/vault');
+const exporter = require('./src/export');
 const recalls = require('./src/recall');
 
 if (app.isPackaged) {
@@ -28,19 +29,21 @@ esbuild.buildSync({
 
 const dbFile = process.env.APP_DB || path.join(app.getPath('userData'), 'knowledge.db');
 const base = store.open(dbFile);
-const oldVault = path.join(app.getPath('documents'), 'ai-chat-study');
-const vaultDir = vaults.rootFor(process.env, dbFile, app.isPackaged ? oldVault : path.join(__dirname, 'knowledge'));
-if (vaultDir !== oldVault && !process.env.APP_VAULT && !process.env.APP_DB) vaults.adopt(oldVault, vaultDir);
+const vaultDir = vaults.rootFor(process.env, dbFile, vaults.originDir());
 const vault = vaults.open(vaultDir, base);
+const vaultOn = vaultDir !== vaults.wikiDir();
 const recall = recalls.open(path.dirname(dbFile), base);
 const profiles = require('./src/profile').open(path.dirname(dbFile), ai.profile());
 const READS = new Set(['listMap', 'getTimeline', 'getNode', 'recentQuestions', 'search', 'hasNode', 'saved']);
 let due;
-const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); }); };
+const exportFile = process.env.APP_EXPORT || (process.env.APP_DB ? path.join(path.dirname(dbFile), 'records.json') : path.join(vaults.sysDir(), 'records.json'));
+const exportRecords = () => { try { exporter.write(exportFile, base.exportRows()); } catch (e) { console.error('export', e.message); } };
+const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); exportRecords(); }); };
 const db = Object.fromEntries(Object.entries(base).map(([name, fn]) => [name, READS.has(name) || typeof fn !== 'function' ? fn
   : (...args) => { const result = fn(...args); touch(); return result; }]));
 const notices = { applied: [], rejected: [] };
 const syncVault = (startup) => {
+  if (!vaultOn) return;
   const r = vault.sync(startup);
   if (!r.applied.length && !r.rejected.length) return;
   notices.applied.push(...r.applied);
@@ -86,6 +89,7 @@ ipcMain.handle('gradeNode', (_e, id, result) => {
 ipcMain.handle('practice', (_e, on) => { if (on) detail?.close(); else detail?.webContents.send('practiceEnd'); });
 ipcMain.handle('save', (_e, item) => {
   const id = db.save(item);
+  if (vaultDir === vaults.wikiDir() && item.mode === 'new' && vaults.FOLDERS.includes(item.folder)) base.vault.ops.arrange([{ id, x: null, y: null, label: item.folder }]);
   refreshDetail(); // 열려 있는 지식 창에 덧붙인 문답을 반영
   return id;
 });
@@ -152,7 +156,10 @@ ipcMain.on('saveNow', (e, name, ...args) => {
 ipcMain.handle('rename', (_e, id, title) => { db.rename(id, title); refreshDetail(); });
 ipcMain.handle('place', (_e, items) => db.place(items));
 ipcMain.handle('scatter', (_e, items) => db.scatter(items));
-ipcMain.handle('label', (_e, ids, text) => db.label(ids, text));
+ipcMain.handle('label', (_e, ids, text) => {
+  if (vaultDir === vaults.wikiDir() && !vaults.FOLDERS.includes(text)) throw new Error('wiki 그룹은 업무·기술·자료·성향뿐이에요');
+  return db.label(ids, text);
+});
 // 선이 바뀌면 열려 있는 지식 창의 연관 지식 목록만 다시 읽게 한다
 const relink = (fn) => (_e, ...args) => { fn(...args); detail?.webContents.send('mapChanged'); };
 ipcMain.handle('link', relink((item) => db.link(item)));
@@ -268,11 +275,24 @@ app.whenReady().then(() => {
     const type = name.endsWith('.svg') ? 'image/svg+xml' : `image/${name.split('.').pop().replace('jpg', 'jpeg')}`;
     return data ? new Response(data, { headers: { 'content-type': type } }) : new Response(null, { status: 404 });
   });
-  syncVault(true);
-  try { vault.watch(() => syncVault()); } catch (e) { console.error('vault', e.message); }
-  app.on('will-quit', () => vault.sync());
+  Promise.resolve().then(() => vaultOn && vault.outside())
+    .then((found) => found?.length && ai.classify(found).then((items) => vault.place(items)))
+    .catch((e) => console.error('classify', e.message))
+    .then(() => {
+      syncVault(true);
+      exportRecords();
+      try { if (vaultOn) vault.watch(() => syncVault()); } catch (e) { console.error('vault', e.message); }
+    });
+  app.on('will-quit', () => vaultOn && vault.sync());
   main = createWindow({ width: 1280, height: 800, title: 'map' });
   main.on('closed', () => app.quit());
+  let tabsOpen = false;
+  ipcMain.on('tabsOpen', (_e, open) => { tabsOpen = !!open; });
+  main.webContents.on('before-input-event', (e, input) => {
+    if (!tabsOpen || input.type !== 'keyDown' || input.key.toLowerCase() !== 'w' || !input.meta || input.shift || input.alt || input.control) return;
+    e.preventDefault();
+    main.webContents.send('closeTab');
+  });
   main.loadFile(page);
   main.webContents.once('did-finish-load', () => recall.warm().catch((e) => console.error('recall', e.message)));
 });

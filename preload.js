@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld('api', {
   undo: () => ipcRenderer.invoke('undo'),
   onUndone: (cb) => on('undone', cb),
   toPanel: (id) => ipcRenderer.invoke('toPanel', id),
+  tabsOpen: (open) => ipcRenderer.send('tabsOpen', open),
+  onCloseTab: (cb) => on('closeTab', cb),
   onShowPanel: (cb) => on('showPanel', cb),
   openNode: (id, practice) => ipcRenderer.invoke('openNode', id, practice),
   gradeNode: (id, result) => ipcRenderer.invoke('gradeNode', id, result),

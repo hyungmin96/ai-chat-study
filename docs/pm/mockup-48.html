@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>채팅 지식 저장 위치 변경 목업</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--side:#303030;--deep:#121212;--box:#303030;--hover:#3b3b3b;--line:#454545;--divider:#3a3a3a;--ink:#e7e7e7;--mute:#a0a0a0;--wire:#bbbbbb;--algo:#b5dcff;--flow:#3270ae;--tier:#e8cd5a;--solve:#5fbf6a;--vs:#b48ef0;--accent:#d97757;--err:#d99484;--weak:#ff6b6b;--ok:#9ecfa5;--pri:#b4b4b4;--pri-ink:#191919;--r:12px;--ctl:6px;--title:32px;--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;--danger:#ff453a;--link:#4da3ff;--fs:14px;--fs-s:14px;--fs-keep:12px;--bubble:#0f0f0f;--bubble-line:#555;--edge:#3a3a3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--fs)/1.55 var(--font);padding:24px}
+.wrap{max-width:960px;width:100%;min-width:0;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.sec,.col,.row,.v{min-width:0}
+.notice{border:1px solid var(--accent);color:var(--accent);border-radius:var(--ctl);padding:10px 14px;font-weight:600}
+h1{font-size:var(--title);font-weight:700;margin:0;line-height:1.25}
+h2{font-size:18px;margin:0 0 8px;font-weight:700}
+.lead{color:var(--mute);margin:0}
+.sec{background:var(--box);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col{background:var(--bg);border:1px solid var(--line);border-radius:var(--ctl);padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tag{align-self:flex-start;font-size:var(--fs-keep);padding:2px 8px;border-radius:var(--ctl);border:1px solid var(--line);color:var(--mute)}
+.tag.after{color:var(--ok);border-color:var(--ok)}
+.tag.before{color:var(--mute)}
+.path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;word-break:break-all;color:var(--ink)}
+.tree{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:var(--wire);white-space:pre;margin:0;line-height:1.6}
+.ex{font-size:var(--fs-keep);color:var(--tier)}
+.mute{color:var(--mute);font-size:var(--fs-keep)}
+.note{background:var(--bubble);border:1px solid var(--bubble-line);border-radius:var(--ctl);padding:12px 14px}
+.note strong{color:var(--tier)}
+ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.del{border:1px solid var(--danger);color:var(--danger);border-radius:var(--ctl);padding:8px 12px;font-size:var(--fs-keep)}
+.row{display:grid;grid-template-columns:140px 1fr;gap:12px;align-items:start;padding:8px 0;border-top:1px solid var(--divider)}
+.row:first-child{border-top:0}
+.k{color:var(--mute);font-size:var(--fs-keep);padding-top:2px}
+.v{min-width:0}
+@media (max-width:640px){body{padding:12px}.pair{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr);gap:4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="notice">목업: 여기서는 AI 호출·저장이 일어나지 않는다</div>
+
+<h1>채팅 지식 저장 위치 변경</h1>
+<p class="lead">채팅 답으로 만든 지식(.md)을 base_data/wiki에 저장하는 변경의 전·후 비교 예시다. UI 변화는 없고, 저장 위치와 동작만 바뀐다.</p>
+
+<section class="sec">
+<h2>1. 지식 저장 위치</h2>
+<div class="pair">
+  <div class="col">
+    <span class="tag before">전</span>
+    <div class="mute">개발 실행</div>
+    <div class="path">&lt;앱 폴더&gt;/knowledge/</div>
+    <div class="mute">설치본</div>
+    <div class="path">~/Documents/ai-chat-study/</div>
+  </div>
+  <div class="col">
+    <span class="tag after">후</span>
+    <div class="mute">개발 실행과 설치본 공통</div>
+    <div class="path">/Users/byeonhyeongmin/Documents/base_data/wiki/</div>
+    <div class="mute">하위 폴더는 그룹이 된다. _images/와 .trash/는 이 안에 생긴다.</div>
+  </div>
+</div>
+<div class="col">
+  <span class="tag after">후 구조 예시</span>
+  <pre class="tree">wiki/
+├─ index.md
+├─ connection pool.md
+├─ HSM 방화벽 신청.md
+├─ 네트워크/
+│  └─ 예시 채팅 답.md
+├─ _images/
+└─ .trash/</pre>
+  <ul class="mute">
+    <li>index.md: 사용자 색인이며 앱이 쓰지 않는다.</li>
+    <li>connection pool.md, HSM 방화벽 신청.md: 기존 파일이며 앱이 지식으로 읽는다.</li>
+    <li>네트워크/: 그룹 폴더다.</li>
+    <li>예시 채팅 답.md: 앱이 만든 지식 예시다.</li>
+    <li>_images/, .trash/: 앱이 만든다.</li>
+  </ul>
+  <div class="ex">예시: 파일 이름과 그룹 이름은 가상의 값이다.</div>
+</div>
+<div class="mute">기존 wiki 파일은 앱이 지식으로 읽는다. 앱과 wiki 사이에서 양방향으로 동기화된다.</div>
+</section>
+
+<section class="sec">
+<h2>2. 색인 파일 index.md</h2>
+<div class="pair">
+  <div class="col">
+    <span class="tag before">전</span>
+    <div class="v">앱이 vault 최상위 index.md를 자기 형식으로 덮어쓴다.</div>
+    <div class="mute">예시: 기존 사용자 색인 내용은 사라진다.</div>
+  </div>
+  <div class="col">
+    <span class="tag after">후</span>
+    <div class="v">앱은 base_data/wiki/index.md를 쓰지 않는다. 사용자 색인이 그대로 남는다.</div>
+    <div class="mute">예시: 사용자가 쓴 색인 문장이 변경 후에도 그대로 있다.</div>
+  </div>
+</div>
+</section>
+
+<section class="sec">
+<h2>3. 옛 경로 이사 코드</h2>
+<div class="pair">
+  <div class="col">
+    <span class="tag before">전</span>
+    <div class="v">앱 시작 시 ~/Documents/ai-chat-study 내용을 새 위치로 복사한 뒤 옛 폴더를 삭제한다.</div>
+  </div>
+  <div class="col">
+    <span class="tag after">후</span>
+    <div class="v">이사 코드를 지운다. 앱은 옛 경로를 읽거나 복사하지 않는다.</div>
+  </div>
+</div>
+</section>
+
+<section class="sec">
+<h2>4. 기존 폴더 처리</h2>
+<div class="row">
+  <div class="k">삭제 대상 1</div>
+  <div class="v"><span class="path">~/Documents/ai-chat-study/</span><div class="mute">내용을 옮기지 않고 삭제한다.</div></div>
+</div>
+<div class="row">
+  <div class="k">삭제 대상 2</div>
+  <div class="v"><span class="path">&lt;앱 폴더&gt;/knowledge/</span><div class="mute">내용을 옮기지 않고 삭제한다.</div></div>
+</div>
+<div class="del">삭제는 실행 직전에 한 번 더 확인받는다. 확인 전에는 아무 파일도 지우지 않는다.</div>
+</section>
+
+<section class="sec">
+<h2>알아둘 점</h2>
+<div class="note">
+  <strong>base_data/wiki는 채팅의 사용자 자료 발췌 원본이다.</strong>
+  <ul>
+    <li>앱이 만든 지식(.md)이 wiki에 저장된다.</li>
+    <li>그 지식이 다음 답의 근거 발췌로 다시 쓰일 수 있다.</li>
+  </ul>
+</div>
+</section>
+
+</div>
+</body>
+</html>

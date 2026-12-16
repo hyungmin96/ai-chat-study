@@ -245,7 +245,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .k-vs{--kc:var(--vs)}
 .k-solve{--kc:var(--solve)}
 .react-flow__edge .react-flow__edge-path{stroke:var(--kc,var(--wire));stroke-width:calc(1.2px*var(--k,1))}
-.react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(1.5px*var(--k,1));stroke-dasharray:calc(.6px*var(--k,1)) calc(3.4px*var(--k,1))}
+.react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(1px*var(--k,1))}
 .react-flow__edge.k-vs .react-flow__edge-path{stroke-dasharray:calc(6px*var(--k,1)) calc(4px*var(--k,1))}
 .react-flow__edge.k-solve .react-flow__edge-path{stroke-dasharray:calc(3px*var(--k,1)) calc(3px*var(--k,1))}
 :is(.react-flow__edge,.tie,.sample) .head{fill:var(--kc,var(--wire))}
@@ -330,7 +330,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 #filter .btn{flex:none;margin-top:4px}
 svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1}
 .sample .line{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round}
-.sample.k-rel .line{stroke-width:1.5;stroke-dasharray:.6 3.4}
+.sample.k-rel .line{stroke-width:1}
 .sample.k-vs .line{stroke-dasharray:6 4}
 .sample.k-solve .line{stroke-dasharray:3 3}
 /* 위 왼쪽의 선택 줄·바꾸기 줄·복습 상태 줄은 겹치지 않게 세로로 쌓는다 */
@@ -579,7 +579,23 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .panel.inl{margin-top:0;border-left:0;display:block;background:none;padding:2px 0 0}
 .panel.inl .foot{display:flex;flex-direction:row-reverse;padding-top:8px}
 .fwin{position:fixed;display:flex;min-width:300px;min-height:200px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:hidden;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008}
-.fwin>.panel{flex:1;margin:0;border-left:0}
+.fwin{background:#16181A;border-color:#35353B}
+.fcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.fcol>.panel{flex:1;margin:0;border-left:0}
+.fwin .panel.float{--bg:#16181A;--line:#35353B;--divider:#35353B;--hover:#272B2E;--ink:#cfcfcf;--mute:#9AA19E}
+.ftabs{display:flex;align-items:flex-end;gap:2px;flex:none;min-height:42px;padding:6px 8px 0;background:#1F2224;border-bottom:1px solid #35353B;overflow-x:auto;scrollbar-width:none;cursor:grab;touch-action:none}
+.ftab{position:relative;display:flex;flex:none;align-items:center;gap:8px;height:36px;max-width:200px;padding:0 6px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;color:#9AA19E;font-size:12px;cursor:pointer}
+.ftab:hover{color:#E6E4DE}
+.ftab.on{background:#16181A;border-color:#35353B;color:#E6E4DE;margin-bottom:-1px;height:37px}
+.ftab .ic{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ftab .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftab .tx{display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:none;color:#9AA19E;cursor:pointer}
+.ftab .tx:hover{color:#E6E4DE;background:#272B2E}
+.ftab .tx svg{width:14px;height:14px}
+.panel.float .ph h1{font-size:28px;font-weight:700;line-height:1.3;letter-spacing:-0.02em;color:#E6E4DE}
+.panel.float .ph{padding-bottom:12px;margin-bottom:12px;border-bottom-color:#35353B}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.tags .tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#272B2E;color:#9AA19E;font-size:12px;white-space:nowrap}
 .fwin .rz{position:absolute;z-index:3}
 .rz:is(.n,.s){left:10px;right:10px;height:6px;cursor:ns-resize}
 .rz:is(.e,.w){top:10px;bottom:10px;width:6px;cursor:ew-resize}
@@ -670,7 +686,7 @@ dialog{-webkit-app-region:no-drag}
  .main.open .chat{border-top:1px solid var(--divider)}
  .main.open.folded{grid-template-rows:minmax(0,1fr)}
  .panel{position:absolute;top:0;right:0;z-index:5;width:min(340px,100%);height:50%;margin-top:0}
- .fwin>.panel.float{position:relative;top:auto;right:auto;z-index:auto;width:auto;height:auto}
+ .fwin .panel.float{position:relative;top:auto;right:auto;z-index:auto;width:auto;height:auto}
  .folded .panel,.main:not(.open) .panel{height:100%}
  .panel.fold,.main:not(.open) .panel.fold{width:52px;height:52px}
  .folded .chat{margin-top:0}

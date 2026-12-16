@@ -42,3 +42,6 @@
 - 확정 값(목업): 관계 예시 3종 — 트랜잭션=연관(.k-rel, 회색 점선), 인덱스=해결(.k-solve, 초록 점선 --solve:#5fbf6a), 샤딩=흐름(.k-flow, 파란 실선 --flow:#3270ae). 목업 전용 결정: 선택한 항목은 목록에 "연결됨"으로 남김, 무시는 되돌리기 없음(무시 되돌리기 버튼 삭제).
 - 1-1 원인(코드 근거): app.jsx:414 cut = 7u/gap, app.jsx:404 HEAD 노치 -3 (깊이 약 7.4u), app.css:237 linecap round, app.css:253 opacity .8. 후 값: 선 밑변 중앙(10.8u)에서 butt 끊김, 노치 없는 삼각형 HEAD `M-9-8L10 0L-9 8Z`(tier 분기 한정 제안), 선·화살촉 opacity 1.
 - 미정: 계산 결과 캐시 규칙(목업에서 정하지 않음), 선택/무시 후 목록 재계산 시점.
+- front-prompt 회차 1: 프롬프트 "글자 크기: 13px" · 선택자 li:nth-of-type(1) > ul:nth-of-type(1) > li:nth-of-type(1) > ul:nth-of-type(1) > li:nth-of-type(2) > ul:nth-of-type(1) > li:nth-of-type(2) > button:nth-of-type(1) · 값 font-size:13px
+- front-prompt 회차 2: 프롬프트 "추가: 텍스트" · 선택자 li:nth-of-type(2) > p:nth-of-type(1) · 값 -
+- front-prompt 회차 3: 프롬프트 "추가: 텍스트" · 선택자 li:nth-of-type(2) > p:nth-of-type(1) · 값 -

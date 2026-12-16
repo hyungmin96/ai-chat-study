@@ -67,6 +67,11 @@ export function splitAsk(text) {
   const body = [...lines.slice(0, from), ...lines.slice(to)].join('\n').trimEnd();
   return from < 0 || !body.trim() ? [text, ''] : [body, lines.slice(from, to).join('\n').trimEnd()];
 }
+export function splitMeta(text) {
+  const head = text.match(/^(?:(?:카테고리|갱신):[^\n]*(?:\n|$))+\n*/)?.[0] || '';
+  const tags = head.split('\n').flatMap((l) => { const m = l.match(/^(카테고리|갱신):\s*(.*)$/); return m && m[2].trim() ? [m[1] === '갱신' ? `#갱신 ${m[2].trim()}` : `#${m[2].trim()}`] : []; });
+  return [head, text.slice(head.length), tags];
+}
 export const joinAsk = (body, ask) => (ask ? `${body.trimEnd()}\n\n${ask}` : body);
 
 export function edgeSpot({ x, y }, w, h) {

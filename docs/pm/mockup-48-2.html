@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>목업 48-2 지식 탭 창</title>
+<style>
+:root{
+  --bg:#16181A; --surface:#1F2224; --surface-2:#272B2E; --line:#35353B;
+  --text:#E6E4DE; --muted:#9AA19E; --accent-text:#7FB0FF; --btn:#222226;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",system-ui,sans-serif;
+  --t1:12px; --t2:14px; --s2:8px; --s3:12px; --s4:16px; --s6:32px;
+  --r-1:6px; --r-2:10px; --tracking:-0.02em; --ring-c:rgba(63,131,248,.28);
+  --md-ink:#cfcfcf; --pv-bg:#252525; --pv-line:#484848; --pv-title:#f0946f; --pv-rule:#333; --pv-mute:#bdbdbd;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding:24px;background:#0d0e10;color:var(--text);font:400 var(--t2)/1.6 var(--font);-webkit-font-smoothing:antialiased}
+.banner{margin:0 0 20px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface);font-size:14px;font-weight:700}
+.banner small{display:block;margin-top:4px;font-weight:400;color:var(--muted);font-size:var(--t1)}
+h2{margin:28px 0 8px;font-size:16px;font-weight:700}
+.cap{margin:0 0 8px;color:var(--muted);font-size:var(--t1)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+@media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
+.map{position:relative;height:440px;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-2);background-image:radial-gradient(#26282B 1px,transparent 1px);background-size:18px 18px}
+.node{position:absolute;right:16px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-1);background:var(--surface);color:var(--text);font:inherit;font-size:var(--t1);cursor:pointer;white-space:nowrap}
+.node:hover{background:var(--surface-2)}
+.node.n1{top:40px}
+.node.n2{top:110px}
+.node.n3{top:180px}
+.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.pv{position:absolute;width:330px;height:340px;display:flex;flex-direction:column;background:var(--pv-bg);border:1px solid var(--pv-line);border-radius:10px;box-shadow:0 8px 28px #0008;overflow:hidden}
+.pv.b{width:330px;height:320px}
+.pv-tools{display:flex;justify-content:flex-end;height:34px;padding:4px 8px 0;flex:none}
+.pv-tools .ic{width:18px;height:18px;color:var(--pv-mute)}
+.pv-body{padding:0 20px 20px;overflow:hidden}
+.pv-date{margin-top:14px;font-size:var(--t1);color:var(--pv-mute)}
+.pv-title{margin:6px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--pv-rule);font-size:20px;font-weight:400;line-height:1.3;color:var(--pv-title)}
+.pv-line{margin:6px 0;font-size:var(--t2);color:var(--md-ink)}
+.pv-body ul{margin:8px 0;padding-left:22px;color:var(--md-ink);font-size:var(--t2)}
+.pv-body li{margin:4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv.a{left:16px;top:16px}
+.pv.b{left:150px;top:70px}
+
+.twin{position:absolute;left:16px;top:24px;width:400px;height:380px;max-width:calc(100% - 32px);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0008;overflow:hidden;z-index:2}
+.twin-head{display:flex;align-items:flex-end;gap:2px;flex:none;min-height:42px;padding:6px 8px 0;background:var(--surface);border-bottom:1px solid var(--line);cursor:grab;touch-action:none}
+.tabs{display:flex;gap:2px;min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+.tab{position:relative;display:flex;flex:none;align-items:center;gap:8px;height:36px;max-width:200px;padding:0 6px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:var(--r-2) var(--r-2) 0 0;color:var(--muted);font-size:var(--t1);cursor:pointer;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--bg);border-color:var(--line);color:var(--text)}
+.tab.on::before,.tab.on::after{content:'';position:absolute;bottom:0;width:8px;height:8px}
+.tab.on::before{right:100%;background:radial-gradient(circle at 0 0,transparent 7px,var(--line) 7.5px,var(--line) 8px,var(--bg) 8.5px)}
+.tab.on::after{left:100%;background:radial-gradient(circle at 100% 0,transparent 7px,var(--line) 7.5px,var(--line) 8px,var(--bg) 8.5px)}
+.tab .tt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab .tx{display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:var(--r-1);background:none;color:var(--muted);cursor:pointer}
+.tab .tx:hover{color:var(--text);background:var(--surface-2)}
+.tab .tx:focus-visible{outline:3px solid var(--ring-c);outline-offset:-3px}
+.tab .tx .ic{width:14px;height:14px}
+.twin-body{flex:1;min-height:0;overflow:auto;padding:0 var(--s4) var(--s4)}
+.ttl{margin:0;padding:var(--s4) 0 var(--s3);font:700 var(--s6)/1.3 var(--font);letter-spacing:var(--tracking);color:var(--text)}
+.rule{width:100%;margin:0 0 var(--s3);border:0;border-top:1px solid var(--line)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s3)}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:var(--t1);white-space:nowrap}
+.md{font-size:var(--t2);line-height:1.55;color:var(--md-ink)}
+.md p{margin:8px 0;white-space:pre-wrap}
+.md ul{margin:8px 0;padding-left:22px}
+.note{margin:10px 0 0;color:var(--muted);font-size:var(--t1)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+</svg>
+
+<div class="banner">목업: 여기서는 AI 호출·저장이 일어나지 않는다
+  <small>화면 안의 지식 제목·본문·노드 이름은 모두 예시다. 전·후를 나란히 보여준다.</small>
+</div>
+
+<h2>1. 지도 위 지식 창</h2>
+<div class="pair">
+  <section>
+    <p class="cap">전 (지금): 지식마다 창이 하나씩 떠서 겹쳐 쌓인다. 예시 데이터.</p>
+    <div class="map" aria-label="전 화면 지도">
+      <div class="pv a">
+        <div class="pv-tools"><svg class="ic" aria-hidden="true"><use href="#i-panel"/></svg></div>
+        <div class="pv-body">
+          <div class="pv-date">2026. 12. 16.</div>
+          <div class="pv-title">업무 이력</div>
+          <div class="pv-line">카테고리: 업무</div>
+          <div class="pv-line">갱신: 2026-12-15</div>
+          <ul>
+            <li>예시 항목 한 줄</li>
+            <li>예시 항목 두 줄</li>
+            <li>예시 항목 세 줄</li>
+          </ul>
+        </div>
+      </div>
+      <div class="pv b">
+        <div class="pv-tools"><svg class="ic" aria-hidden="true"><use href="#i-panel"/></svg></div>
+        <div class="pv-body">
+          <div class="pv-date">2026. 12. 16.</div>
+          <div class="pv-title">망각곡선과 반복학습</div>
+          <div class="pv-line">카테고리: 학습</div>
+          <div class="pv-line">갱신: 2026-12-15</div>
+          <ul>
+            <li>예시 본문 한 줄</li>
+            <li>예시 본문 두 줄</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p class="note">겹친 창은 각각 따로 떠 있어 내용이 서로 가린다.</p>
+  </section>
+
+  <section>
+    <p class="cap">후 (바꿀 모습): 떠 있는 창 하나 안에 탭 줄. 지도 노드를 누르면 탭이 추가되거나 이동한다. 예시 데이터.</p>
+    <div class="map" id="map" aria-label="후 화면 지도">
+      <div class="twin" id="twin" role="region" aria-label="지식 탭 창">
+        <div class="twin-head" id="twin-head">
+          <div class="tabs" id="tabs" role="tablist"></div>
+        </div>
+        <div class="twin-body" id="twin-body"></div>
+      </div>
+      <button type="button" class="node n1" data-id="k1">망각곡선과 반복학습</button>
+      <button type="button" class="node n2" data-id="k2">업무 이력</button>
+      <button type="button" class="node n3" data-id="k3">SSL 인증서 발급</button>
+    </div>
+    <p class="note">탭 클릭: 전환. ✕: 닫기. ⌘W: 지금 탭 닫기. 마지막 탭을 닫으면 창이 사라진다. 머리줄을 끌어 창을 옮긴다.</p>
+  </section>
+</div>
+
+<h2>2. 후 상태: 마지막 탭을 닫은 뒤</h2>
+<div class="pair">
+  <section>
+    <p class="cap">탭 0개: 창이 사라지고 지도 노드만 남는다. 예시 데이터.</p>
+    <div class="map">
+      <button type="button" class="node n1" disabled style="right:auto;left:16px">망각곡선과 반복학습</button>
+      <button type="button" class="node n2" disabled style="right:auto;left:16px">업무 이력</button>
+      <button type="button" class="node n3" disabled style="right:auto;left:16px">SSL 인증서 발급</button>
+    </div>
+  </section>
+  <section></section>
+</div>
+
+<script>
+(function () {
+  var K = {
+    k1: { title: '망각곡선과 반복학습', cat: '학습', date: '2026-12-15',
+      body: '<p>예시 본문 한 줄. 저장된 글 내용이 그대로 나온다.</p><ul><li>예시 항목 A</li><li>예시 항목 B</li></ul>' },
+    k2: { title: '업무 이력', cat: '업무', date: '2026-12-15',
+      body: '<p>예시 본문 한 줄. 저장된 글 내용이 그대로 나온다.</p><ul><li>예시 항목 C</li></ul>' },
+    k3: { title: 'SSL 인증서 발급', cat: '학습', date: '2026-12-14',
+      body: '<p>예시 본문 한 줄. 저장된 글 내용이 그대로 나온다.</p><ul><li>예시 항목 D</li><li>예시 항목 E</li></ul>' }
+  };
+  var open = ['k1', 'k2'];
+  var active = 'k1';
+  var win = document.getElementById('twin');
+  var head = document.getElementById('twin-head');
+  var tabsEl = document.getElementById('tabs');
+  var bodyEl = document.getElementById('twin-body');
+  var XIC = '<svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>';
+  var FIC = '<svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>';
+
+  function render() {
+    if (!open.length) { win.hidden = true; return; }
+    win.hidden = false;
+    if (open.indexOf(active) < 0) active = open[0];
+    tabsEl.innerHTML = '';
+    open.forEach(function (id) {
+      var t = document.createElement('div');
+      t.className = 'tab' + (id === active ? ' on' : '');
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', id === active ? 'true' : 'false');
+      t.dataset.id = id;
+      t.innerHTML = FIC + '<span class="tt"></span><button type="button" class="tx" aria-label="탭 닫기" title="닫기">' + XIC + '</button>';
+      t.querySelector('.tt').textContent = K[id].title;
+      tabsEl.appendChild(t);
+    });
+    var k = K[active];
+    bodyEl.innerHTML = '<h1 class="ttl"></h1><hr class="rule"><div class="tags"><span class="tag">#' + k.cat + '</span><span class="tag">#갱신 ' + k.date + '</span></div><div class="md">' + k.body + '</div>';
+    bodyEl.querySelector('.ttl').textContent = k.title;
+  }
+
+  function closeTab(id) {
+    var i = open.indexOf(id);
+    if (i < 0) return;
+    open.splice(i, 1);
+    if (active === id) active = open[Math.max(0, i - 1)] || null;
+    render();
+  }
+
+  function openTab(id) {
+    if (open.indexOf(id) < 0) open.push(id);
+    active = id;
+    render();
+  }
+
+  tabsEl.addEventListener('click', function (e) {
+    var tab = e.target.closest('.tab');
+    if (!tab) return;
+    var id = tab.dataset.id;
+    if (e.target.closest('.tx')) { closeTab(id); return; }
+    active = id;
+    render();
+  });
+
+  document.querySelectorAll('.node[data-id]').forEach(function (n) {
+    n.addEventListener('click', function () { openTab(n.dataset.id); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey && e.key.toLowerCase() === 'w' && active) {
+      e.preventDefault();
+      closeTab(active);
+    }
+  });
+
+  var drag = null;
+  head.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.tab')) return;
+    var r = win.getBoundingClientRect();
+    var p = win.offsetParent.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, pw: p.width, ph: p.height, px: p.left, py: p.top, w: r.width, h: r.height };
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var x = Math.min(Math.max(0, e.clientX - drag.px - drag.dx), drag.pw - drag.w);
+    var y = Math.min(Math.max(0, e.clientY - drag.py - drag.dy), drag.ph - drag.h);
+    win.style.left = x + 'px';
+    win.style.top = y + 'px';
+  });
+  head.addEventListener('pointerup', function () { drag = null; });
+  head.addEventListener('pointercancel', function () { drag = null; });
+
+  render();
+})();
+</script>
+</body>
+</html>

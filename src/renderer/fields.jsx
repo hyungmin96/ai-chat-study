@@ -1,4 +1,4 @@
-import { joinAsk, splitAsk } from './mdshared.js';
+import { joinAsk, splitAsk, splitMeta } from './mdshared.js';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Md from './md';
 import { openEditor, TOOLS, activeTools, runTool, linkAt, setLink } from './editor';
@@ -134,9 +134,11 @@ export function PanelEntry({ e, ctx }) {
   const sent = useRef({ question: e.question, answer: e.answer });
   useLayoutEffect(() => { sent.current = { ...sent.current, question: e.question }; }, [e.question]);
   useLayoutEffect(() => { sent.current = { ...sent.current, answer: e.answer }; }, [e.answer]);
-  const [body, ask] = splitAsk(e.answer);
-  const next = (text) => ({ ...sent.current, answer: joinAsk(text, ask) });
+  const [whole, ask] = splitAsk(e.answer);
+  const [meta, body, tags] = splitMeta(whole);
+  const next = (text) => ({ ...sent.current, answer: joinAsk(meta + text, ask) });
   return (<>
+    {tags.length > 0 && <div className="tags">{tags.map((t) => <span className="tag" key={t}>{t}</span>)}</div>}
     <RichField value={body} ctx={ctx}
       save={async (text) => {
         const before = sent.current, after = next(text);

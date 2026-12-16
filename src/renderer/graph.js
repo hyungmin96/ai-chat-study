@@ -217,7 +217,9 @@ const baseSmall = (zoom) => {
   return px / (BASE_D * zoom);
 };
 const baseFloor = (zoom) => (zoom >= 0.7 ? 0 : Math.min(baseSmall(zoom), 10 / (BASE_D * zoom)));
-const sizeShift = (fn) => (zoom) => SIZE_ZOOM * fn(SIZE_ZOOM * zoom);
+const FAR = 0.4;
+const farZoom = (zoom) => Math.max(zoom, Math.min(2 * zoom, FAR));
+const sizeShift = (fn) => (zoom) => SIZE_ZOOM * fn(SIZE_ZOOM * farZoom(zoom));
 export const dotScale = sizeShift(baseDot);
 export const wantScale = sizeShift(baseWant);
 export const smallScale = sizeShift(baseSmall);

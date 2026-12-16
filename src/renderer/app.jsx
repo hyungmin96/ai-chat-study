@@ -416,12 +416,7 @@ function App() {
       const r = await api.ask(text, used, chatIds.current[v] || null, wait.id, tpl.id, sending.map((a) => a.file));
       chatIds.current[v] = r.chatId;
       patch(v, me.id, { files: sending.map((a) => ({ ...a, url: r.files.find((f) => f.file === a.file)?.url })) }); // 저장한 자리의 주소
-      // 저장까지 끝낸 뒤 답을 확정해 카드 버튼으로 두 번 저장되지 않게 한다. 실패하면 카드로 다시 저장할 수 있다
-      const to = { mode: 'new', title: r.title || text.replace(/\s+/g, ' ').trim().slice(0, 20), children: [] };
-      const place = await saveAt({ ...to, question: text, answer: r.answer, situation: r.situation, folder: r.folder }).catch(() => false);
-      const kept = !!place;
-      if (kept) { spark(place); await load(); if (autoRec && mapOpen && place.mode !== 'append') startRec(place.id); }
-      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: kept, fail: !kept }));
+      swap(v, wait.id, add(...r.relatedIds.map((id) => ({ t: 'old', node: id })), { t: 'ai', model: used, text: r.answer, q: text, at: r.at, tokens: r.tokens, r, saved: false }));
       loadRecent();
     } catch {
       swap(v, wait.id, add({ t: 'err' }));
@@ -429,6 +424,15 @@ function App() {
     }
     off();
     setBusy(false);
+  }
+
+  async function keep(v, x) {
+    patch(v, x.id, { saving: true, fail: false });
+    const to = { mode: 'new', title: x.r.title || x.q.replace(/\s+/g, ' ').trim().slice(0, 20), children: [] };
+    const place = await saveAt({ ...to, question: x.q, answer: x.r.answer, situation: x.r.situation, folder: x.r.folder }).catch(() => false);
+    patch(v, x.id, { saving: false, saved: !!place, fail: !place });
+    if (!place) return;
+    spark(place); await load(); if (autoRec && mapOpen && place.mode !== 'append') startRec(place.id);
   }
 
   async function openChat(id) {
@@ -1191,6 +1195,7 @@ function App() {
           <div className="cardrow">
             {x.fail && <div className="err" role="alert">{ERR_SAVE}</div>}
             {x.tokens > 0 && <small className="tok">{x.tokens.toLocaleString('ko-KR')} 토큰</small>}
+            {!x.saved && x.r && <button className="x keepBtn" aria-label="지식으로 저장" title="노드 만들기" disabled={x.saving} onClick={() => keep(v, x)}>{PLUS}</button>}
             <button className="x dropBtn" aria-label="문답 삭제" title="삭제" onClick={() => setDrop({ v, id: x.id, at: x.at })}>{TRASH}</button>
           </div>
         </>)}</div>;

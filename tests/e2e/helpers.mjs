@@ -111,6 +111,14 @@ export async function ask(page, q) {
   await page.fill('#q', q);
   await page.click('#send');
   await until(async () => (await done.count()) > n, '답이나 오류 문구', 15000);
+  await keep(page);
+}
+
+export async function keep(page) {
+  const btn = page.locator('#log .keepBtn').last();
+  if (!(await btn.count())) return;
+  await btn.click();
+  await btn.waitFor({ state: 'detached', timeout: 15000 });
 }
 
 export function viewport(page) {

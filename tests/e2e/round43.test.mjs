@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { _electron } from 'playwright';
-import { ROOT, sandbox, setResponses, calls, until, sleep, useSonnet } from './helpers.mjs';
+import { ROOT, sandbox, setResponses, calls, until, sleep, useSonnet, keep } from './helpers.mjs';
 
 const O = { timeout: 180000 };
 const SLOW = path.join(ROOT, 'tests/fixtures/fake-claude-slow.mjs');
@@ -126,6 +126,8 @@ async function send(page, q) {
   await page.fill('#q', q);
   await page.click('#send');
   await page.locator('#log .ai').last().waitFor({ timeout: 30000 });
+  await page.locator('#log .keepBtn').last().waitFor({ timeout: 30000 });
+  await keep(page);
 }
 
 async function makeOnMap(page, title, answer) {

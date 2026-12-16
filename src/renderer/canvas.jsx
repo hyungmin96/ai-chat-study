@@ -96,6 +96,7 @@ export function Covered() {
     if (!dom) return undefined;
     let frame;
     const check = () => {
+      apartTitles(dom, zoom);
       const titles = [...dom.querySelectorAll('.node .lbl')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((el) => el.getBoundingClientRect());
       dom.querySelectorAll('.edgeName').forEach((el) => {
         const r = el.getBoundingClientRect(), ux = +el.dataset.ux, uy = +el.dataset.uy;
@@ -114,6 +115,38 @@ export function Covered() {
     return () => { cancelAnimationFrame(frame); dom.removeEventListener('transitionend', soon); };
   });
   return null;
+}
+function apartTitles(dom, zoom) {
+  const els = [...dom.querySelectorAll('.node .lbl')].filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const boxes = els.map((el) => {
+    const r = el.getBoundingClientRect(), lx = (parseFloat(el.style.getPropertyValue('--lx')) || 0) * zoom, ly = (parseFloat(el.style.getPropertyValue('--ly')) || 0) * zoom;
+    return { el, own: el.closest('.react-flow__node'), left: r.left - lx, top: r.top - ly, w: r.width, h: r.height, dx: 0, dy: 0 };
+  });
+  const dots = [...dom.querySelectorAll('.react-flow__node')].map((n) => ({ n, r: n.getBoundingClientRect() }));
+  const at = (b) => ({ left: b.left + b.dx, top: b.top + b.dy, right: b.left + b.dx + b.w, bottom: b.top + b.dy + b.h });
+  const gap = (a, b) => ({ x: Math.min(a.right, b.right) - Math.max(a.left, b.left), y: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) });
+  for (let n = 0, hit = true; hit && n < 40; n++) {
+    hit = false;
+    for (let i = 0; i < boxes.length; i++) {
+      const a = boxes[i];
+      for (let j = i + 1; j < boxes.length; j++) {
+        const b = boxes[j], A = at(a), B = at(b), g = gap(A, B);
+        if (g.x <= 0.5 || g.y <= 0.5) continue;
+        hit = true;
+        if (g.x < g.y) { const s = (A.left + A.right < B.left + B.right ? -1 : 1) * (g.x + 2) / 2; a.dx += s; b.dx -= s; }
+        else { const s = (A.top + A.bottom < B.top + B.bottom ? -1 : 1) * (g.y + 2) / 2; a.dy += s; b.dy -= s; }
+      }
+      for (const { n: node, r } of dots) {
+        if (node === a.own) continue;
+        const A = at(a), g = gap(A, r);
+        if (g.x <= 0.5 || g.y <= 0.5) continue;
+        hit = true;
+        if (g.x < g.y) a.dx += (A.left + A.right < r.left + r.right ? -1 : 1) * (g.x + 2);
+        else a.dy += (A.top + A.bottom < r.top + r.bottom ? -1 : 1) * (g.y + 2);
+      }
+    }
+  }
+  boxes.forEach((b) => { b.el.style.setProperty('--lx', `${b.dx / zoom}px`); b.el.style.setProperty('--ly', `${b.dy / zoom}px`); });
 }
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 export function Folded({ balls, namedFrom, mood, onDown, onMove, onOpen }) {

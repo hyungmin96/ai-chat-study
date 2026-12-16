@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { _electron } from 'playwright';
-import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep, useSonnet } from './helpers.mjs';
+import { ROOT, FAKE, sandbox, setResponses, calls, sql, until, sleep, useSonnet, keep } from './helpers.mjs';
 
 const O = { timeout: 60000 };
 
@@ -38,6 +38,7 @@ async function ask(page, question, answer) {
   await page.click('#send');
   const turn = page.locator('#log .turn', { hasText: answer });
   await turn.locator('.dropBtn').waitFor({ timeout: 15000 });
+  await keep(page);
   return turn;
 }
 

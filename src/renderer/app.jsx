@@ -718,6 +718,9 @@ function App() {
     setView((v) => (dead.includes(v) ? null : v));
     setDrop(null); load(); loadRecent();
   }
+  async function removeAllChats() {
+    for (const c of recent.filter((c) => !waiting(c.id))) await removeChat(c.id);
+  }
   // 답을 받는 중인 채팅은 지우지 않는다(답이 오면 대화 파일이 다시 생긴다)
   const waiting = (id) => Object.entries(views).some(([v, items]) => chatIds.current[v] === id && items.some((x) => x.t === 'wait'));
 
@@ -1209,7 +1212,7 @@ function App() {
         <button className="item" id="newChat" aria-label="새 채팅" title={min ? '새 채팅' : undefined} onClick={() => { showChat(); setView(null); qRef.current.focus(); }}>{PLUS}<span>새 채팅</span></button>
         <button className="item" id="mapToggle" aria-label="map" title={min ? 'map' : undefined} aria-pressed={mapOpen} onMouseDown={noFocus} onClick={() => (mapOpen ? closeMap() : setMapOpen(true))}>
           {NODES}<span>map</span></button>
-        <div className="cap">최근 대화</div>
+        <div className="cap">최근 대화{recent.length > 0 && <button className="x clearAll" aria-label="채팅 전체 삭제" title="채팅 전체 삭제" onMouseDown={noFocus} onClick={() => setDrop({ all: true })}>{TRASH}</button>}</div>
         <div id="recent">{recent.map((c) => (
           <div className="rec" key={c.id}>
             <button className={'item' + (chatIds.current[view] === c.id ? ' on' : '')} title={c.title} onClick={() => openChat(c.id)}><span>{c.title}</span></button>
@@ -1483,7 +1486,11 @@ function App() {
       {making && <GroupDialog parent={making.ids ? sameGroup(making.ids) : making.parent} count={making.ids?.length} taken={(name) => up.has(name)}
         onMake={(name) => (making.ids ? assignGroup(making.ids, name) : makeGroup(making.parent, name))} onClose={() => setMaking(null)} />}
       {del && <DeleteDialog key={del.id} node={del} onDelete={removeNode} onClose={() => setDel(null)} />}
-      {drop && (drop.chat
+      {drop && (drop.all
+        ? <DropDialog key="all" title="채팅을 모두 지울까요?"
+            note="모든 대화 기록을 지워요. 지도에 저장한 문답은 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 답을 받는 중인 채팅은 남겨요. 되돌릴 수 없어요."
+            onDrop={removeAllChats} onClose={() => setDrop(null)} />
+        : drop.chat
         ? <DropDialog key={drop.chat.id} title={`「${drop.chat.title}」 채팅을 지울까요?`}
             note="대화 기록을 지워요. 지도에 저장한 문답은 지식에서도 빼고, 문답이 남지 않은 지식은 지도에서 지워요. 되돌릴 수 없어요."
             onDrop={() => removeChat(drop.chat.id)} onClose={() => setDrop(null)} />

@@ -206,19 +206,25 @@ export function paint(saved, names) {
 }
 export const pale = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.65 + 255 * 0.35).toString(16).padStart(2, '0')).join('');
 const DOT_ZOOM = 0.8;
-export const dotScale = (zoom) => Math.sqrt(Math.max(1, DOT_ZOOM / zoom));
-export const wantScale = (zoom) => 1.2 * 1.4 * Math.max(dotScale(zoom), 2 * dotScale(0.2) * (0.2 / zoom) ** 0.79);
+const SIZE_ZOOM = 0.3;
+const baseDot = (zoom) => Math.sqrt(Math.max(1, DOT_ZOOM / zoom));
+const baseWant = (zoom) => 1.2 * 1.4 * Math.max(baseDot(zoom), 2 * baseDot(0.2) * (0.2 / zoom) ** 0.79);
 const BASE_D = 2 * dotRadius(0);
 export const ramp = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
-export const smallScale = (zoom) => {
+const baseSmall = (zoom) => {
   if (zoom >= 0.7) return 1e6;
-  const px = zoom >= 0.3 ? 10 + (BASE_D * wantScale(0.7) * 0.7 - 10) * ramp(zoom, 0.3, 0.7) : 8 + 2 * ramp(zoom, 0.1, 0.3);
+  const px = zoom >= 0.3 ? 10 + (BASE_D * baseWant(0.7) * 0.7 - 10) * ramp(zoom, 0.3, 0.7) : 8 + 2 * ramp(zoom, 0.1, 0.3);
   return px / (BASE_D * zoom);
 };
-export const floorScale = (zoom) => (zoom >= 0.7 ? 0 : Math.min(smallScale(zoom), 10 / (BASE_D * zoom)));
+const baseFloor = (zoom) => (zoom >= 0.7 ? 0 : Math.min(baseSmall(zoom), 10 / (BASE_D * zoom)));
+const sizeShift = (fn) => (zoom) => SIZE_ZOOM * fn(SIZE_ZOOM * zoom);
+export const dotScale = sizeShift(baseDot);
+export const wantScale = sizeShift(baseWant);
+export const smallScale = sizeShift(baseSmall);
+export const floorScale = sizeShift(baseFloor);
 export const fitScale = (zoom, room) => Math.max(Math.min(smallScale(zoom), Math.max(dotScale(zoom), Math.min(wantScale(zoom), room))), floorScale(zoom));
-export const hubWidth = (zoom) => BASE_D * Math.min(wantScale(zoom), smallScale(zoom)) * (3 - 1.5 * ramp(zoom, 0.3, 0.7));
-export const headScale = (zoom, room) => Math.min(1, Math.max(dotScale(zoom) * zoom, Math.min(wantScale(zoom), room) * zoom / wantScale(1)));
+export const hubWidth = (zoom) => BASE_D * Math.min(wantScale(zoom), smallScale(zoom)) * (3 - 1.5 * ramp(SIZE_ZOOM * zoom, 0.3, 0.7));
+export const headScale = (zoom, room) => Math.min(1, Math.max(dotScale(zoom) * zoom, Math.min(wantScale(zoom), room) * zoom * SIZE_ZOOM / wantScale(1 / SIZE_ZOOM)));
 export const roomsOf = (dots) => {
   const out = new Map(dots.map((p) => [p.id, 1e6]));
   for (let i = 0; i < dots.length; i++) for (let j = i + 1; j < dots.length; j++) {

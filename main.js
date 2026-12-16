@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, protocol, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, shell, systemPreferences } = require('electron');
 const esbuild = require('esbuild');
 const store = require('./src/store');
 const ai = require('./src/ai');
@@ -33,6 +33,7 @@ const vaultDir = vaults.rootFor(process.env, dbFile, app.isPackaged ? oldVault :
 if (vaultDir !== oldVault && !process.env.APP_VAULT && !process.env.APP_DB) vaults.adopt(oldVault, vaultDir);
 const vault = vaults.open(vaultDir, base);
 const recall = recalls.open(path.dirname(dbFile), base);
+const profiles = require('./src/profile').open(path.dirname(dbFile), ai.profile());
 const READS = new Set(['listMap', 'getTimeline', 'getNode', 'recentQuestions', 'search', 'hasNode', 'saved']);
 let due;
 const touch = () => { due ||= setImmediate(() => { due = null; syncVault(); }); };
@@ -61,33 +62,6 @@ const hidden = process.env.APP_HIDDEN ? process.env.APP_HIDDEN === '1' : !!proce
 if (hidden) app.dock?.hide();
 
 ipcMain.handle('vaultNotices', () => ({ applied: notices.applied.splice(0), rejected: notices.rejected.splice(0) }));
-let picked = [];
-ipcMain.handle('pickMd', async () => {
-  const r = await dialog.showOpenDialog(main, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Markdown', extensions: ['md'] }] });
-  if (r.canceled) return null;
-  const skipped = [];
-  picked = r.filePaths.flatMap((file) => {
-    try {
-      const note = vaults.readNote(file);
-      if (/\.md$/i.test(file) && note.title && note.answer) return [{ file, note }];
-    } catch {}
-    skipped.push(path.basename(file));
-    return [];
-  });
-  return { files: picked.map((f) => path.basename(f.file)), skipped };
-});
-ipcMain.handle('importMd', (_e, items, group) => {
-  const name = String(group || '').trim().slice(0, 30);
-  if (!name || !Array.isArray(items) || !items.length) throw new Error('bad import');
-  const notes = items.map(({ index, x, y }) => {
-    const { file, note } = picked[index];
-    return { title: note.title, answer: vault.localize(note.answer, path.dirname(file)), x, y };
-  });
-  const calls = [...(db.listMap().groups.some((g) => g.name === name) ? [] : [['addGroup', name]]), ['importNotes', notes, name]];
-  const ids = db.batch(calls, `md ${notes.length}개 가져오기`).at(-1);
-  detail?.webContents.send('mapChanged');
-  return ids;
-});
 ipcMain.handle('listMap', () => db.listMap());
 ipcMain.handle('getTimeline', (_e, id) => db.getTimeline(id));
 ipcMain.handle('search', (_e, text) => db.search(text));
@@ -195,10 +169,11 @@ ipcMain.handle('ask', async (e, question, model, chatId, reqId, template, fileId
   const nodes = db.listMap().nodes.map((n) => ({ ...n, questions: db.recentQuestions(n.id) }));
   const history = (chatId ? talks.read(chatId) : []).map((t) => ({ ...t, files: uploads.saved(t.files) }));
   const now = uploads.take(fileIds);
+  const found = ai.profile() ? await profiles.find(question).catch((err) => { console.error('profile', err.message); return { picks: [] }; }) : { picks: [] };
   let r;
   try {
     r = await ai.ask(question, nodes, history, model,
-      (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template, now);
+      (text) => { if (!e.sender.isDestroyed()) e.sender.send('askText', reqId, text); }, template, now, profiles.format(found.picks));
   } catch (err) { uploads.back(now); throw err; } // 첨부는 입력창으로 돌아가 다시 보낼 수 있다
   // 답을 받은 문답만 파일에 남긴다
   const { answer, tokens, situation } = r;
@@ -286,6 +261,7 @@ ipcMain.handle('openNode', (_e, id, practice) => {
   if (!hidden) detail.show();
 });
 app.whenReady().then(() => {
+  if (ai.profile()) profiles.refresh().catch((e) => console.error('profile', e.message));
   protocol.handle('vaultimg', (request) => {
     const name = new URL(request.url).pathname.slice(1);
     const data = vault.readImage(name);

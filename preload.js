@@ -38,8 +38,6 @@ contextBridge.exposeInMainWorld('api', {
   scatter: (items) => ipcRenderer.invoke('scatter', items),
   vaultNotices: () => ipcRenderer.invoke('vaultNotices'),
   onVault: (cb) => on('vault', cb),
-  pickMd: () => ipcRenderer.invoke('pickMd'),
-  importMd: (items, group) => ipcRenderer.invoke('importMd', items, group),
   label: (ids, text) => ipcRenderer.invoke('label', ids, text),
   link: (item) => ipcRenderer.invoke('link', item),
   unlink: (source, target) => ipcRenderer.invoke('unlink', source, target),

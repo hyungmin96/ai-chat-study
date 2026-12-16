@@ -25,7 +25,7 @@ button:disabled{cursor:not-allowed}
 .item span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .item:hover{background:var(--hover)}
 .item.on{background:var(--line)}
-#recent .item{min-height:32px;font-size:var(--fs-s)}
+#recent .item{min-height:32px;font-size:calc(var(--fs-s) - 1px);color:var(--mute)}
 .rec{display:flex;flex:none;align-items:center;gap:2px}
 .rec .item{flex:1}
 .rec .more{width:28px;height:28px}
@@ -33,7 +33,7 @@ button:disabled{cursor:not-allowed}
 .shead{display:flex;justify-content:flex-end;flex:none}
 .app.min{grid-template-columns:var(--rail-w) 0 minmax(0,1fr)}
 .app.min .side{padding-inline:6px}
-.app.min .side>:not(.shead,#newChat,#mapToggle,#mdImport){display:none}
+.app.min .side>:not(.shead,#newChat,#mapToggle){display:none}
 .app.min .item{justify-content:center;padding:0;color:var(--mute)}
 .app.min .item span{display:none}
 .app.min #d1{visibility:hidden}
@@ -41,6 +41,8 @@ button:disabled{cursor:not-allowed}
 .app.min .shead{justify-content:center;padding-top:48px}
 .app.min #collapse{margin-right:0}
 .cap{flex:none;color:var(--mute);font-size:var(--fs-keep);padding:18px 10px 4px}
+.cap:has(.clearAll){display:flex;align-items:center;justify-content:space-between;padding-right:4px}
+.cap .clearAll{width:28px;height:28px}
 .div{background:var(--divider);width:1px;justify-self:center;position:relative;cursor:col-resize;touch-action:none}
 .div::after{content:"";position:absolute;inset:0 -4px;z-index:9}
 .div:hover{width:3px;background:var(--line)}
@@ -187,7 +189,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .tree{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin-top:calc(-1 * var(--title));padding:4px 0 8px;background:#202020}
 .thead{position:relative;z-index:10;display:flex;flex:none;justify-content:flex-end;align-items:center;gap:4px;padding:0 8px}
 .thead>*{-webkit-app-region:no-drag}
-.tree.min .thead{padding-inline:0}
+.tree.min .thead{flex-direction:column;justify-content:flex-start;padding-inline:0}
 .tbody{flex:1;min-height:0;overflow:auto;padding:4px 10px 40px}
 .tbody ul{list-style:none;margin:0;padding:0}
 .tbody ul ul ul{margin-left:16px}
@@ -353,6 +355,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .pop{position:fixed;z-index:25;min-width:150px;display:flex;flex-direction:column;padding:6px;background:var(--box);border:1px solid var(--line);border-radius:var(--input-r);box-shadow:0 10px 30px #0008;-webkit-app-region:no-drag}
 .pop>button{min-height:32px;padding:0 10px;border:0;background:none;border-radius:var(--ctl);text-align:left}
 .pop>button:hover,.pop>button:focus-visible{background:var(--hover)}
+.pop>.danger:focus-visible{outline:none}
 .pop>.danger{color:var(--danger)}
 .pop>button:disabled{background:none;opacity:.4}
 .pop kbd{float:right;margin-left:16px;font:inherit;font-size:12px;color:var(--mute)}
@@ -445,7 +448,7 @@ svg.sample{width:90px;height:22px;flex:none;fill:none;stroke:none;stroke-width:1
 .recRow.done{cursor:default}
 .recRow .name{font-size:14px}
 .recRow .score{color:var(--mute);font-size:12px;text-align:right}
-.recRow .rel{font-size:13px;color:var(--link)}
+.recRow .rel{grid-column:1/-1;font-size:13px;color:var(--link);word-break:keep-all;overflow-wrap:anywhere}
 .recRow .why{grid-column:1/-1;color:var(--mute);font-size:13px;margin:0;word-break:keep-all;overflow-wrap:anywhere}
 .recRow .acts{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
 .recRow .doneMsg{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:var(--ok);font-size:13px}

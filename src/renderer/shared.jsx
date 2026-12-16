@@ -28,7 +28,6 @@ export const EDIT = icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />);
 export const TRASH = icon(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />);
 export const MORE = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />);
 export const NODES = icon(<><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="18" r="2.5" /><path d="M11 7.3 6.2 15.8M13 7.3l4.8 8.5" /></>);
-export const IMPORT = icon(<path d="M12 15V4M7 9l5-5 5 5M4 17v3h16v-3" />);
 export const FILTER = icon(<path d="M4 5h16l-6 7v6l-4 2v-8z" />);
 export const LEGEND = icon(<path d="M3 6h5M3 12h5M3 18h5M12 6h9M12 12h9M12 18h9" />);
 export const RELATE = icon(<><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" /></>);

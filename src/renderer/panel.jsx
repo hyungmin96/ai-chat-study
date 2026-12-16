@@ -125,11 +125,16 @@ export function RecCard({ id, onHint, onChanged, onClose }) {
       try {
         const r = await api.recommend(id);
         if (gone.current) return;
-        setList(r);
+        setList([...r].sort((a, b) => b.score - a.score));
         setState({ text: r.length ? '' : '추천할 지식이 없어요' });
       } catch { if (!gone.current) setState({ text: '추천하지 못했어요. 잠시 뒤 다시 시도해 주세요.', err: true }); }
     })();
     return () => { gone.current = true; api.cancelRec(); onHint(null); };
+  }, []);
+  useEffect(() => {
+    const away = (e) => { if (!e.target.closest?.('#recCard, .react-flow__edge.rec, .edgeName, [aria-label="연관추천"], dialog[open]')) onClose(); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
   }, []);
   const busy = !list && !state.text;
   const join = async (r) => {

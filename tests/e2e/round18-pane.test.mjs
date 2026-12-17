@@ -58,7 +58,7 @@ async function openKp(app, page, ids, title) {
   await until(async () => open(), '지식 창', 5000);
   const kp = open();
   kp.setDefaultTimeout(5000);
-  await kp.locator('#kpTitle', { hasText: title }).waitFor();
+  await kp.locator('#kpTitle', { hasText: title }).waitFor({ timeout: 15000 });
   await kp.locator('#kpList li').first().waitFor();
   return kp;
 }

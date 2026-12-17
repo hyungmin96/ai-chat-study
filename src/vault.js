@@ -93,7 +93,7 @@ function open(root, db) {
   const topic = root === wikiDir();
   const flat = root === originDir();
   const none = topic ? '자료' : flat ? '' : NONE;
-  const sys = topic ? sysDir() : root;
+  const sys = topic || flat ? sysDir() : root;
   const told = new Set();
   let groupDirs = new Set();
   let emptied = new Set();
@@ -301,8 +301,8 @@ function open(root, db) {
     const state = new Map(db.vault.rows().map((r) => [r.id, r]));
     const files = scan();
     const stored = new Map([...state.values()].map((r) => [fold(r.path), r.id]));
+    if (startup && sys !== root) { absorb('.trash'); absorb(IMAGES); }
     if (topic) {
-      if (startup) { absorb('.trash'); absorb(IMAGES); }
       const s = snapshot();
       const odd = s.map.nodes.filter((n) => !FOLDERS.includes(n.label));
       if (odd.length) db.vault.apply(() => db.vault.ops.arrange(odd.map((n) => ({ id: n.id, x: n.x, y: n.y, label: '자료' }))));

@@ -49,7 +49,7 @@ export function calls(sb) {
 export async function launch(sb, extraEnv = {}) {
   fs.mkdirSync(sb.cli, { recursive: true });
   if (!fs.existsSync(path.join(sb.cli, 'responses.json'))) setResponses(sb, [{ raw: '', exit: 1, stderr: '응답 미설정' }]);
-  const env = { ...process.env, APP_DB: sb.db, CLAUDE_BIN: FAKE, FAKE_CLI_DIR: sb.cli, ...extraEnv };
+  const env = { ...process.env, APP_DB: sb.db, CLAUDE_BIN: FAKE, FAKE_CLI_DIR: sb.cli, APP_PROFILE_DIR: path.join(sb.dir, 'profile'), ...extraEnv };
   for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${path.join(sb.dir, 'user')}`], cwd: ROOT, env, timeout: 30000 });
   const page = await app.firstWindow();

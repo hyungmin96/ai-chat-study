@@ -245,7 +245,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 .k-vs{--kc:var(--vs)}
 .k-solve{--kc:var(--solve)}
 .react-flow__edge .react-flow__edge-path{stroke:var(--kc,var(--wire));stroke-width:calc(1.2px*var(--k,1))}
-.react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(1px*var(--k,1))}
+.react-flow__edge.k-rel .react-flow__edge-path{stroke-width:calc(.35px*var(--k,1))}
 .react-flow__edge.k-vs .react-flow__edge-path{stroke-dasharray:calc(6px*var(--k,1)) calc(4px*var(--k,1))}
 .react-flow__edge.k-solve .react-flow__edge-path{stroke-dasharray:calc(3px*var(--k,1)) calc(3px*var(--k,1))}
 :is(.react-flow__edge,.tie,.sample) .head{fill:var(--kc,var(--wire))}
@@ -253,7 +253,7 @@ textarea::placeholder,input::placeholder{color:var(--mute)}
 :is(.react-flow__edge,.tie,.sample) :is(.vs rect,.chk circle){fill:var(--bg);stroke:var(--kc)}
 :is(.react-flow__edge,.tie,.sample) :is(.vs,.chk) path{fill:none;stroke:var(--kc);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
 .react-flow__edge :is(.react-flow__edge-path,.head){opacity:.2}
-.map .react-flow__edge.k-rel{--kc:#808080}
+.map .react-flow__edge.k-rel{--kc:#757575}
 .react-flow__edge.k-tier :is(.react-flow__edge-path,.head){opacity:1}
 .react-flow__edge.k-tier .react-flow__edge-path,.sample.k-tier .line{stroke-linecap:butt}
 .react-flow__edge.k-vs .react-flow__edge-path,.react-flow__edge:is(.k-flow,.k-solve) :is(.react-flow__edge-path,.head){opacity:1}

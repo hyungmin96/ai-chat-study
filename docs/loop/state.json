@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 54,
-  "approach": 1,
-  "status": "dev",
+  "iter": 60,
+  "approach": 2,
+  "status": "switch",
   "history": [
     {
       "iter": 1,
@@ -1769,13 +1769,215 @@
         "improve"
       ],
       "reason": "분석 생략"
+    },
+    {
+      "iter": 55,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 0,
+      "total": 53,
+      "failed": [
+        "T116",
+        "T120",
+        "T123",
+        "T128",
+        "T32",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40",
+        "T54",
+        "T55",
+        "T58",
+        "T63",
+        "T76",
+        "T86",
+        "T130",
+        "T131",
+        "T132",
+        "T134",
+        "T135",
+        "T136",
+        "T137",
+        "T138",
+        "T139",
+        "T140",
+        "T141",
+        "T142",
+        "T143",
+        "T144",
+        "T145",
+        "T146",
+        "T147",
+        "T148",
+        "T149",
+        "T150",
+        "T151",
+        "T152",
+        "T153",
+        "T154",
+        "T155",
+        "T156",
+        "T157",
+        "T158",
+        "T159",
+        "T160",
+        "T161",
+        "T162",
+        "T163",
+        "T164",
+        "T165",
+        "T202"
+      ],
+      "independence": "declared"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "테스트 잠금 폐지"
+    },
+    {
+      "iter": 56,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 27,
+      "total": 53,
+      "failed": [
+        "T131",
+        "T134",
+        "T138",
+        "T139",
+        "T140",
+        "T141",
+        "T142",
+        "T143",
+        "T144",
+        "T146",
+        "T147",
+        "T148",
+        "T149",
+        "T150",
+        "T151",
+        "T152",
+        "T153",
+        "T157",
+        "T158",
+        "T159",
+        "T160",
+        "T161",
+        "T162",
+        "T163",
+        "T164",
+        "T202"
+      ],
+      "independence": "declared"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "사용자 결정으로 테스트 갱신(2026-12-17)"
+    },
+    {
+      "iter": 57,
+      "approach": 1,
+      "result": "FAIL",
+      "passed": 46,
+      "total": 46,
+      "failed": [],
+      "independence": "declared"
+    },
+    {
+      "event": "alt",
+      "approach": "대체된 T33 테스트 삭제 후 재리뷰(사용자 요청 2026-12-17)",
+      "after_iter": 57,
+      "round": 48
+    },
+    {
+      "iter": 58,
+      "approach": 2,
+      "result": "FAIL",
+      "passed": 0,
+      "total": 46,
+      "failed": [
+        "T116",
+        "T120",
+        "T123",
+        "T128",
+        "T32",
+        "T35",
+        "T36",
+        "T37",
+        "T38",
+        "T39",
+        "T40",
+        "T54",
+        "T55",
+        "T58",
+        "T63",
+        "T76",
+        "T86",
+        "T130",
+        "T131",
+        "T132",
+        "T134",
+        "T135",
+        "T136",
+        "T137",
+        "T138",
+        "T139",
+        "T140",
+        "T141",
+        "T142",
+        "T143",
+        "T144",
+        "T145",
+        "T146",
+        "T147",
+        "T148",
+        "T149",
+        "T151",
+        "T152",
+        "T153",
+        "T154",
+        "T155",
+        "T156",
+        "T161",
+        "T162",
+        "T165",
+        "T202"
+      ],
+      "independence": "declared"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "대체된 T33 테스트 삭제(사용자 요청 2026-12-17)"
+    },
+    {
+      "iter": 59,
+      "approach": 2,
+      "result": "FAIL",
+      "passed": 45,
+      "total": 46,
+      "failed": [
+        "T154"
+      ],
+      "independence": "declared"
+    },
+    {
+      "iter": 60,
+      "approach": 2,
+      "result": "FAIL",
+      "passed": 46,
+      "total": 46,
+      "failed": [],
+      "independence": "declared"
     }
   ],
-  "updated": 1797403581,
+  "updated": 1797496208,
   "gates": {
     "dev": {
       "iter": 54,
-      "sid": "ecd22973-8273-45cf-941a-d436d7ae50f0"
+      "sid": "17b5dc05-96cb-4e9c-95f8-1b4025976e58"
     },
     "tester": {
       "iter": 1,
@@ -1787,7 +1989,7 @@
     }
   },
   "tests_lock": {
-    "hash": "5b761f84490a2a44bfbff2255efcec164f0478fb712266ee7fb4d1a1b2a40d3b",
+    "hash": "82d04107b66ebf2db7f35e92d1d15cb982a1f9d91432c2462e5378a9342526ad",
     "red": {
       "T32": "FAIL",
       "T33": "FAIL",
@@ -2179,5 +2381,7 @@
   "skip": [
     "improve"
   ],
-  "analyst_rounds": 30
+  "analyst_rounds": 30,
+  "alt_start": 57,
+  "alt_round": 48
 }

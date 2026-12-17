@@ -186,19 +186,38 @@ test('T110 32 연관선은 평소 흐리게, 마우스를 올려도 그대로이
 }));
 
 
-test('T112 34 연관선은 회색 둥근 점선, 연결점은 파랑, 같은 그룹의 점은 같은 그룹 색', O, () => withApp(async ({ page }) => {
+test('T112 34 연관선은 회색 둥근 실선, 연결점은 파랑, 같은 그룹의 점은 같은 그룹 색', O, () => withApp(async ({ page }) => {
   const ids = await seed(page, [['가', null, '갑'], ['나', '가'], ['다']]);
   await link(page, ids, [['가', '다']], 'rel');
   await reload(page);
   const line = page.locator('.react-flow__edge.link .react-flow__edge-path');
-  assert.equal(await css(line, 'stroke'), 'rgb(187, 187, 187)');
+  assert.equal(await css(line, 'stroke'), 'rgb(117, 117, 117)');
   assert.equal(await css(line, 'strokeLinecap'), 'round');
-  assert.notEqual(await css(line, 'strokeDasharray'), 'none');
+  assert.equal(await css(line, 'strokeDasharray'), 'none');
   assert.equal(await css(node(page, '가').locator('.react-flow__handle[data-handleid="r"]'), 'backgroundColor'), 'rgb(77, 163, 255)');
   const colour = await css(node(page, '가').locator('.node'), 'backgroundColor');
   assert.equal(await css(node(page, '나').locator('.node'), 'backgroundColor'), colour);
-  assert.equal(await css(node(page, '다').locator('.node'), 'backgroundColor'), 'rgb(220, 220, 220)');
+  assert.equal(await css(node(page, '다').locator('.node'), 'backgroundColor'), 'rgb(195, 227, 206)');
   assert.notEqual(colour, 'rgb(220, 220, 220)');
+}));
+
+test('T202 연관선 굵기·색: 연관선은 100%에서 0.35px, 50%에서 0.7px, 색은 두 배율 모두 회색. 대립선은 1.2px·2.4px (필수)', O, () => withApp(async ({ page }) => {
+  const ids = await seed(page, [['가'], ['나'], ['다']]);
+  await link(page, ids, [['가', '나']], 'rel');
+  await link(page, ids, [['가', '다']], 'vs');
+  await reload(page);
+  const rel = page.locator('.react-flow__edge.link.k-rel .react-flow__edge-path');
+  const vs = page.locator('.react-flow__edge.link.k-vs .react-flow__edge-path');
+  await zoom(page, 100);
+  await zoomIs(page, 100);
+  assert.equal(await css(rel, 'strokeWidth'), '0.35px', '연관 굵기 100%');
+  assert.equal(await css(rel, 'stroke'), 'rgb(117, 117, 117)', '연관 색 100%');
+  assert.equal(await css(vs, 'strokeWidth'), '1.2px', '대립 굵기 100%');
+  await zoom(page, 50);
+  await zoomIs(page, 50);
+  assert.equal(await css(rel, 'strokeWidth'), '0.7px', '연관 굵기 50%');
+  assert.equal(await css(rel, 'stroke'), 'rgb(117, 117, 117)', '연관 색 50%');
+  assert.equal(await css(vs, 'strokeWidth'), '2.4px', '대립 굵기 50%');
 }));
 
 // ---- T60~T62 대체: 기대 결과는 같고, 자식 지식이 보이는 70%에서 우클릭한다

@@ -27,7 +27,7 @@ async function withApp(fn) {
   const sb = sandbox();
   fs.symlinkSync(CACHE, path.join(sb.dir, 'models'));
   setResponses(sb, [{ raw: '', exit: 1 }]);
-  const env = { ...process.env, APP_DB: sb.db, CLAUDE_BIN: SLOW, FAKE_CLI_DIR: sb.cli };
+  const env = { ...process.env, APP_DB: sb.db, CLAUDE_BIN: SLOW, FAKE_CLI_DIR: sb.cli, APP_PROFILE_DIR: path.join(sb.dir, 'profile') };
   const app = await _electron.launch({ args: ['.', `--user-data-dir=${path.join(sb.dir, 'user')}`], cwd: ROOT, env, timeout: 30000 });
   try {
     const userData = await app.evaluate(({ app }) => app.getPath('userData'));
@@ -280,15 +280,15 @@ test('T133 후보 점수 = 0.8·코사인 + 0.2·Jaccard: Haiku에 넘기는 후
   });
 });
 
-test('T134 Haiku 순위대로 최대 3개, 관계 이름·종류와 근거를 카드에 보인다', O, () => withApp(async ({ sb, page }) => {
+test('T134 Haiku가 고른 후보를 점수 높은 순으로 최대 3개, 관계 이름·종류와 근거를 카드에 보인다', O, () => withApp(async ({ sb, page }) => {
   const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ['가', '정렬 하나'], ['나', '정렬 둘'], ['다', '정렬 셋'], ['라', '정렬 넷']]);
   setResponses(sb, [picks([['라', 'flow', '다음 단계', '라 근거.'], ['가', 'vs', '반대 입장', '가 근거.'], ['다', 'solve', '해결책', '다 근거.'], ['나', 'rel', '비슷함', '나 근거.']])]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
   await waitRows(page, 3);
-  assert.deepEqual(await names(page), ['라', '가', '다']);
-  assert.deepEqual((await rows(page).locator('.rel').allInnerTexts()).map((t) => t.trim()), ['관계: 다음 단계 · 흐름', '관계: 반대 입장 · 대립', '관계: 해결책 · 해결']);
-  assert.deepEqual((await rows(page).locator('.why').allInnerTexts()).map((t) => t.trim()), ['라 근거.', '가 근거.', '다 근거.']);
+  assert.deepEqual(await names(page), ['다', '라', '가']);
+  assert.deepEqual((await rows(page).locator('.rel').allInnerTexts()).map((t) => t.trim()), ['관계: 해결책 · 해결', '관계: 다음 단계 · 흐름', '관계: 반대 입장 · 대립']);
+  assert.deepEqual((await rows(page).locator('.why').allInnerTexts()).map((t) => t.trim()), ['다 근거.', '라 근거.', '가 근거.']);
 }));
 
 test('T135 계산 중에는 카드에 진행 바·문구·[취소]를 보이고 끝나면 결과로 바뀐다', O, () => withApp(async ({ sb, page }) => {
@@ -356,7 +356,7 @@ test('T137 새 추천을 시작하면 진행 중인 이전 추천을 취소하�
 }));
 
 test('T138 노드를 더블클릭하면 지도 위 작은 창이 열리고 지도 도구줄에 [연관추천]이 생겨 그 노드를 추천한다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await openMap(page);
   assert.equal(await recBtn(page).count(), 0, '더블클릭 전에는 버튼 없음');
@@ -373,8 +373,8 @@ test('T138 노드를 더블클릭하면 지도 위 작은 창이 열리고 지�
   await edgeOn(page, ids['기준 지식'], ids['자바 배열 정렬'], 5000);
 }));
 
-test('T139 [연관추천]은 지도 빈 곳 클릭·노드 삭제로 사라지고, 카드는 노드 삭제로 사라진다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+test('T139 [연관추천]과 카드는 지도 빈 곳 클릭으로 사라지고, [연관추천]은 노드 삭제로도 사라진다', O, () => withApp(async ({ sb, page }) => {
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
@@ -382,15 +382,16 @@ test('T139 [연관추천]은 지도 빈 곳 클릭·노드 삭제로 사라지�
   const box = await page.locator('#map').boundingBox();
   await page.mouse.click(box.x + 40, box.y + box.height - 60);
   await recBtn(page).waitFor({ state: 'detached', timeout: 3000 });
-  assert.equal(await card(page).count(), 1, '빈 곳 클릭으로 카드는 남는다');
+  await card(page).waitFor({ state: 'detached', timeout: 3000 });
+  assert.equal(await recEdges(page).count(), 0, '빈 곳 클릭으로 추천 간선 없음');
   await openWin(page, ids['기준 지식']);
   await closeWins(page);
   await nodeOf(page, ids['기준 지식']).click({ button: 'right' });
   await page.locator('#nodeMenu').getByRole('menuitem', { name: '삭제', exact: true }).click();
   await page.locator('#delDlg').getByRole('button', { name: '삭제', exact: true }).click();
   await until(async () => !(await listMap(page)).nodes.some((n) => n.id === ids['기준 지식']), '노드 삭제', 10000);
-  await card(page).waitFor({ state: 'detached', timeout: 3000 });
   await recBtn(page).waitFor({ state: 'detached', timeout: 3000 });
+  assert.equal(await card(page).count(), 0);
   assert.equal(await recEdges(page).count(), 0);
 }));
 
@@ -411,7 +412,7 @@ async function topRight(page, msg) {
 }
 
 test('T140 카드 위치: 고정 패널 펼침이면 패널 바로 왼쪽, 접힘이면 접힌 패널 왼쪽, 지도 위 작은 창이 열려 있어도 지도 우측 상단', O, () => withApp(async ({ sb, app, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await widen(app);
   await openMap(page);
@@ -433,6 +434,8 @@ test('T140 카드 위치: 고정 패널 펼침이면 패널 바로 왼쪽, 접�
   await page.click('#pbtn');
   await page.locator('#pclose').click();
   await fixed(page).waitFor({ state: 'detached', timeout: 3000 });
+  await recBtn(page).click();
+  await waitRows(page, 1);
   await openWin(page, ids['기준 지식']);
   await sleep(500);
   assert.equal(await fwin(page).count(), 1, '작은 창이 열린 상태');
@@ -441,7 +444,7 @@ test('T140 카드 위치: 고정 패널 펼침이면 패널 바로 왼쪽, 접�
 }));
 
 test('T141 지식 패널 안에는 연관 추천 칸이 없다(기존 노드·지도에서 새로 만드는 노드 모두)', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
@@ -467,7 +470,7 @@ test('T141 지식 패널 안에는 연관 추천 칸이 없다(기존 노드·�
 }));
 
 test('T142 항목을 누르면 그 관계로 잇고 `연결됨`, 1순위 깜빡임 간선과 마우스 올림 간선은 그대로', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ['가', '정렬 하나'], ['나', '정렬 둘']]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ['가', '정렬 하나'], ['나', '정렬 둘']]);
   setResponses(sb, [picks([['가', 'flow', '다음 단계', '가 근거.'], ['나', 'vs', '반대 입장', '나 근거.']])]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
@@ -491,7 +494,7 @@ test('T142 항목을 누르면 그 관계로 잇고 `연결됨`, 1순위 깜빡�
 }));
 
 test('T143 [무시]는 목록에서 지우고 다시 추천해도 안 나오며, [닫기]는 카드와 추천 간선을 없앤다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ['가', '정렬 하나'], ['나', '정렬 둘']]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ['가', '정렬 하나'], ['나', '정렬 둘']]);
   setResponses(sb, [picks([['가', 'rel', '비슷함', '가 근거.'], ['나', 'rel', '비슷함', '나 근거.']])]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
@@ -512,7 +515,7 @@ test('T143 [무시]는 목록에서 지우고 다시 추천해도 안 나오며,
 }));
 
 test('T144 Haiku 호출이 실패하면 카드에 실패 문구를 보이고 진행 바는 없다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [{ match: 'picks', raw: '', exit: 1 }]);
   await openMap(page);
   await recommend(page, ids['기준 지식']);
@@ -555,7 +558,7 @@ async function narrowWithPanel(page, ids) {
 }
 
 test('T146 기본 창에서 고정 패널을 펴 지도가 좁으면 카드 폭을 줄여 카드 전체가 지도 안 우측 상단에 들어간다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await narrowWithPanel(page, ids);
   const { c } = await fits(page, '좁은 지도');
@@ -564,7 +567,7 @@ test('T146 기본 창에서 고정 패널을 펴 지도가 좁으면 카드 폭�
 }));
 
 test('T147 넓은 창에서는 카드 폭 280을 유지하고, 창을 넓히면 새로고침 없이 바로 280으로 돌아온다', O, () => withApp(async ({ sb, app, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await narrowWithPanel(page, ids);
   const narrow = await fits(page, '창 넓히기 전');
@@ -575,7 +578,7 @@ test('T147 넓은 창에서는 카드 폭 280을 유지하고, 창을 넓히면 
 }));
 
 test('T148 고정 패널을 접고 펼 때 카드 폭이 지도 폭을 따라 바뀐다', O, () => withApp(async ({ sb, page }) => {
-  const ids = await seed(page, [['기준 지식', '정렬과 탐색'], ...BASE]);
+  const ids = await seed(page, [['기준 지식', '배열 정렬'], ...BASE]);
   setResponses(sb, [picks([['자바 배열 정렬', 'rel', '같은 정렬', '둘 다 정렬을 다룬다.']])]);
   await narrowWithPanel(page, ids);
   const open = await fits(page, '펼침');

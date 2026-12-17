@@ -132,9 +132,17 @@ export function RecCard({ id, onHint, onChanged, onClose }) {
     return () => { gone.current = true; api.cancelRec(); onHint(null); };
   }, []);
   useEffect(() => {
-    const away = (e) => { if (!e.target.closest?.('#recCard, .react-flow__edge.rec, .edgeName, [aria-label="연관추천"], dialog[open]')) onClose(); };
+    let wait;
+    const away = (e) => {
+      if (e.target.closest?.('#recCard, .react-flow__edge.rec, .edgeName, [aria-label="연관추천"], dialog[open], #pbtn, #pwindow, [aria-label="패널로 접기"]')) return;
+      clearTimeout(wait);
+      if (e.target.closest?.('.react-flow__node')) wait = setTimeout(onClose, 400);
+      else onClose();
+    };
+    const stay = () => clearTimeout(wait);
     document.addEventListener('pointerdown', away, true);
-    return () => document.removeEventListener('pointerdown', away, true);
+    document.addEventListener('dblclick', stay, true);
+    return () => { clearTimeout(wait); document.removeEventListener('pointerdown', away, true); document.removeEventListener('dblclick', stay, true); };
   }, []);
   const busy = !list && !state.text;
   const join = async (r) => {

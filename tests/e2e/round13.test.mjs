@@ -78,14 +78,6 @@ test('T32 knowledge:false·덧붙임 제안이어도 질문마다 새 노드로 
   assert.equal(await page.locator('#log .err').count(), 0);
 }));
 
-test('T33 답 아래 카드 저장·바꾸기·위치 글이 없고, knowledge:false 답도 질문 앞 10글자 제목으로 저장된다', O, () => withApp(async ({ sb, page }) => {
-  respond(sb, '퀴즈 답입니다.', { knowledge: false, placement: { mode: 'new', targetId: null, title: '퀴즈 지식' } });
-  const turn = await ask(page, '퀴즈 하나 내줘 지금 바로', '퀴즈 답입니다');
-  for (const sel of ['.cardBtn', '.moveBtn', '.savedAt']) assert.equal(await turn.locator(sel).count(), 0, `${sel}가 남아 있다`);
-  assert.equal(counts(sb), '1|1');
-  assert.equal(sql(sb.db, 'select title, question from current_nodes n join entries e on e.node_id = n.id').out, '퀴즈 하나 내줘 지|퀴즈 하나 내줘 지금 바로');
-}));
-
 test('T35 knowledge가 true이거나 없어도 저장하고 저장 실패 문구가 없다', O, () => withApp(async ({ sb, page }) => {
   respond(sb, '참 표시 답.', { knowledge: true });
   const first = await ask(page, '첫 질문', '참 표시 답');

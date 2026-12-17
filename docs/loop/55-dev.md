@@ -21,3 +21,11 @@
 - T157 수정: src/renderer/app.jsx:411 `saveAt`에 `folder: r.folder` 전달.
 - T163 수정: main.js `label` 핸들러가 wiki에서 업무·기술·자료·성향 밖 값을 거부.
 - 회귀: chat·map·cli·store·round14·15·18·18-fold·18-pane 통과. round13 T33 실패(제목 20자 vs 테스트 기대 10자, app.jsx:410 이번 diff 밖 기존 불일치). round43은 T130~T132 통과 후 4번째에서 중단(원인 확인 안 함). round18-review.test.mjs는 파일이 없다.
+
+## 항목 9 (연관선 굵기·색)
+- src/renderer/app.css:248 굵기 `.5px*var(--k,1)`, :256 색 `#666666`. 범례 견본은 그대로
+- round18-fold 10개 중 9개 통과(T202 포함). T112는 점선 단언(:196, 실제 none)에서 실패, 항목 9와 무관한 기존 불일치
+
+## 항목 10 (연관선 재조정)
+- src/renderer/app.css:248 굵기 `.35px*var(--k,1)`, :256 색 `#757575`. 테스트 기대값(T112 :194, T202)과 test-cases.md 동기화
+- round18-fold 10개 전부 통과(T112·T202 포함), 계산 굵기 0.35px·0.7px, 색 rgb(117, 117, 117)

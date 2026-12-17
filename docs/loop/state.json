@@ -2,9 +2,9 @@
   "max_iter": 3,
   "pm_max": 3,
   "pm_rounds": 3,
-  "iter": 60,
+  "iter": 61,
   "approach": 2,
-  "status": "switch",
+  "status": "done",
   "history": [
     {
       "iter": 1,
@@ -1971,9 +1971,22 @@
       "total": 46,
       "failed": [],
       "independence": "declared"
+    },
+    {
+      "event": "tests-unlock",
+      "reason": "T117 대기 시간 15초로 변경(사용자 승인 2026-12-17)"
+    },
+    {
+      "iter": 61,
+      "approach": 2,
+      "result": "PASS",
+      "passed": 46,
+      "total": 46,
+      "failed": [],
+      "independence": "declared"
     }
   ],
-  "updated": 1797496208,
+  "updated": 1797500043,
   "gates": {
     "dev": {
       "iter": 54,
@@ -1989,7 +2002,7 @@
     }
   },
   "tests_lock": {
-    "hash": "82d04107b66ebf2db7f35e92d1d15cb982a1f9d91432c2462e5378a9342526ad",
+    "hash": "4de8de89c879b6a0258205655b6ef555a4e2d8c47bfc819e6a4d4ee47e563fc8",
     "red": {
       "T32": "FAIL",
       "T33": "FAIL",
